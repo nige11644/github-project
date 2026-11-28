@@ -1,0 +1,84 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 直线飞行的子弹。用空间网格判断打中谁，不用物理碰撞。
+    /// 由武器的对象池创建和回收。
+    /// </summary>
+    public class Projectile : MonoBehaviour
+    {
+        public float radius = 0.3f;
+
+        Vector3 velocity;
+        float damage;
+        float knockback;
+        float lifeLeft;
+        int pierceLeft;
+        Action<Projectile> release;
+        bool released;
+
+        readonly List<Enemy> hits = new List<Enemy>();
+        readonly HashSet<Enemy> alreadyHit = new HashSet<Enemy>();
+
+        /// <param name="pierce">还能再穿透几只敌人，0 表示打中第一只就消失。</param>
+        public void Launch(Vector3 position, Vector3 direction, float speed, float damage, float knockback,
+                           float lifetime, int pierce, Action<Projectile> releaseToPool)
+        {
+            transform.position = position;
+            direction.y = 0f;
+            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
+            transform.rotation = Quaternion.LookRotation(direction);
+            velocity = direction * speed;
+            this.damage = damage;
+            this.knockback = knockback;
+            lifeLeft = lifetime;
+            pierceLeft = pierce;
+            release = releaseToPool;
+            released = false;
+            alreadyHit.Clear();
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (released || (gm != null && !gm.IsPlaying)) return;
+
+            float dt = Time.deltaTime;
+            transform.position += velocity * dt;
+            lifeLeft -= dt;
+            if (lifeLeft <= 0f)
+            {
+                Release();
+                return;
+            }
+
+            var enemies = EnemyManager.Instance;
+            if (enemies == null) return;
+
+            enemies.Query(transform.position, radius, hits);
+            foreach (var enemy in hits)
+            {
+                if (!enemy.IsAlive || alreadyHit.Contains(enemy)) continue;
+                alreadyHit.Add(enemy);
+                enemy.TakeDamage(damage, velocity, knockback);
+
+                if (pierceLeft <= 0)
+                {
+                    Release();
+                    return;
+                }
+                pierceLeft--;
+            }
+        }
+
+        void Release()
+        {
+            if (released) return;
+            released = true;
+            release?.Invoke(this);
+        }
+    }
+}

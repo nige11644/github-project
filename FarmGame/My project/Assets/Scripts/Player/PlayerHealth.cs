@@ -1,0 +1,77 @@
+using UnityEngine;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 主角生命：受伤后短暂无敌并闪白，归零时通知 GameManager。
+    /// </summary>
+    public class PlayerHealth : MonoBehaviour
+    {
+        public float maxHealth = 100f;
+        [Tooltip("受伤后的无敌时间，秒")]
+        public float invulnerableTime = 0.5f;
+
+        public float Current { get; private set; }
+        public bool IsDead => Current <= 0f;
+
+        float invulnerableUntil;
+        Renderer[] renderers;
+        MaterialPropertyBlock block;
+        bool flashing;
+
+        void Awake()
+        {
+            Current = maxHealth;
+            renderers = GetComponentsInChildren<Renderer>();
+            block = new MaterialPropertyBlock();
+        }
+
+        void OnEnable() => GameManager.Restarted += OnRestarted;
+        void OnDisable() => GameManager.Restarted -= OnRestarted;
+
+        public void TakeDamage(float amount)
+        {
+            if (IsDead || Time.time < invulnerableUntil) return;
+
+            Current = Mathf.Max(0f, Current - amount);
+            invulnerableUntil = Time.time + invulnerableTime;
+
+            if (IsDead && GameManager.Instance != null)
+                GameManager.Instance.OnPlayerDied();
+        }
+
+        public void Heal(float amount)
+        {
+            if (IsDead) return;
+            Current = Mathf.Min(maxHealth, Current + amount);
+        }
+
+        void Update()
+        {
+            // 无敌期间每 0.05 秒闪一下白。
+            bool shouldFlash = Time.time < invulnerableUntil && Mathf.Repeat(Time.time * 20f, 2f) < 1f;
+            if (shouldFlash == flashing) return;
+            flashing = shouldFlash;
+
+            foreach (var r in renderers)
+            {
+                if (flashing)
+                {
+                    block.Clear();
+                    block.SetColor(ShaderIds.BaseColor, Color.white);
+                    r.SetPropertyBlock(block);
+                }
+                else
+                {
+                    r.SetPropertyBlock(null);
+                }
+            }
+        }
+
+        void OnRestarted()
+        {
+            Current = maxHealth;
+            invulnerableUntil = 0f;
+        }
+    }
+}
