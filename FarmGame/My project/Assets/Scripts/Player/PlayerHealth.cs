@@ -11,10 +11,14 @@ namespace CuteSurvivors
         [Tooltip("受伤后的无敌时间，秒")]
         public float invulnerableTime = 0.5f;
 
+        [Tooltip("护甲减伤后，每次至少受到多少伤害")]
+        public float minDamage = 1f;
+
         public float Current { get; private set; }
         public bool IsDead => Current <= 0f;
 
         float invulnerableUntil;
+        PlayerStats stats;
         Renderer[] renderers;
         MaterialPropertyBlock block;
         bool flashing;
@@ -32,6 +36,10 @@ namespace CuteSurvivors
         public void TakeDamage(float amount)
         {
             if (IsDead || Time.time < invulnerableUntil) return;
+
+            if (stats == null) stats = GetComponent<PlayerStats>();
+            float armor = stats != null ? stats.Armor : 0f;
+            amount = Mathf.Max(minDamage, amount - armor);
 
             Current = Mathf.Max(0f, Current - amount);
             invulnerableUntil = Time.time + invulnerableTime;

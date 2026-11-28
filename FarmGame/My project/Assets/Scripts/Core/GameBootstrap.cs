@@ -3,12 +3,16 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 阶段 1 原型的一键搭场景：把这个脚本挂到场景里任意一个空物体上，点 Play，
+    /// 原型的一键搭场景：把这个脚本挂到场景里任意一个空物体上，点 Play，
     /// 它会用方块和球体自动生成地面、主角、镜头和各个管理器。
     /// 换成正式素材后（阶段 4）就不再需要它。
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
+        [Header("数据")]
+        [Tooltip("留空就用代码里的默认数值。用菜单「CuteSurvivors → 导出默认数据」生成后拖进来，就能在 Inspector 里改数值")]
+        public ContentDatabase content;
+
         [Header("地面")]
         public float groundSize = 200f;
         public int decorationCount = 200;
@@ -69,9 +73,10 @@ namespace CuteSurvivors
             Tint(nose, Color.white);
 
             player.AddComponent<CharacterController>();
+            player.AddComponent<PlayerStats>();
             player.AddComponent<PlayerController>();
             player.AddComponent<PlayerHealth>();
-            player.AddComponent<MagicMissileWeapon>();
+            player.AddComponent<PlayerExperience>();
             return player.transform;
         }
 
@@ -98,6 +103,12 @@ namespace CuteSurvivors
             gameManager.PlayerHealth = player.GetComponent<PlayerHealth>();
             managers.AddComponent<EnemyManager>();
             managers.AddComponent<EnemySpawner>();
+            managers.AddComponent<PickupManager>();
+            managers.AddComponent<HUD>();
+
+            // 初始武器由 UpgradeManager 发放。
+            var upgrades = managers.AddComponent<UpgradeManager>();
+            upgrades.Setup(player.gameObject, content != null ? content : DefaultContent.Create());
         }
 
         static void Tint(GameObject go, Color color)

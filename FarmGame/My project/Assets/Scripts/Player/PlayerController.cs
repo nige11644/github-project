@@ -20,6 +20,7 @@ namespace CuteSurvivors
         public Vector3 FacingDirection { get; private set; } = Vector3.forward;
 
         CharacterController controller;
+        PlayerStats stats;
         Vector3 spawnPosition;
         float verticalVelocity;
 
@@ -46,7 +47,9 @@ namespace CuteSurvivors
             if (direction.sqrMagnitude > 0.001f) FacingDirection = direction.normalized;
 
             verticalVelocity = controller.isGrounded ? -1f : verticalVelocity + Physics.gravity.y * Time.deltaTime;
-            Vector3 motion = direction * moveSpeed;
+            if (stats == null) stats = GetComponent<PlayerStats>();
+            float speed = moveSpeed * (stats != null ? stats.MoveSpeedMultiplier : 1f);
+            Vector3 motion = direction * speed;
             motion.y = verticalVelocity;
             controller.Move(motion * Time.deltaTime);
 

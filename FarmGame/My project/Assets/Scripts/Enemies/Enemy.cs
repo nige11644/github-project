@@ -13,6 +13,8 @@ namespace CuteSurvivors
         public float contactDamage = 5f;
         [Tooltip("碰撞半径，用于互相推开、被子弹打中、碰到主角")]
         public float radius = 0.5f;
+        [Tooltip("死亡时掉落的经验")]
+        public int experience = 1;
 
         public float Health { get; private set; }
         public bool IsAlive => Health > 0f;
@@ -31,8 +33,9 @@ namespace CuteSurvivors
             block = new MaterialPropertyBlock();
         }
 
-        public void ResetEnemy(float health, float speed, float damage)
+        public void ResetEnemy(float health, float speed, float damage, int experience)
         {
+            this.experience = experience;
             maxHealth = health;
             Health = health;
             moveSpeed = speed;

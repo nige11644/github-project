@@ -1,0 +1,261 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using Random = UnityEngine.Random;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 管理一局里拿到的武器和被动，以及升级时的三选一：
+    /// 生成选项（已有的东西升级概率更高）、处理选择、重抽。
+    /// 键盘 1/2/3 选择、R 重抽；手柄 X/Y/B 选择、LB 重抽；也可以用鼠标点。
+    /// </summary>
+    public class UpgradeManager : MonoBehaviour
+    {
+        public static UpgradeManager Instance { get; private set; }
+
+        [Tooltip("已有武器、被动升级的权重（新东西是 1）")]
+        public float ownedWeight = 2.5f;
+        public int choiceCount = 3;
+
+        public ContentDatabase Content { get; private set; }
+        public IReadOnlyList<UpgradeOption> Choices => choices;
+        public IReadOnlyList<WeaponBase> Weapons => weapons;
+        public PlayerStats Stats { get; private set; }
+        public int RerollsLeft { get; private set; }
+
+        readonly List<UpgradeOption> choices = new List<UpgradeOption>();
+        readonly List<WeaponBase> weapons = new List<WeaponBase>();
+        readonly List<UpgradeOption> candidates = new List<UpgradeOption>();
+        readonly List<float> weights = new List<float>();
+
+        GameObject player;
+        PlayerExperience experience;
+        PlayerHealth health;
+
+        void Awake() => Instance = this;
+
+        void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        void OnEnable() => GameManager.Restarted += OnRestarted;
+        void OnDisable() => GameManager.Restarted -= OnRestarted;
+
+        public void Setup(GameObject playerObject, ContentDatabase content)
+        {
+            player = playerObject;
+            Content = content;
+            Stats = player.GetComponent<PlayerStats>();
+            experience = player.GetComponent<PlayerExperience>();
+            health = player.GetComponent<PlayerHealth>();
+            GiveStartingLoadout();
+        }
+
+        void GiveStartingLoadout()
+        {
+            RerollsLeft = Content.rerollsPerRun;
+            if (Content.startingWeapon != null) AddWeapon(Content.startingWeapon);
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || experience == null) return;
+
+            if (gm.Current == GameManager.State.Playing && experience.PendingLevelUps > 0)
+            {
+                Roll();
+                gm.EnterLevelUp();
+            }
+            else if (gm.Current == GameManager.State.LevelUp)
+            {
+                HandleInput();
+            }
+        }
+
+        void HandleInput()
+        {
+            var k = Keyboard.current;
+            if (k != null)
+            {
+                if (k.digit1Key.wasPressedThisFrame || k.numpad1Key.wasPressedThisFrame) { Choose(0); return; }
+                if (k.digit2Key.wasPressedThisFrame || k.numpad2Key.wasPressedThisFrame) { Choose(1); return; }
+                if (k.digit3Key.wasPressedThisFrame || k.numpad3Key.wasPressedThisFrame) { Choose(2); return; }
+                if (k.rKey.wasPressedThisFrame) { Reroll(); return; }
+            }
+
+            var g = Gamepad.current;
+            if (g != null)
+            {
+                if (g.buttonWest.wasPressedThisFrame) { Choose(0); return; }
+                if (g.buttonNorth.wasPressedThisFrame) { Choose(1); return; }
+                if (g.buttonEast.wasPressedThisFrame) { Choose(2); return; }
+                if (g.leftShoulder.wasPressedThisFrame) Reroll();
+            }
+        }
+
+        public void Choose(int index)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Current != GameManager.State.LevelUp) return;
+            if (index < 0 || index >= choices.Count) return;
+
+            Apply(choices[index]);
+            experience.ConsumeLevelUp();
+
+            if (experience.PendingLevelUps > 0) Roll();
+            else gm.ExitLevelUp();
+        }
+
+        public void Reroll()
+        {
+            if (RerollsLeft <= 0) return;
+            RerollsLeft--;
+            Roll();
+        }
+
+        void Apply(UpgradeOption option)
+        {
+            switch (option.kind)
+            {
+                case UpgradeOption.Kind.NewWeapon:
+                    AddWeapon(option.weapon);
+                    break;
+                case UpgradeOption.Kind.WeaponLevel:
+                    FindWeapon(option.weapon)?.LevelUp();
+                    break;
+                case UpgradeOption.Kind.NewPassive:
+                case UpgradeOption.Kind.PassiveLevel:
+                    Stats.AddPassiveLevel(option.passive);
+                    break;
+                case UpgradeOption.Kind.Heal:
+                    if (health != null) health.Heal(option.healAmount);
+                    break;
+            }
+        }
+
+        public WeaponBase AddWeapon(WeaponData data)
+        {
+            Type type = WeaponComponentType(data.kind);
+            var weapon = (WeaponBase)player.AddComponent(type);
+            weapon.Init(data, 1);
+            weapons.Add(weapon);
+            return weapon;
+        }
+
+        WeaponBase FindWeapon(WeaponData data)
+        {
+            foreach (var w in weapons)
+                if (w.Data == data) return w;
+            return null;
+        }
+
+        static Type WeaponComponentType(WeaponKind kind)
+        {
+            switch (kind)
+            {
+                case WeaponKind.Slash: return typeof(SlashWeapon);
+                case WeaponKind.Orbit: return typeof(OrbitWeapon);
+                case WeaponKind.Boomerang: return typeof(BoomerangWeapon);
+                case WeaponKind.Area: return typeof(AreaWeapon);
+                case WeaponKind.Strike: return typeof(StrikeWeapon);
+                default: return typeof(ProjectileWeapon);
+            }
+        }
+
+        /// <summary>按权重不重复地抽出最多 3 个选项；没有可选的就给回血。</summary>
+        void Roll()
+        {
+            BuildCandidates();
+            choices.Clear();
+
+            while (choices.Count < choiceCount && candidates.Count > 0)
+            {
+                float total = 0f;
+                foreach (float w in weights) total += w;
+                float r = Random.value * total;
+                int pick = candidates.Count - 1;
+                for (int i = 0; i < candidates.Count; i++)
+                {
+                    r -= weights[i];
+                    if (r <= 0f)
+                    {
+                        pick = i;
+                        break;
+                    }
+                }
+                choices.Add(candidates[pick]);
+                candidates.RemoveAt(pick);
+                weights.RemoveAt(pick);
+            }
+
+            if (choices.Count == 0)
+            {
+                choices.Add(new UpgradeOption
+                {
+                    kind = UpgradeOption.Kind.Heal,
+                    healAmount = Content.fallbackHeal,
+                });
+            }
+        }
+
+        void BuildCandidates()
+        {
+            candidates.Clear();
+            weights.Clear();
+
+            foreach (var data in Content.weapons)
+            {
+                if (data == null) continue;
+                WeaponBase owned = FindWeapon(data);
+                if (owned != null)
+                {
+                    if (!owned.IsMaxLevel)
+                        Add(new UpgradeOption { kind = UpgradeOption.Kind.WeaponLevel, weapon = data, toLevel = owned.Level + 1 }, ownedWeight);
+                }
+                else if (weapons.Count < Content.maxWeapons)
+                {
+                    Add(new UpgradeOption { kind = UpgradeOption.Kind.NewWeapon, weapon = data, toLevel = 1 }, 1f);
+                }
+            }
+
+            foreach (var data in Content.passives)
+            {
+                if (data == null) continue;
+                int level = Stats.GetLevel(data);
+                if (level > 0)
+                {
+                    if (level < data.maxLevel)
+                        Add(new UpgradeOption { kind = UpgradeOption.Kind.PassiveLevel, passive = data, toLevel = level + 1 }, ownedWeight);
+                }
+                else if (Stats.Passives.Count < Content.maxPassives)
+                {
+                    Add(new UpgradeOption { kind = UpgradeOption.Kind.NewPassive, passive = data, toLevel = 1 }, 1f);
+                }
+            }
+        }
+
+        void Add(UpgradeOption option, float weight)
+        {
+            candidates.Add(option);
+            weights.Add(weight);
+        }
+
+        void OnRestarted()
+        {
+            foreach (var w in weapons)
+            {
+                if (w == null) continue;
+                w.Cleanup();
+                Destroy(w);
+            }
+            weapons.Clear();
+            choices.Clear();
+            if (Stats != null) Stats.ResetAll();
+            if (player != null && Content != null) GiveStartingLoadout();
+        }
+    }
+}

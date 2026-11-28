@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Pool;
@@ -11,6 +12,9 @@ namespace CuteSurvivors
     public class EnemyManager : MonoBehaviour
     {
         public static EnemyManager Instance { get; private set; }
+
+        /// <summary>敌人被打死时触发（在回收之前，位置还有效），用于掉落经验等。</summary>
+        public static event Action<Enemy> EnemyKilled;
 
         [Header("移动")]
         [Tooltip("敌人之间互相推开的力度")]
@@ -65,12 +69,12 @@ namespace CuteSurvivors
             return go.AddComponent<Enemy>();
         }
 
-        public Enemy Spawn(Vector3 position, float health, float speed, float damage)
+        public Enemy Spawn(Vector3 position, float health, float speed, float damage, int experience = 1)
         {
             var enemy = pool.Get();
             position.y = enemyHeight;
             enemy.transform.position = position;
-            enemy.ResetEnemy(health, speed, damage);
+            enemy.ResetEnemy(health, speed, damage, experience);
             enemy.listIndex = active.Count;
             active.Add(enemy);
             return enemy;
@@ -79,6 +83,7 @@ namespace CuteSurvivors
         public void Kill(Enemy enemy)
         {
             Kills++;
+            EnemyKilled?.Invoke(enemy);
             Despawn(enemy);
         }
 
@@ -174,7 +179,7 @@ namespace CuteSurvivors
                 if (sqr < 0.0001f)
                 {
                     // 完全重叠时随便给个方向。
-                    away = new Vector3(Random.value - 0.5f, 0f, Random.value - 0.5f);
+                    away = new Vector3(UnityEngine.Random.value - 0.5f, 0f, UnityEngine.Random.value - 0.5f);
                     sqr = away.sqrMagnitude;
                 }
                 float overlap = self.radius + other.radius - Mathf.Sqrt(sqr);
