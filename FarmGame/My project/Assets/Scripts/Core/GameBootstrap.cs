@@ -17,8 +17,8 @@ namespace CuteSurvivors
         [Header("地面")]
         public float groundSize = 200f;
         public int decorationCount = 200;
-        [Tooltip("有 KayKit 地牢时随机摆放的道具数量")]
-        public int propCount = 160;
+        [Tooltip("有 KayKit 地牢时零星撒落的小杂物数量（瓶子、蜡烛、碎石）")]
+        public int clutterCount = 70;
 
         [Header("颜色")]
         public Color groundColor = new Color(0.42f, 0.68f, 0.36f);
@@ -43,6 +43,7 @@ namespace CuteSurvivors
             CreateGround();
             Transform player = CreatePlayer();
             SetupCamera(player);
+            Atmosphere.Setup(player, library != null && library.floorTiles.Count > 0);
             CreateManagers(player);
         }
 
@@ -62,7 +63,7 @@ namespace CuteSurvivors
             if (library != null && library.floorTiles.Count > 0)
             {
                 ground.GetComponent<Renderer>().enabled = false;
-                BuildDungeon();
+                DungeonBuilder.Build(library, groundSize, clutterCount);
                 return;
             }
 
@@ -81,86 +82,6 @@ namespace CuteSurvivors
                 cube.transform.SetParent(decorations);
                 Tint(cube, decorationColor);
             }
-        }
-
-        /// <summary>用 KayKit 地牢模型铺地板、围墙、撒道具，最后合并网格减少开销。</summary>
-        void BuildDungeon()
-        {
-            var root = new GameObject("Dungeon").transform;
-            float scale = library.worldScale;
-
-            // 1. 地板：先量一块地砖的大小，再铺满整个场地。
-            GameObject firstTile = library.floorTiles[0];
-            Bounds tileBounds = MeasureModel(firstTile, scale);
-            float tileSize = Mathf.Max(0.5f, Mathf.Max(tileBounds.size.x, tileBounds.size.z));
-            Vector3 tileOffset = new Vector3(-tileBounds.center.x, -tileBounds.max.y, -tileBounds.center.z);
-            int count = Mathf.CeilToInt(groundSize / tileSize);
-            float start = -count * tileSize * 0.5f + tileSize * 0.5f;
-            for (int x = 0; x < count; x++)
-            {
-                for (int z = 0; z < count; z++)
-                {
-                    GameObject prefab = library.floorTiles[Random.Range(0, library.floorTiles.Count)];
-                    Vector3 position = new Vector3(start + x * tileSize, 0f, start + z * tileSize) + tileOffset;
-                    PlaceModel(prefab, position, Quaternion.identity, scale, root);
-                }
-            }
-
-            // 2. 四周的墙，面朝场地中间。
-            if (library.wall != null)
-            {
-                Bounds wallBounds = MeasureModel(library.wall, scale);
-                float wallLength = Mathf.Max(0.5f, wallBounds.size.x);
-                float edge = count * tileSize * 0.5f;
-                int perSide = Mathf.CeilToInt(edge * 2f / wallLength);
-                Vector3 pivotFix = new Vector3(wallBounds.center.x, wallBounds.min.y, wallBounds.center.z);
-                for (int side = 0; side < 4; side++)
-                {
-                    Quaternion rotation = Quaternion.Euler(0f, side * 90f, 0f);
-                    Quaternion modelRotation = rotation * Quaternion.Euler(0f, 180f, 0f);
-                    for (int i = 0; i < perSide; i++)
-                    {
-                        float along = -edge + wallLength * (i + 0.5f);
-                        Vector3 position = rotation * new Vector3(along, 0f, edge) - modelRotation * pivotFix;
-                        PlaceModel(library.wall, position, modelRotation, scale, root);
-                    }
-                }
-            }
-
-            // 3. 随机道具（不挡路，只是装饰），避开出生点附近。
-            if (library.props.Count > 0)
-            {
-                float half = groundSize * 0.5f - 4f;
-                for (int i = 0; i < propCount; i++)
-                {
-                    Vector3 position = new Vector3(Random.Range(-half, half), 0f, Random.Range(-half, half));
-                    if (position.magnitude < 8f) continue;
-                    GameObject prefab = library.props[Random.Range(0, library.props.Count)];
-                    PlaceModel(prefab, position, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), scale, root);
-                }
-            }
-
-            // 合并静态网格，几千块地砖也不卡。
-            StaticBatchingUtility.Combine(root.gameObject);
-        }
-
-        static void PlaceModel(GameObject prefab, Vector3 position, Quaternion rotation, float scale, Transform parent)
-        {
-            var go = Instantiate(prefab, position, rotation, parent);
-            go.transform.localScale = Vector3.one * scale;
-            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
-        }
-
-        /// <summary>量一个模型按 scale 缩放后、放在原点时的包围盒。</summary>
-        static Bounds MeasureModel(GameObject prefab, float scale)
-        {
-            var probe = Instantiate(prefab, Vector3.zero, Quaternion.identity);
-            probe.transform.localScale = Vector3.one * scale;
-            var renderers = probe.GetComponentsInChildren<Renderer>();
-            Bounds bounds = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.zero, Vector3.one);
-            foreach (var r in renderers) bounds.Encapsulate(r.bounds);
-            DestroyImmediate(probe);
-            return bounds;
         }
 
         Transform CreatePlayer()

@@ -89,7 +89,18 @@ namespace CuteSurvivors.EditorTools
                              "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
 
                 EditorUtility.DisplayProgressBar("KayKit 设置", "整理地牢模型…", 0.85f);
-                library.floorTiles = LoadModels("Dungeon", "floor_tile_large", "floor_tile_large", "floor_tile_large", "floor_tile_large_rocks");
+                library.floorTiles = LoadModels("Dungeon", "floor_tile_large");
+                library.dungeonParts = LoadModels("Dungeon",
+                    "floor_tile_large", "floor_dirt_large", "floor_dirt_large_rocky", "floor_tile_large_rocks", "floor_tile_big_grate",
+                    "wall_cracked", "wall_arched", "wall_window_closed",
+                    "pillar", "pillar_decorated", "column", "rubble_large", "rubble_half",
+                    "candle", "candle_lit", "candle_thin_lit", "candle_triple", "candle_melted",
+                    "torch_lit", "barrel_large", "barrel_small", "barrel_small_stack", "crates_stacked", "box_stacked",
+                    "box_small", "keg_decorated",
+                    "table_long_decorated_A", "table_long_tablecloth_decorated_A", "chair", "stool",
+                    "trunk_large_A", "coin_stack_large", "coin_stack_medium", "coin_stack_small", "coin", "sword_shield_broken",
+                    "barrier", "barrier_column", "barrier_half",
+                    "bottle_A_brown", "bottle_B_green", "bottle_C_brown", "plate_small");
                 library.wall = LoadModel("Dungeon/wall");
                 library.props = LoadModels("Dungeon",
                     "barrel_large", "barrel_small", "barrel_small_stack", "box_large", "box_small", "box_stacked",
