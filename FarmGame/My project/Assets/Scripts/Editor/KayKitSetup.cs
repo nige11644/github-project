@@ -66,6 +66,8 @@ namespace CuteSurvivors.EditorTools
 
                 var library = LoadOrCreateLibrary();
                 library.worldScale = worldScale;
+                library.heroController = hero;
+                library.skeletonController = skeleton;
                 library.characters.Clear();
 
                 AddCharacter(library, "hero_knight", "Adventurers/Knight.fbx", hero, worldScale, 1f,
@@ -276,17 +278,18 @@ namespace CuteSurvivors.EditorTools
             }
 
             string path = $"{Generated}/HeroUpperBody.mask";
-            if (AssetDatabase.LoadAssetAtPath<AvatarMask>(path) != null) AssetDatabase.DeleteAsset(path);
-
             var all = model.GetComponentsInChildren<Transform>(true);
-            var mask = new AvatarMask();
+            var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
+            bool isNew = mask == null;
+            if (isNew) mask = new AvatarMask();
             mask.transformCount = all.Length;
             for (int i = 0; i < all.Length; i++)
             {
                 mask.SetTransformPath(i, AnimationUtility.CalculateTransformPath(all[i], model.transform));
                 mask.SetTransformActive(i, all[i] == spine || all[i].IsChildOf(spine));
             }
-            AssetDatabase.CreateAsset(mask, path);
+            if (isNew) AssetDatabase.CreateAsset(mask, path);
+            else EditorUtility.SetDirty(mask);
             return mask;
         }
 
@@ -316,10 +319,21 @@ namespace CuteSurvivors.EditorTools
             return controller;
         }
 
+        /// <summary>
+        /// 已有控制器就清空重建内容，不删文件：删掉再新建会让已加载的预制体还指着旧对象，运行时角色就没有动画。
+        /// </summary>
         static AnimatorController NewController(string path)
         {
-            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null) AssetDatabase.DeleteAsset(path);
-            return AnimatorController.CreateAnimatorControllerAtPath(path);
+            var controller = AssetDatabase.LoadAssetAtPath<AnimatorController>(path);
+            if (controller == null) return AnimatorController.CreateAnimatorControllerAtPath(path);
+
+            foreach (var sub in AssetDatabase.LoadAllAssetsAtPath(path))
+                if (sub != null && sub != controller) Object.DestroyImmediate(sub, true);
+            controller.layers = new AnimatorControllerLayer[0];
+            controller.parameters = new AnimatorControllerParameter[0];
+            controller.AddLayer("Base Layer");
+            EditorUtility.SetDirty(controller);
+            return controller;
         }
 
         static AnimatorState AddState(AnimatorStateMachine sm, string name, Motion motion)

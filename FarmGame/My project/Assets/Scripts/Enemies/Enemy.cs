@@ -46,7 +46,13 @@ namespace CuteSurvivors
             renderers = GetComponentsInChildren<Renderer>();
             block = new MaterialPropertyBlock();
             animator = GetComponentInChildren<Animator>();
-            if (animator != null) animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            if (animator != null)
+            {
+                animator.cullingMode = AnimatorCullingMode.CullCompletely;
+                var library = ModelLibrary.Load();
+                if (library != null && library.skeletonController != null)
+                    animator.runtimeAnimatorController = library.skeletonController;
+            }
         }
 
         /// <summary>给模型整体染一层颜色（精英怪用金色），null 表示不染色。</summary>

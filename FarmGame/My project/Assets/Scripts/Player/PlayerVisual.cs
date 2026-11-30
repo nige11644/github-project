@@ -69,6 +69,8 @@ namespace CuteSurvivors
                 model.name = "Model";
                 model.transform.localPosition = new Vector3(0f, -1f, 0f);
                 animator = model.GetComponentInChildren<Animator>();
+                if (animator != null && library.heroController != null)
+                    animator.runtimeAnimatorController = library.heroController;
             }
             else
             {
@@ -86,6 +88,7 @@ namespace CuteSurvivors
             animator.SetFloat(SpeedHash, controller.MoveDirection.magnitude);
 
             // 攻击层只在出手的那一小段时间生效，其余时间权重为 0，完全不影响跑和待机。
+            if (animator.runtimeAnimatorController == null) return;
             if (animator.layerCount > 1)
             {
                 float target = Time.time < attackEndTime ? 1f : 0f;

@@ -36,6 +36,11 @@ namespace CuteSurvivors
         public GameObject wall;
         public List<GameObject> props = new List<GameObject>();
 
+        [Header("动画控制器")]
+        [Tooltip("勇者用的动画控制器，运行时会再给模型套一次，防止预制体里的引用失效")]
+        public RuntimeAnimatorController heroController;
+        public RuntimeAnimatorController skeletonController;
+
         [Header("武器模型")]
         [Tooltip("旋转飞斧用的斧头")]
         public GameObject axe;
