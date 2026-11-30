@@ -10,6 +10,9 @@ namespace CuteSurvivors
     [CreateAssetMenu(menuName = "CuteSurvivors/Content Database", fileName = "ContentDatabase")]
     public class ContentDatabase : ScriptableObject
     {
+        [Tooltip("可选角色，按顺序显示在选角界面")]
+        public List<CharacterData> characters = new List<CharacterData>();
+        [Tooltip("角色没设初始武器时用这个")]
         public WeaponData startingWeapon;
         public List<WeaponData> weapons = new List<WeaponData>();
         public List<PassiveData> passives = new List<PassiveData>();

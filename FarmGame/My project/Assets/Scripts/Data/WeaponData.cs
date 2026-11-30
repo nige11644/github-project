@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CuteSurvivors
@@ -29,6 +30,15 @@ namespace CuteSurvivors
         public Color color = Color.white;
         [Tooltip("第 1 级到最高级的数值，数组长度就是最高等级")]
         public WeaponLevel[] levels = Array.Empty<WeaponLevel>();
+
+        [Tooltip("只有这些角色能在三选一里抽到；留空表示所有角色通用")]
+        public List<CharacterData> exclusiveTo = new List<CharacterData>();
+
+        public bool IsExclusive => exclusiveTo != null && exclusiveTo.Count > 0;
+
+        /// <summary>这个角色能不能抽到这把武器。</summary>
+        public bool AvailableTo(CharacterData character) =>
+            !IsExclusive || (character != null && exclusiveTo.Contains(character));
 
         [Header("进化（满级 + 持有对应被动时，开宝箱进化）")]
         public PassiveData evolveWith;

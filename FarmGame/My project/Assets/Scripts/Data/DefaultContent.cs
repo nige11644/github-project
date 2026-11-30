@@ -78,6 +78,24 @@ namespace CuteSurvivors
 
             db.passives.AddRange(new[] { ring, boots, magnet, hourglass, shield, scroll });
 
+            // ---------- 角色与专属武器（被动全部通用） ----------
+            var knight = Character("knight", "骑士", "皮糙肉厚的近战勇者，贴身砍杀。", new Color(0.3f, 0.6f, 1f),
+                slash, 0.2f, 0f, 0f, 0f, "生命 +20%");
+            var mage = Character("mage", "法师", "远程施法，靠飞弹和落雷清场。", new Color(0.75f, 0.45f, 1f),
+                missile, 0f, 0f, 0f, 0.1f, "冷却 -10%");
+            var ranger = Character("ranger", "游侠", "灵活的游击手，边跑边打。", new Color(0.35f, 0.85f, 0.45f),
+                boomerang, 0f, 0f, 0.1f, 0f, "移速 +10%");
+            mage.unlockKills = 1000;
+            ranger.unlockByWin = true;
+            db.characters.AddRange(new[] { knight, mage, ranger });
+
+            slash.exclusiveTo.Add(knight);
+            axes.exclusiveTo.Add(knight);
+            missile.exclusiveTo.Add(mage);
+            lightning.exclusiveTo.Add(mage);
+            boomerang.exclusiveTo.Add(ranger);
+            poison.exclusiveTo.Add(ranger);
+
             // ---------- 进化 ----------
             var arcane = Weapon("arcane_barrage", "奥术弹幕", "魔法飞弹的进化：几乎不停的连发，还能穿透。", WeaponKind.Projectile,
                 new Color(0.75f, 0.55f, 1f),
@@ -85,6 +103,8 @@ namespace CuteSurvivors
             var storm = Weapon("guardian_storm", "守护风暴", "旋转飞斧的进化：飞斧永不停转，数量更多。", WeaponKind.Orbit,
                 new Color(0.55f, 0.95f, 1f),
                 L(18f, 0.1f, 6, 2.8f, 9999f, 0f, 0, "进化"));
+            arcane.exclusiveTo.Add(mage);
+            storm.exclusiveTo.Add(knight);
             missile.evolveWith = hourglass;
             missile.evolvesInto = arcane;
             axes.evolveWith = shield;
@@ -98,11 +118,11 @@ namespace CuteSurvivors
                 0.4f, PrimitiveType.Capsule, new Vector3(0.7f, 0.45f, 0.7f), new Color(1f, 0.6f, 0.25f));
             var warrior = MakeEnemy("skeleton_warrior", "骷髅战士", EnemyBehavior.Chaser, 40f, 1.2f, 8f, 5,
                 0.65f, PrimitiveType.Cube, new Vector3(1.2f, 1.2f, 1.2f), new Color(0.6f, 0.25f, 0.2f));
-            var mage = MakeEnemy("skeleton_mage", "骷髅法师", EnemyBehavior.Ranged, 12f, 1.8f, 6f, 5,
+            var skeletonMage = MakeEnemy("skeleton_mage", "骷髅法师", EnemyBehavior.Ranged, 12f, 1.8f, 6f, 5,
                 0.5f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.65f, 0.35f, 0.9f));
             var boss = MakeEnemy("skeleton_king", "骷髅王", EnemyBehavior.Boss, 3000f, 1.5f, 20f, 0,
                 1.3f, PrimitiveType.Sphere, new Vector3(2.6f, 2.6f, 2.6f), new Color(0.35f, 0.2f, 0.45f));
-            db.enemies.AddRange(new[] { minion, rogue, warrior, mage, boss });
+            db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, boss });
 
             // ---------- 刷怪时间表（一局 10 分钟） ----------
             var waves = ScriptableObject.CreateInstance<WaveTable>();
@@ -119,7 +139,7 @@ namespace CuteSurvivors
                 Entry(5f, 10f, rogue, 1.5f),
                 Entry(3f, 6f, warrior, 0.3f),
                 Entry(6f, 10f, warrior, 1f),
-                Entry(7f, 10f, mage, 0.5f),
+                Entry(7f, 10f, skeletonMage, 0.5f),
             };
             waves.events = new[]
             {
@@ -178,6 +198,24 @@ namespace CuteSurvivors
             p.maxLevel = maxLevel;
             p.color = color;
             return p;
+        }
+
+        static CharacterData Character(string id, string name, string description, Color color, WeaponData start,
+                                       float health, float damage, float moveSpeed, float cooldown, string trait)
+        {
+            var c = ScriptableObject.CreateInstance<CharacterData>();
+            c.name = id;
+            c.id = id;
+            c.displayName = name;
+            c.description = description;
+            c.color = color;
+            c.startingWeapon = start;
+            c.healthBonus = health;
+            c.damageBonus = damage;
+            c.moveSpeedBonus = moveSpeed;
+            c.cooldownBonus = cooldown;
+            c.traitText = trait;
+            return c;
         }
 
         static EnemyData MakeEnemy(string id, string name, EnemyBehavior behavior, float health, float speed, float damage,

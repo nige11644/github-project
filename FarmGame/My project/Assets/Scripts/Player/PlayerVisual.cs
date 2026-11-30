@@ -42,6 +42,32 @@ namespace CuteSurvivors
         void OnEnable() => GameManager.Restarted += OnRestarted;
         void OnDisable() => GameManager.Restarted -= OnRestarted;
 
+        /// <summary>按角色换模型：有 KayKit 模型就换成 hero_角色id，否则给几何体换颜色。</summary>
+        public void SetCharacter(CharacterData character)
+        {
+            if (character == null) return;
+            var library = ModelLibrary.Load();
+            var entry = library != null ? library.Find("hero_" + character.id) : null;
+
+            if (entry != null)
+            {
+                Transform old = transform.Find("Model");
+                if (old != null) DestroyImmediate(old.gameObject); // 立刻删，避免下面收集渲染器时把旧模型也算进去
+                var model = ModelLibrary.Spawn(entry, transform);
+                model.name = "Model";
+                model.transform.localPosition = new Vector3(0f, -1f, 0f);
+                animator = model.GetComponentInChildren<Animator>();
+            }
+            else
+            {
+                var body = GetComponent<Renderer>();
+                if (body != null) body.material.color = character.color;
+            }
+
+            if (health == null) health = GetComponent<PlayerHealth>();
+            if (health != null) health.RefreshRenderers();
+        }
+
         void Update()
         {
             if (animator == null || dead || controller == null) return;

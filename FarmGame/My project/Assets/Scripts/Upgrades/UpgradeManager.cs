@@ -20,6 +20,8 @@ namespace CuteSurvivors
         public int choiceCount = 3;
 
         public ContentDatabase Content { get; private set; }
+        /// <summary>这一局选的角色。</summary>
+        public CharacterData Character { get; private set; }
         public IReadOnlyList<UpgradeOption> Choices => choices;
         public IReadOnlyList<WeaponBase> Weapons => weapons;
         public PlayerStats Stats { get; private set; }
@@ -53,13 +55,39 @@ namespace CuteSurvivors
             Stats = player.GetComponent<PlayerStats>();
             experience = player.GetComponent<PlayerExperience>();
             health = player.GetComponent<PlayerHealth>();
+            // 初始武器等选好角色后再发（SelectCharacter）。
+        }
+
+        /// <summary>主菜单里选好角色后调用：应用角色和局外强化、换模型、发初始武器、开始这一局。</summary>
+        public bool SelectCharacter(CharacterData character)
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || gm.Current != GameManager.State.CharacterSelect || character == null) return false;
+            if (SaveManager.Instance != null && !SaveManager.Instance.IsUnlocked(character)) return false;
+
+            Character = character;
+            var visual = player.GetComponent<PlayerVisual>();
+            if (visual != null) visual.SetCharacter(character);
+            ApplyCharacterAndMeta();
             GiveStartingLoadout();
+            gm.BeginRun();
+            return true;
+        }
+
+        void ApplyCharacterAndMeta()
+        {
+            Stats.SetCharacter(Character);
+            Stats.SetMeta(MetaUpgrades.Bonus(MetaStat.Damage), MetaUpgrades.Bonus(MetaStat.MoveSpeed),
+                          MetaUpgrades.Bonus(MetaStat.PickupRadius));
+            float healthBonus = (Character != null ? Character.healthBonus : 0f) + MetaUpgrades.Bonus(MetaStat.Health);
+            if (health != null) health.ApplyHealthBonus(healthBonus);
         }
 
         void GiveStartingLoadout()
         {
             RerollsLeft = Content.rerollsPerRun;
-            if (Content.startingWeapon != null) AddWeapon(Content.startingWeapon);
+            WeaponData start = Character != null && Character.startingWeapon != null ? Character.startingWeapon : Content.startingWeapon;
+            if (start != null) AddWeapon(start);
         }
 
         void Update()
@@ -260,7 +288,7 @@ namespace CuteSurvivors
 
             foreach (var data in Content.weapons)
             {
-                if (data == null || evolvedFrom.Contains(data)) continue;
+                if (data == null || evolvedFrom.Contains(data) || !data.AvailableTo(Character)) continue;
                 WeaponBase owned = FindWeapon(data);
                 if (owned != null)
                 {
@@ -307,7 +335,14 @@ namespace CuteSurvivors
             choices.Clear();
             evolvedFrom.Clear();
             if (Stats != null) Stats.ResetAll();
-            if (player != null && Content != null) GiveStartingLoadout();
+
+            // 「再来一局」直接用同一个角色开始；「回到主菜单」则等重新选角。
+            var gm = GameManager.Instance;
+            if (gm != null && gm.Current == GameManager.State.Playing && player != null && Content != null)
+            {
+                ApplyCharacterAndMeta();
+                GiveStartingLoadout();
+            }
         }
     }
 }

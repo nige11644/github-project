@@ -28,8 +28,11 @@ namespace CuteSurvivors
         MaterialPropertyBlock block;
         bool flashing;
 
+        float baseMaxHealth;
+
         void Awake()
         {
+            baseMaxHealth = maxHealth;
             Current = maxHealth;
             renderers = GetComponentsInChildren<Renderer>();
             block = new MaterialPropertyBlock();
@@ -58,6 +61,16 @@ namespace CuteSurvivors
             if (IsDead && GameManager.Instance != null)
                 GameManager.Instance.OnPlayerDied();
         }
+
+        /// <summary>按生命加成（角色 + 局外强化）设置上限并回满，选角时调用。</summary>
+        public void ApplyHealthBonus(float bonus)
+        {
+            maxHealth = baseMaxHealth * (1f + bonus);
+            Current = maxHealth;
+        }
+
+        /// <summary>换了模型后重新收集要闪红的渲染器。</summary>
+        public void RefreshRenderers() => renderers = GetComponentsInChildren<Renderer>();
 
         public void Heal(float amount)
         {

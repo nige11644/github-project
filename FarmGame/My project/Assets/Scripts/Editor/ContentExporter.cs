@@ -27,6 +27,7 @@ namespace CuteSurvivors.EditorTools
             EnsureFolder(Root, "Weapons");
             EnsureFolder(Root, "Passives");
             EnsureFolder(Root, "Enemies");
+            EnsureFolder(Root, "Characters");
 
             ContentDatabase db = DefaultContent.Create();
             foreach (var weapon in db.weapons)
@@ -35,11 +36,22 @@ namespace CuteSurvivors.EditorTools
                 AssetDatabase.CreateAsset(weapon, $"{Root}/Weapons/{weapon.id}.asset");
             foreach (var passive in db.passives)
                 AssetDatabase.CreateAsset(passive, $"{Root}/Passives/{passive.id}.asset");
+            foreach (var character in db.characters)
+                AssetDatabase.CreateAsset(character, $"{Root}/Characters/{character.id}.asset");
             foreach (var enemy in db.enemies)
                 AssetDatabase.CreateAsset(enemy, $"{Root}/Enemies/{enemy.id}.asset");
             if (db.waves != null)
                 AssetDatabase.CreateAsset(db.waves, $"{Root}/WaveTable.asset");
             AssetDatabase.CreateAsset(db, databasePath);
+
+            // 武器和角色互相引用，全部建好后再标记一次，保证引用都被正确保存。
+            foreach (var o in db.weapons) EditorUtility.SetDirty(o);
+            foreach (var o in db.evolutions) EditorUtility.SetDirty(o);
+            foreach (var o in db.passives) EditorUtility.SetDirty(o);
+            foreach (var o in db.characters) EditorUtility.SetDirty(o);
+            foreach (var o in db.enemies) EditorUtility.SetDirty(o);
+            if (db.waves != null) EditorUtility.SetDirty(db.waves);
+            EditorUtility.SetDirty(db);
             AssetDatabase.SaveAssets();
 
             Selection.activeObject = db;

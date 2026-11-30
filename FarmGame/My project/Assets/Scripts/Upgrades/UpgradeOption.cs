@@ -37,7 +37,9 @@ namespace CuteSurvivors
             get
             {
                 if (kind == Kind.Heal) return "";
-                return IsNew ? "新！" : $"Lv {toLevel - 1} → {toLevel}";
+                string text = IsNew ? "新！" : $"Lv {toLevel - 1} → {toLevel}";
+                if (weapon != null && weapon.IsExclusive) text += "  专属";
+                return text;
             }
         }
 

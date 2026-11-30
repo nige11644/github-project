@@ -36,6 +36,8 @@ namespace CuteSurvivors
             var gm = GameManager.Instance;
             if (gm == null) return;
             EnsureStyles();
+            DrawToastOnly(gm);
+            if (gm.Current == GameManager.State.CharacterSelect) return; // 主菜单由 MainMenu 画
 
             DrawTopBar(gm);
             DrawBossBar();
@@ -45,6 +47,7 @@ namespace CuteSurvivors
             DrawHurtFlash();
 
             if (gm.Current == GameManager.State.LevelUp) DrawLevelUp();
+            else if (gm.Current == GameManager.State.Paused) DrawPause(gm);
             else if (gm.Current == GameManager.State.GameOver) DrawResult(gm, "你倒下了！");
             else if (gm.Current == GameManager.State.Victory) DrawResult(gm, "胜利！");
         }
@@ -199,7 +202,43 @@ namespace CuteSurvivors
             GUI.Label(new Rect(0, y, Screen.width, 50), headline, big);
             GUI.Label(new Rect(0, y + 60, Screen.width, 30),
                 $"存活 {minutes:00}:{seconds:00}    击杀 {kills}    等级 {(exp != null ? exp.Level : 1)}", labelCenter);
-            GUI.Label(new Rect(0, y + 110, Screen.width, 30), "按 R 重新开始", labelCenter);
+            int earned = SaveManager.Instance != null ? SaveManager.Instance.LastRunCoins : 0;
+            GUI.Label(new Rect(0, y + 100, Screen.width, 30), $"获得金币 +{earned}", toast);
+
+            float bw = 200, bh = 40, bx = Screen.width / 2f - bw - 10, by = y + 150;
+            if (GUI.Button(new Rect(bx, by, bw, bh), "再来一局（R）")) gm.Restart(false);
+            if (GUI.Button(new Rect(bx + bw + 20, by, bw, bh), "回到主菜单（C）")) gm.Restart(true);
+        }
+
+        void DrawPause(GameManager gm)
+        {
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
+            float y = Screen.height / 2f - 90;
+            GUI.Label(new Rect(0, y, Screen.width, 50), "暂停", big);
+
+            float bw = 220, bh = 40, bx = Screen.width / 2f - bw / 2f;
+            if (GUI.Button(new Rect(bx, y + 70, bw, bh), "继续（Esc）")) gm.Resume();
+            if (GUI.Button(new Rect(bx, y + 120, bw, bh), "回到主菜单（这一局不结算）")) gm.Restart(true);
+
+            var save = SaveManager.Instance;
+            if (save == null) return;
+            GUI.Label(new Rect(bx - 40, y + 180, 70, 24), "音量", labelCenter);
+            float volume = GUI.HorizontalSlider(new Rect(bx + 40, y + 188, bw - 40, 20), save.Data.volume, 0f, 1f);
+            if (!Mathf.Approximately(volume, save.Data.volume))
+            {
+                save.Data.volume = volume;
+                Sfx.SetVolume(volume);
+            }
+        }
+
+        /// <summary>主菜单上也要能看到「解锁新角色」之类的提示。</summary>
+        void DrawToastOnly(GameManager gm)
+        {
+            if (gm.Current == GameManager.State.CharacterSelect)
+            {
+                GUI.depth = -20;
+                DrawToast();
+            }
         }
 
         static void Fill(Rect rect, Color color)

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 汇总主角的属性加成（目前来自被动道具，阶段 5 再加上局外强化）。
+    /// 汇总主角的属性加成：角色自带加成 + 被动道具（阶段 5 再加上局外强化）。
     /// 武器、移动、拾取都从这里读倍率。
     /// </summary>
     public class PlayerStats : MonoBehaviour
@@ -17,6 +17,31 @@ namespace CuteSurvivors
         readonly Dictionary<PassiveData, int> passiveLevels = new Dictionary<PassiveData, int>();
         readonly List<PassiveData> passiveOrder = new List<PassiveData>();
         readonly float[] totals = new float[System.Enum.GetValues(typeof(StatType)).Length];
+        readonly float[] characterBonus = new float[System.Enum.GetValues(typeof(StatType)).Length];
+
+        /// <summary>当前角色，选角后设置。</summary>
+        public CharacterData Character { get; private set; }
+
+        readonly float[] metaBonus = new float[System.Enum.GetValues(typeof(StatType)).Length];
+
+        /// <summary>局外强化的加成（每局开始时设置）。</summary>
+        public void SetMeta(float damage, float moveSpeed, float pickupRadius)
+        {
+            for (int i = 0; i < metaBonus.Length; i++) metaBonus[i] = 0f;
+            metaBonus[(int)StatType.Damage] = damage;
+            metaBonus[(int)StatType.MoveSpeed] = moveSpeed;
+            metaBonus[(int)StatType.PickupRadius] = pickupRadius;
+        }
+
+        public void SetCharacter(CharacterData character)
+        {
+            Character = character;
+            for (int i = 0; i < characterBonus.Length; i++) characterBonus[i] = 0f;
+            if (character == null) return;
+            characterBonus[(int)StatType.Damage] = character.damageBonus;
+            characterBonus[(int)StatType.MoveSpeed] = character.moveSpeedBonus;
+            characterBonus[(int)StatType.Cooldown] = character.cooldownBonus;
+        }
 
         public float DamageMultiplier => 1f + Total(StatType.Damage);
         public float MoveSpeedMultiplier => 1f + Total(StatType.MoveSpeed);
@@ -48,7 +73,7 @@ namespace CuteSurvivors
             Recalculate();
         }
 
-        float Total(StatType stat) => totals[(int)stat];
+        float Total(StatType stat) => totals[(int)stat] + characterBonus[(int)stat] + metaBonus[(int)stat];
 
         void Recalculate()
         {

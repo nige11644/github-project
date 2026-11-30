@@ -93,6 +93,11 @@ namespace CuteSurvivors
             instance.Play(instance.pickupClip, 0.35f, pitch);
         }
 
+        public static void SetVolume(float volume)
+        {
+            if (instance != null) instance.masterVolume = Mathf.Clamp01(volume);
+        }
+
         public static void LevelUp() => instance?.Play(instance.levelUpClip, 0.7f, 1f);
         public static void Hurt() => instance?.Play(instance.hurtClip, 0.8f, 1f);
         public static void Chest() => instance?.Play(instance.chestClip, 0.7f, 1f);

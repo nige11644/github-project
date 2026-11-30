@@ -173,6 +173,7 @@ namespace CuteSurvivors
                 player = new GameObject("Player");
                 player.transform.position = new Vector3(0f, 1f, 0f);
                 var model = ModelLibrary.Spawn(entry, player.transform);
+                model.name = "Model";
                 model.transform.localPosition = new Vector3(0f, -1f, 0f);
             }
             else
@@ -224,6 +225,7 @@ namespace CuteSurvivors
             WaveTable waves = db.waves != null ? db.waves : DefaultContent.Create().waves;
 
             var managers = new GameObject("Managers");
+            managers.AddComponent<SaveManager>();
             var gameManager = managers.AddComponent<GameManager>();
             gameManager.Player = player;
             gameManager.PlayerHealth = player.GetComponent<PlayerHealth>();
@@ -235,8 +237,9 @@ namespace CuteSurvivors
             managers.AddComponent<DamageNumbers>();
             managers.AddComponent<HitEffects>();
             managers.AddComponent<Sfx>();
+            managers.AddComponent<MainMenu>();
 
-            // 初始武器由 UpgradeManager 发放。
+            // 初始武器在主菜单选好角色后由 UpgradeManager 发放。
             managers.AddComponent<UpgradeManager>().Setup(player.gameObject, db);
         }
 
