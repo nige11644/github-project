@@ -33,6 +33,12 @@ namespace CuteSurvivors.EditorTools
         [MenuItem("CuteSurvivors/设置 KayKit 模型和动画")]
         static void Run()
         {
+            if (EditorApplication.isPlaying)
+            {
+                EditorUtility.DisplayDialog("请先停止运行",
+                    "运行中重新生成动画控制器，会让场景里的角色丢失动画、站着不动。\n请先点停止按钮，再运行这个菜单。", "好的");
+                return;
+            }
             if (!AssetDatabase.IsValidFolder(Art))
             {
                 EditorUtility.DisplayDialog("没找到素材", $"请先把 KayKit 素材放到 {Art} 下。", "好的");
