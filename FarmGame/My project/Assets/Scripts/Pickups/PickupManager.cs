@@ -4,22 +4,34 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 经验宝石：敌人死亡时掉落，主角进入拾取范围后宝石加速飞向主角，碰到就加经验。
-    /// 所有宝石由这里统一更新，不用每颗写 Update。
+    /// 地上的拾取物：
+    /// - 经验宝石：敌人死亡掉落，主角进入拾取范围后加速飞过来；
+    /// - 鸡腿（回血）、磁铁（全屏宝石飞过来）：普通敌人小概率掉落；
+    /// - 宝箱：精英掉落，打开给一次升级或进化。
+    /// 全部由这里统一更新，不用每个物体写 Update。
     /// </summary>
     public class PickupManager : MonoBehaviour
     {
+        public enum ItemKind { Chicken, Magnet, Chest }
+
         [Header("宝石外观（原型）")]
         public Color smallGemColor = new Color(0.35f, 0.9f, 1f);   // 1 点
         public Color mediumGemColor = new Color(0.3f, 0.45f, 1f);  // 5 点
         public Color largeGemColor = new Color(1f, 0.35f, 0.45f);  // 20 点
 
-        [Header("吸附")]
+        [Header("宝石吸附")]
         public float startSpeed = 4f;
         public float acceleration = 40f;
         public float collectDistance = 0.6f;
         [Tooltip("场上宝石上限，超出时新宝石的经验直接并入最老的那颗")]
         public int maxGems = 400;
+
+        [Header("道具掉落")]
+        [Range(0f, 0.1f)] public float chickenChance = 0.008f;
+        [Range(0f, 0.1f)] public float magnetChance = 0.003f;
+        public float chickenHeal = 30f;
+        [Tooltip("走到多近算捡到道具")]
+        public float itemPickupDistance = 1.1f;
 
         class Gem
         {
@@ -30,14 +42,22 @@ namespace CuteSurvivors
             public float speed;
         }
 
+        class Item
+        {
+            public Transform transform;
+            public ItemKind kind;
+            public float bobOffset;
+        }
+
         readonly List<Gem> gems = new List<Gem>();
+        readonly List<Item> items = new List<Item>();
         // 按大小分三档各自复用：0 小、1 中、2 大。
-        readonly Stack<Transform>[] idle = { new Stack<Transform>(), new Stack<Transform>(), new Stack<Transform>() };
+        readonly Stack<Transform>[] idleGems = { new Stack<Transform>(), new Stack<Transform>(), new Stack<Transform>() };
         Transform container;
 
         void Awake()
         {
-            container = new GameObject("Gems").transform;
+            container = new GameObject("Pickups").transform;
         }
 
         void OnEnable()
@@ -54,8 +74,22 @@ namespace CuteSurvivors
 
         void OnEnemyKilled(Enemy enemy)
         {
-            if (enemy.experience > 0) SpawnGem(enemy.transform.position, enemy.experience);
+            Vector3 position = enemy.transform.position;
+            if (enemy.Experience > 0) SpawnGem(position, enemy.Experience);
+
+            if (enemy.IsBoss) return;
+            if (enemy.IsElite)
+            {
+                SpawnItem(ItemKind.Chest, position + new Vector3(0.8f, 0f, 0f));
+                return;
+            }
+
+            float roll = Random.value;
+            if (roll < chickenChance) SpawnItem(ItemKind.Chicken, position);
+            else if (roll < chickenChance + magnetChance) SpawnItem(ItemKind.Magnet, position);
         }
+
+        // ---------------- 经验宝石 ----------------
 
         public void SpawnGem(Vector3 position, int value)
         {
@@ -66,11 +100,112 @@ namespace CuteSurvivors
             }
 
             int tier = value >= 20 ? 2 : value >= 5 ? 1 : 0;
-            Transform t = TakeModel(tier);
+            Transform t = TakeGemModel(tier);
             position.y = 0.35f;
             t.position = position;
             gems.Add(new Gem { transform = t, value = value, tier = tier, attracted = false, speed = startSpeed });
         }
+
+        Transform TakeGemModel(int tier)
+        {
+            if (idleGems[tier].Count > 0)
+            {
+                Transform reused = idleGems[tier].Pop();
+                reused.gameObject.SetActive(true);
+                return reused;
+            }
+
+            Color color = tier == 2 ? largeGemColor : tier == 1 ? mediumGemColor : smallGemColor;
+            float size = tier == 2 ? 0.45f : tier == 1 ? 0.35f : 0.25f;
+
+            // 一颗斜放的小方块，看起来像菱形宝石。
+            var root = new GameObject("Gem").transform;
+            root.SetParent(container, false);
+            var cube = Prims.Create(PrimitiveType.Cube, color, Vector3.one * size, root, "Shape", false);
+            cube.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
+            return root;
+        }
+
+        void RecycleGem(int index)
+        {
+            Gem g = gems[index];
+            g.transform.gameObject.SetActive(false);
+            idleGems[g.tier].Push(g.transform);
+            gems.RemoveAt(index);
+        }
+
+        /// <summary>磁铁效果：场上所有宝石飞向主角。</summary>
+        public void AttractAllGems()
+        {
+            foreach (var g in gems) g.attracted = true;
+        }
+
+        // ---------------- 道具 ----------------
+
+        public void SpawnItem(ItemKind kind, Vector3 position)
+        {
+            position.y = 0f;
+            Transform model = CreateItemModel(kind);
+            model.position = position;
+            items.Add(new Item { transform = model, kind = kind, bobOffset = Random.value * 10f });
+        }
+
+        Transform CreateItemModel(ItemKind kind)
+        {
+            var root = new GameObject(kind.ToString()).transform;
+            root.SetParent(container, false);
+            switch (kind)
+            {
+                case ItemKind.Chicken:
+                {
+                    var meat = Prims.Create(PrimitiveType.Sphere, new Color(0.75f, 0.45f, 0.2f), new Vector3(0.6f, 0.45f, 0.45f), root, "Meat");
+                    meat.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+                    var bone = Prims.Create(PrimitiveType.Cylinder, Color.white, new Vector3(0.12f, 0.25f, 0.12f), root, "Bone");
+                    bone.transform.localPosition = new Vector3(0.38f, 0.5f, 0f);
+                    bone.transform.localRotation = Quaternion.Euler(0f, 0f, 70f);
+                    break;
+                }
+                case ItemKind.Magnet:
+                {
+                    var red = Prims.Create(PrimitiveType.Cube, new Color(0.95f, 0.25f, 0.25f), new Vector3(0.25f, 0.5f, 0.25f), root, "North");
+                    red.transform.localPosition = new Vector3(-0.18f, 0.5f, 0f);
+                    var blue = Prims.Create(PrimitiveType.Cube, new Color(0.25f, 0.45f, 0.95f), new Vector3(0.25f, 0.5f, 0.25f), root, "South");
+                    blue.transform.localPosition = new Vector3(0.18f, 0.5f, 0f);
+                    break;
+                }
+                default:
+                {
+                    var box = Prims.Create(PrimitiveType.Cube, new Color(0.55f, 0.32f, 0.15f), new Vector3(1f, 0.6f, 0.7f), root, "Box");
+                    box.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+                    var lid = Prims.Create(PrimitiveType.Cube, new Color(1f, 0.82f, 0.25f), new Vector3(1.05f, 0.22f, 0.75f), root, "Lid");
+                    lid.transform.localPosition = new Vector3(0f, 0.68f, 0f);
+                    break;
+                }
+            }
+            return root;
+        }
+
+        void Collect(Item item)
+        {
+            var gm = GameManager.Instance;
+            switch (item.kind)
+            {
+                case ItemKind.Chicken:
+                    if (gm != null && gm.PlayerHealth != null) gm.PlayerHealth.Heal(chickenHeal);
+                    HUD.Toast($"鸡腿：回复 {chickenHeal:0} 生命");
+                    break;
+                case ItemKind.Magnet:
+                    AttractAllGems();
+                    HUD.Toast("磁铁：吸取全部经验");
+                    break;
+                case ItemKind.Chest:
+                    string message = UpgradeManager.Instance != null ? UpgradeManager.Instance.OpenChest() : "宝箱是空的";
+                    HUD.Toast(message);
+                    break;
+            }
+        }
+
+        // ---------------- 每帧更新 ----------------
 
         void Update()
         {
@@ -81,9 +216,16 @@ namespace CuteSurvivors
             var stats = player.GetComponent<PlayerStats>();
             var experience = player.GetComponent<PlayerExperience>();
             float radius = stats != null ? stats.PickupRadius : 2f;
-            float radiusSqr = radius * radius;
             float dt = Time.deltaTime;
-            Vector3 target = player.position;
+
+            UpdateGems(player.position, radius, experience, dt);
+            UpdateItems(player.position, dt);
+        }
+
+        void UpdateGems(Vector3 playerPosition, float radius, PlayerExperience experience, float dt)
+        {
+            float radiusSqr = radius * radius;
+            Vector3 target = playerPosition;
             target.y = 0.35f;
 
             for (int i = gems.Count - 1; i >= 0; i--)
@@ -100,7 +242,7 @@ namespace CuteSurvivors
                     if (distSqr <= collectDistance * collectDistance)
                     {
                         if (experience != null) experience.Add(g.value);
-                        Recycle(i);
+                        RecycleGem(i);
                         continue;
                     }
                     g.speed += acceleration * dt;
@@ -112,37 +254,35 @@ namespace CuteSurvivors
             }
         }
 
-        Transform TakeModel(int tier)
+        void UpdateItems(Vector3 playerPosition, float dt)
         {
-            if (idle[tier].Count > 0)
+            float t = Time.time;
+            for (int i = items.Count - 1; i >= 0; i--)
             {
-                Transform reused = idle[tier].Pop();
-                reused.gameObject.SetActive(true);
-                return reused;
+                Item item = items[i];
+                Vector3 pos = item.transform.position;
+                float dx = pos.x - playerPosition.x;
+                float dz = pos.z - playerPosition.z;
+                if (dx * dx + dz * dz <= itemPickupDistance * itemPickupDistance)
+                {
+                    items.RemoveAt(i);
+                    Destroy(item.transform.gameObject);
+                    Collect(item);
+                    continue;
+                }
+
+                // 轻轻上下浮动、旋转，提示可以捡。
+                pos.y = 0.1f + Mathf.Sin(t * 3f + item.bobOffset) * 0.1f;
+                item.transform.position = pos;
+                item.transform.Rotate(0f, 60f * dt, 0f, Space.World);
             }
-
-            Color color = tier == 2 ? largeGemColor : tier == 1 ? mediumGemColor : smallGemColor;
-            float size = tier == 2 ? 0.45f : tier == 1 ? 0.35f : 0.25f;
-
-            // 一颗斜放的小方块，看起来像菱形宝石。
-            var root = new GameObject("Gem").transform;
-            root.SetParent(container, false);
-            var cube = Prims.Create(PrimitiveType.Cube, color, Vector3.one * size, root, "Shape", false);
-            cube.transform.localRotation = Quaternion.Euler(45f, 0f, 45f);
-            return root;
-        }
-
-        void Recycle(int index)
-        {
-            Gem g = gems[index];
-            g.transform.gameObject.SetActive(false);
-            idle[g.tier].Push(g.transform);
-            gems.RemoveAt(index);
         }
 
         void OnRestarted()
         {
-            for (int i = gems.Count - 1; i >= 0; i--) Recycle(i);
+            for (int i = gems.Count - 1; i >= 0; i--) RecycleGem(i);
+            foreach (var item in items) Destroy(item.transform.gameObject);
+            items.Clear();
         }
     }
 }

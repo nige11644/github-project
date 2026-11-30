@@ -6,7 +6,7 @@ using UnityEngine.Pool;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 统一管理所有敌人：对象池、每帧移动、互相推开、碰到主角造成伤害。
+    /// 统一管理所有敌人：按种类分别复用对象、每帧移动和攻击、互相推开、碰到主角造成伤害。
     /// 其他系统通过它查询「最近的敌人」「某范围内的敌人」。
     /// </summary>
     public class EnemyManager : MonoBehaviour
@@ -15,38 +15,28 @@ namespace CuteSurvivors
 
         /// <summary>敌人被打死时触发（在回收之前，位置还有效），用于掉落经验等。</summary>
         public static event Action<Enemy> EnemyKilled;
+        /// <summary>Boss 被打死时触发。</summary>
+        public static event Action BossDefeated;
 
         [Header("移动")]
         [Tooltip("敌人之间互相推开的力度")]
         public float separationStrength = 4f;
         [Tooltip("击退衰减速度，越大越快停下")]
         public float knockbackDamping = 10f;
-        public float enemyHeight = 0.5f;
-
-        [Header("外观（阶段 1 原型）")]
-        public Color enemyColor = new Color(0.9f, 0.35f, 0.35f);
+        [Tooltip("精英怪的颜色往金色偏多少")]
+        [Range(0f, 1f)] public float eliteTint = 0.45f;
 
         public int Kills { get; private set; }
         public int ActiveCount => active.Count;
+        /// <summary>场上的 Boss，没有则为 null。</summary>
+        public Enemy Boss { get; private set; }
 
         readonly List<Enemy> active = new List<Enemy>();
         readonly List<Enemy> neighbours = new List<Enemy>();
         readonly SpatialGrid grid = new SpatialGrid(2f);
-        ObjectPool<Enemy> pool;
-        Material enemyMaterial;
+        readonly Dictionary<string, ObjectPool<Enemy>> pools = new Dictionary<string, ObjectPool<Enemy>>();
 
-        void Awake()
-        {
-            Instance = this;
-            pool = new ObjectPool<Enemy>(
-                CreateEnemy,
-                e => e.gameObject.SetActive(true),
-                e => e.gameObject.SetActive(false),
-                e => { if (e != null) Destroy(e.gameObject); },
-                collectionCheck: false,
-                defaultCapacity: 128,
-                maxSize: 1000);
-        }
+        void Awake() => Instance = this;
 
         void OnDestroy()
         {
@@ -56,35 +46,76 @@ namespace CuteSurvivors
         void OnEnable() => GameManager.Restarted += OnRestarted;
         void OnDisable() => GameManager.Restarted -= OnRestarted;
 
-        Enemy CreateEnemy()
+        /// <summary>生成一只敌人。scale 是体型倍率（精英用）。</summary>
+        public Enemy Spawn(EnemyData data, Vector3 position, float health, float speed, float damage, int experience,
+                           bool elite = false, float scale = 1f)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            go.name = "Enemy";
-            DestroyImmediate(go.GetComponent<Collider>());
-            var renderer = go.GetComponent<Renderer>();
-            if (enemyMaterial == null)
-                enemyMaterial = new Material(renderer.sharedMaterial) { color = enemyColor };
-            renderer.sharedMaterial = enemyMaterial;
-            go.transform.SetParent(transform, false);
-            return go.AddComponent<Enemy>();
-        }
+            string key = $"{data.id}|{elite}|{scale:0.00}";
+            var pool = GetPool(key, data, elite, scale);
+            Enemy enemy = pool.Get();
+            enemy.poolKey = key;
 
-        public Enemy Spawn(Vector3 position, float health, float speed, float damage, int experience = 1)
-        {
-            var enemy = pool.Get();
-            position.y = enemyHeight;
+            position.y = 0f;
             enemy.transform.position = position;
-            enemy.ResetEnemy(health, speed, damage, experience);
+            enemy.Setup(data, elite, health, speed, damage, experience, data.radius * scale);
             enemy.listIndex = active.Count;
             active.Add(enemy);
+
+            if (enemy.IsBoss) Boss = enemy;
             return enemy;
+        }
+
+        ObjectPool<Enemy> GetPool(string key, EnemyData data, bool elite, float scale)
+        {
+            if (pools.TryGetValue(key, out var pool)) return pool;
+            pool = new ObjectPool<Enemy>(
+                () => CreateModel(data, elite, scale),
+                e => e.gameObject.SetActive(true),
+                e => e.gameObject.SetActive(false),
+                e => { if (e != null) Destroy(e.gameObject); },
+                collectionCheck: false, defaultCapacity: 64, maxSize: 1000);
+            pools[key] = pool;
+            return pool;
+        }
+
+        Enemy CreateModel(EnemyData data, bool elite, float scale)
+        {
+            // 根物体放在地面上，几何体往上抬半个身高。阶段 4 换成 KayKit 骷髅模型。
+            var root = new GameObject($"Enemy_{data.id}{(elite ? "_Elite" : "")}");
+            root.transform.SetParent(transform, false);
+
+            Color color = elite ? Color.Lerp(data.color, new Color(1f, 0.85f, 0.2f), eliteTint) : data.color;
+            Vector3 size = data.size * scale;
+            var body = Prims.Create(data.shape, color, size, root.transform, "Body");
+            bool tall = data.shape == PrimitiveType.Capsule || data.shape == PrimitiveType.Cylinder;
+            body.transform.localPosition = new Vector3(0f, tall ? size.y : size.y * 0.5f, 0f);
+
+            // 两只小眼睛，看得出朝向。
+            float eyeY = (tall ? size.y * 1.4f : size.y * 0.65f);
+            float eyeZ = Mathf.Max(size.x, size.z) * 0.45f;
+            float eyeSize = Mathf.Max(0.12f, size.x * 0.15f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var eye = Prims.Create(PrimitiveType.Sphere, Color.white, Vector3.one * eyeSize, root.transform, "Eye", false);
+                eye.transform.localPosition = new Vector3(side * size.x * 0.18f, eyeY, eyeZ);
+            }
+
+            return root.AddComponent<Enemy>();
         }
 
         public void Kill(Enemy enemy)
         {
+            if (enemy.listIndex < 0) return;
             Kills++;
             EnemyKilled?.Invoke(enemy);
+            bool wasBoss = enemy.IsBoss;
             Despawn(enemy);
+
+            if (wasBoss)
+            {
+                Boss = null;
+                BossDefeated?.Invoke();
+            }
         }
 
         void Despawn(Enemy enemy)
@@ -101,7 +132,13 @@ namespace CuteSurvivors
             }
             active.RemoveAt(last);
             enemy.listIndex = -1;
-            pool.Release(enemy);
+            Release(enemy);
+        }
+
+        void Release(Enemy enemy)
+        {
+            if (enemy.poolKey is string key && pools.TryGetValue(key, out var pool)) pool.Release(enemy);
+            else Destroy(enemy.gameObject);
         }
 
         /// <summary>找离 position 最近、且在 maxRange 内的敌人，没有返回 null。</summary>
@@ -131,6 +168,7 @@ namespace CuteSurvivors
             if (gm == null || !gm.IsPlaying || gm.Player == null) return;
 
             float dt = Time.deltaTime;
+            float now = Time.time;
             Vector3 playerPos = gm.Player.position;
             PlayerHealth playerHealth = gm.PlayerHealth;
 
@@ -138,7 +176,7 @@ namespace CuteSurvivors
             grid.Clear();
             foreach (var e in active) grid.Add(e);
 
-            // 2. 移动每只敌人。
+            // 2. 移动和攻击。
             for (int i = 0; i < active.Count; i++)
             {
                 Enemy e = active[i];
@@ -150,25 +188,66 @@ namespace CuteSurvivors
                 float distance = toPlayer.magnitude;
                 Vector3 chase = distance > 0.01f ? toPlayer / distance : Vector3.zero;
 
-                Vector3 velocity = chase * e.moveSpeed + Separation(e, pos) + e.knockback;
+                Vector3 move = Behave(e, chase, distance, pos, dt, now);
+                Vector3 velocity = move + Separation(e, pos) + e.knockback;
                 e.knockback = Vector3.Lerp(e.knockback, Vector3.zero, knockbackDamping * dt);
 
                 pos += velocity * dt;
-                pos.y = enemyHeight;
+                pos.y = 0f;
                 t.position = pos;
                 if (chase != Vector3.zero) t.rotation = Quaternion.LookRotation(chase);
 
                 // 3. 碰到主角就造成伤害（主角自带受伤无敌时间）。
-                if (playerHealth != null && distance < e.radius + 0.5f)
-                    playerHealth.TakeDamage(e.contactDamage);
+                if (playerHealth != null && distance < e.Radius + 0.5f)
+                    playerHealth.TakeDamage(e.ContactDamage);
 
                 e.Tick();
             }
         }
 
+        /// <summary>按敌人类型算出这一帧想怎么走，顺便处理射击、冲锋。</summary>
+        Vector3 Behave(Enemy e, Vector3 chase, float distance, Vector3 pos, float dt, float now)
+        {
+            EnemyData data = e.Data;
+            switch (data.behavior)
+            {
+                case EnemyBehavior.Ranged:
+                {
+                    e.actionTimer -= dt;
+                    if (e.actionTimer <= 0f && distance <= data.preferredDistance * 1.3f && EnemyProjectiles.Instance != null)
+                    {
+                        float damage = data.projectileDamage * (e.ContactDamage / Mathf.Max(0.01f, data.contactDamage));
+                        EnemyProjectiles.Instance.Fire(pos, chase, data.projectileSpeed, damage);
+                        e.actionTimer = data.shootInterval;
+                    }
+
+                    if (distance > data.preferredDistance) return chase * e.MoveSpeed;
+                    if (distance < data.preferredDistance * 0.7f) return -chase * e.MoveSpeed * 0.6f;
+                    return Vector3.zero;
+                }
+
+                case EnemyBehavior.Boss:
+                {
+                    if (now < e.dashUntil) return e.dashDirection * e.MoveSpeed * data.dashSpeedMultiplier;
+
+                    e.actionTimer -= dt;
+                    if (e.actionTimer <= 0f && chase != Vector3.zero)
+                    {
+                        e.dashDirection = chase;
+                        e.dashUntil = now + data.dashDuration;
+                        e.actionTimer = data.dashInterval;
+                    }
+                    return chase * e.MoveSpeed;
+                }
+
+                default:
+                    return chase * e.MoveSpeed;
+            }
+        }
+
         Vector3 Separation(Enemy self, Vector3 pos)
         {
-            grid.Query(pos, self.radius, neighbours);
+            grid.Query(pos, self.Radius, neighbours);
             Vector3 push = Vector3.zero;
             foreach (var other in neighbours)
             {
@@ -182,8 +261,10 @@ namespace CuteSurvivors
                     away = new Vector3(UnityEngine.Random.value - 0.5f, 0f, UnityEngine.Random.value - 0.5f);
                     sqr = away.sqrMagnitude;
                 }
-                float overlap = self.radius + other.radius - Mathf.Sqrt(sqr);
-                if (overlap > 0f) push += away.normalized * overlap;
+                float overlap = self.Radius + other.Radius - Mathf.Sqrt(sqr);
+                // 大块头不太会被小怪推动。
+                float weight = other.Radius / (self.Radius + other.Radius);
+                if (overlap > 0f) push += away.normalized * overlap * weight * 2f;
             }
             return push * separationStrength;
         }
@@ -194,11 +275,12 @@ namespace CuteSurvivors
             {
                 var e = active[i];
                 e.listIndex = -1;
-                pool.Release(e);
+                Release(e);
             }
             active.Clear();
             grid.Clear();
             Kills = 0;
+            Boss = null;
         }
     }
 }

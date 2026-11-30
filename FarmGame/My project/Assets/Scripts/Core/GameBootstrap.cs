@@ -22,12 +22,28 @@ namespace CuteSurvivors
         public Color decorationColor = new Color(0.33f, 0.55f, 0.3f);
         public Color playerColor = new Color(0.3f, 0.6f, 1f);
 
+        static GameBootstrap active;
+
         void Awake()
         {
+            // 防止场景里挂了多个 GameBootstrap，把整个游戏生成两遍（会出现两个主角）。
+            if (active != null && active != this)
+            {
+                Debug.LogWarning("场景里有多个 GameBootstrap，只有第一个会生效。请删掉多余的那个。", this);
+                enabled = false;
+                return;
+            }
+            active = this;
+
             CreateGround();
             Transform player = CreatePlayer();
             SetupCamera(player);
             CreateManagers(player);
+        }
+
+        void OnDestroy()
+        {
+            if (active == this) active = null;
         }
 
         void CreateGround()
@@ -97,18 +113,21 @@ namespace CuteSurvivors
 
         void CreateManagers(Transform player)
         {
+            ContentDatabase db = content != null ? content : DefaultContent.Create();
+            WaveTable waves = db.waves != null ? db.waves : DefaultContent.Create().waves;
+
             var managers = new GameObject("Managers");
             var gameManager = managers.AddComponent<GameManager>();
             gameManager.Player = player;
             gameManager.PlayerHealth = player.GetComponent<PlayerHealth>();
             managers.AddComponent<EnemyManager>();
-            managers.AddComponent<EnemySpawner>();
+            managers.AddComponent<EnemyProjectiles>();
+            managers.AddComponent<EnemySpawner>().Setup(waves);
             managers.AddComponent<PickupManager>();
             managers.AddComponent<HUD>();
 
             // 初始武器由 UpgradeManager 发放。
-            var upgrades = managers.AddComponent<UpgradeManager>();
-            upgrades.Setup(player.gameObject, content != null ? content : DefaultContent.Create());
+            managers.AddComponent<UpgradeManager>().Setup(player.gameObject, db);
         }
 
         static void Tint(GameObject go, Color color)

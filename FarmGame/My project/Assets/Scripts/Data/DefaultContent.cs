@@ -3,7 +3,7 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 第一版的默认武器和被动数值（对应开发文档第 4 节）。
+    /// 第一版的默认武器、被动、敌人和刷怪表（对应开发文档第 4 节）。
     /// 想在 Inspector 里改数值：菜单「CuteSurvivors → 导出默认数据」生成 .asset 文件，
     /// 再把 Assets/Data/ContentDatabase 拖到 GameBootstrap 的 Content 栏。
     /// </summary>
@@ -13,6 +13,16 @@ namespace CuteSurvivors
         {
             var db = ScriptableObject.CreateInstance<ContentDatabase>();
             db.name = "ContentDatabase";
+
+            // ---------- 被动 ----------
+            var ring = Passive("power_ring", "力量戒指", "伤害 +10%", StatType.Damage, 0.10f, 5, new Color(1f, 0.4f, 0.35f));
+            var boots = Passive("swift_boots", "疾风靴", "移速 +8%", StatType.MoveSpeed, 0.08f, 5, new Color(0.5f, 0.9f, 1f));
+            var magnet = Passive("magnet", "磁石", "拾取范围 +25%", StatType.PickupRadius, 0.25f, 5, new Color(0.7f, 0.5f, 1f));
+            var hourglass = Passive("hourglass", "沙漏", "冷却 -8%", StatType.Cooldown, 0.08f, 5, new Color(1f, 0.85f, 0.4f));
+            var shield = Passive("small_shield", "小盾牌", "每次受伤 -1", StatType.Armor, 1f, 5, new Color(0.6f, 0.65f, 0.75f));
+            var scroll = Passive("multi_scroll", "多重卷轴", "投射物 +1", StatType.Amount, 1f, 2, new Color(0.95f, 0.9f, 0.75f));
+
+            // ---------- 武器 ----------
 
             var missile = Weapon("magic_missile", "魔法飞弹", "自动射向最近的敌人。", WeaponKind.Projectile,
                 new Color(0.45f, 0.85f, 1f),
@@ -66,12 +76,61 @@ namespace CuteSurvivors
             db.weapons.AddRange(new[] { missile, slash, axes, boomerang, poison, lightning });
             db.startingWeapon = missile;
 
-            db.passives.Add(Passive("power_ring", "力量戒指", "伤害 +10%", StatType.Damage, 0.10f, 5, new Color(1f, 0.4f, 0.35f)));
-            db.passives.Add(Passive("swift_boots", "疾风靴", "移速 +8%", StatType.MoveSpeed, 0.08f, 5, new Color(0.5f, 0.9f, 1f)));
-            db.passives.Add(Passive("magnet", "磁石", "拾取范围 +25%", StatType.PickupRadius, 0.25f, 5, new Color(0.7f, 0.5f, 1f)));
-            db.passives.Add(Passive("hourglass", "沙漏", "冷却 -8%", StatType.Cooldown, 0.08f, 5, new Color(1f, 0.85f, 0.4f)));
-            db.passives.Add(Passive("small_shield", "小盾牌", "每次受伤 -1", StatType.Armor, 1f, 5, new Color(0.6f, 0.65f, 0.75f)));
-            db.passives.Add(Passive("multi_scroll", "多重卷轴", "投射物 +1", StatType.Amount, 1f, 2, new Color(0.95f, 0.9f, 0.75f)));
+            db.passives.AddRange(new[] { ring, boots, magnet, hourglass, shield, scroll });
+
+            // ---------- 进化 ----------
+            var arcane = Weapon("arcane_barrage", "奥术弹幕", "魔法飞弹的进化：几乎不停的连发，还能穿透。", WeaponKind.Projectile,
+                new Color(0.75f, 0.55f, 1f),
+                L(20f, 0.3f, 3, 0f, 0f, 18f, 2, "进化"));
+            var storm = Weapon("guardian_storm", "守护风暴", "旋转飞斧的进化：飞斧永不停转，数量更多。", WeaponKind.Orbit,
+                new Color(0.55f, 0.95f, 1f),
+                L(18f, 0.1f, 6, 2.8f, 9999f, 0f, 0, "进化"));
+            missile.evolveWith = hourglass;
+            missile.evolvesInto = arcane;
+            axes.evolveWith = shield;
+            axes.evolvesInto = storm;
+            db.evolutions.AddRange(new[] { arcane, storm });
+
+            // ---------- 敌人（全部是 KayKit 骷髅，原型先用几何体代替） ----------
+            var minion = MakeEnemy("skeleton_minion", "骷髅小兵", EnemyBehavior.Chaser, 10f, 2f, 5f, 1,
+                0.5f, PrimitiveType.Sphere, new Vector3(1f, 1f, 1f), new Color(0.9f, 0.35f, 0.35f));
+            var rogue = MakeEnemy("skeleton_rogue", "骷髅盗贼", EnemyBehavior.Chaser, 6f, 3.5f, 4f, 1,
+                0.4f, PrimitiveType.Capsule, new Vector3(0.7f, 0.45f, 0.7f), new Color(1f, 0.6f, 0.25f));
+            var warrior = MakeEnemy("skeleton_warrior", "骷髅战士", EnemyBehavior.Chaser, 40f, 1.2f, 8f, 5,
+                0.65f, PrimitiveType.Cube, new Vector3(1.2f, 1.2f, 1.2f), new Color(0.6f, 0.25f, 0.2f));
+            var mage = MakeEnemy("skeleton_mage", "骷髅法师", EnemyBehavior.Ranged, 12f, 1.8f, 6f, 5,
+                0.5f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.65f, 0.35f, 0.9f));
+            var boss = MakeEnemy("skeleton_king", "骷髅王", EnemyBehavior.Boss, 3000f, 1.5f, 20f, 0,
+                1.3f, PrimitiveType.Sphere, new Vector3(2.6f, 2.6f, 2.6f), new Color(0.35f, 0.2f, 0.45f));
+            db.enemies.AddRange(new[] { minion, rogue, warrior, mage, boss });
+
+            // ---------- 刷怪时间表（一局 10 分钟） ----------
+            var waves = ScriptableObject.CreateInstance<WaveTable>();
+            waves.name = "WaveTable";
+            waves.entries = new[]
+            {
+                Entry(0f, 1f, minion, 0.6f),     // 开局放慢，先熟悉操作
+                Entry(1f, 2f, minion, 1.0f),
+                Entry(2f, 5f, minion, 1.6f),
+                Entry(5f, 8f, minion, 3f),
+                Entry(8f, 10f, minion, 4f),
+                Entry(10f, 999f, minion, 2f),   // Boss 战期间的杂兵
+                Entry(2f, 5f, rogue, 0.4f),
+                Entry(5f, 10f, rogue, 1.5f),
+                Entry(3f, 6f, warrior, 0.3f),
+                Entry(6f, 10f, warrior, 1f),
+                Entry(7f, 10f, mage, 0.5f),
+            };
+            waves.events = new[]
+            {
+                MakeEvent(4f, WaveEventKind.Ring, minion, 30),
+                MakeEvent(6f, WaveEventKind.Swarm, rogue, 25),
+                MakeEvent(8f, WaveEventKind.Ring, warrior, 20),
+                MakeEvent(9f, WaveEventKind.Swarm, rogue, 35),
+            };
+            waves.eliteEnemy = warrior;
+            waves.boss = boss;
+            db.waves = waves;
 
             return db;
         }
@@ -120,5 +179,30 @@ namespace CuteSurvivors
             p.color = color;
             return p;
         }
+
+        static EnemyData MakeEnemy(string id, string name, EnemyBehavior behavior, float health, float speed, float damage,
+                               int experience, float radius, PrimitiveType shape, Vector3 size, Color color)
+        {
+            var e = ScriptableObject.CreateInstance<EnemyData>();
+            e.name = id;
+            e.id = id;
+            e.displayName = name;
+            e.behavior = behavior;
+            e.health = health;
+            e.moveSpeed = speed;
+            e.contactDamage = damage;
+            e.experience = experience;
+            e.radius = radius;
+            e.shape = shape;
+            e.size = size;
+            e.color = color;
+            return e;
+        }
+
+        static WaveEntry Entry(float start, float end, EnemyData enemy, float perSecond) =>
+            new WaveEntry { startMinute = start, endMinute = end, enemy = enemy, spawnsPerSecond = perSecond };
+
+        static WaveEvent MakeEvent(float minute, WaveEventKind kind, EnemyData enemy, int count) =>
+            new WaveEvent { minute = minute, kind = kind, enemy = enemy, count = count };
     }
 }

@@ -30,6 +30,10 @@ namespace CuteSurvivors
         [Tooltip("第 1 级到最高级的数值，数组长度就是最高等级")]
         public WeaponLevel[] levels = Array.Empty<WeaponLevel>();
 
+        [Header("进化（满级 + 持有对应被动时，开宝箱进化）")]
+        public PassiveData evolveWith;
+        public WeaponData evolvesInto;
+
         public int MaxLevel => levels != null ? levels.Length : 0;
 
         public WeaponLevel GetLevel(int level)

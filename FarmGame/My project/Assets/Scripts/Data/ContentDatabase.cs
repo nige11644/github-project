@@ -13,6 +13,12 @@ namespace CuteSurvivors
         public WeaponData startingWeapon;
         public List<WeaponData> weapons = new List<WeaponData>();
         public List<PassiveData> passives = new List<PassiveData>();
+        [Tooltip("进化后的武器，不会出现在三选一里")]
+        public List<WeaponData> evolutions = new List<WeaponData>();
+
+        [Header("敌人")]
+        public WaveTable waves;
+        public List<EnemyData> enemies = new List<EnemyData>();
 
         [Header("规则")]
         public int maxWeapons = 6;

@@ -26,19 +26,26 @@ namespace CuteSurvivors.EditorTools
             EnsureFolder("Assets", "Data");
             EnsureFolder(Root, "Weapons");
             EnsureFolder(Root, "Passives");
+            EnsureFolder(Root, "Enemies");
 
             ContentDatabase db = DefaultContent.Create();
             foreach (var weapon in db.weapons)
                 AssetDatabase.CreateAsset(weapon, $"{Root}/Weapons/{weapon.id}.asset");
+            foreach (var weapon in db.evolutions)
+                AssetDatabase.CreateAsset(weapon, $"{Root}/Weapons/{weapon.id}.asset");
             foreach (var passive in db.passives)
                 AssetDatabase.CreateAsset(passive, $"{Root}/Passives/{passive.id}.asset");
+            foreach (var enemy in db.enemies)
+                AssetDatabase.CreateAsset(enemy, $"{Root}/Enemies/{enemy.id}.asset");
+            if (db.waves != null)
+                AssetDatabase.CreateAsset(db.waves, $"{Root}/WaveTable.asset");
             AssetDatabase.CreateAsset(db, databasePath);
             AssetDatabase.SaveAssets();
 
             Selection.activeObject = db;
             EditorGUIUtility.PingObject(db);
             EditorUtility.DisplayDialog("导出完成",
-                "已生成 Assets/Data/ContentDatabase 和各武器、被动的数据文件。\n" +
+                "已生成 Assets/Data/ContentDatabase，以及各武器、被动、敌人和刷怪表的数据文件。\n" +
                 "把 ContentDatabase 拖到场景里 GameBootstrap 的 Content 栏，之后改这些文件就能调数值。", "好的");
         }
 

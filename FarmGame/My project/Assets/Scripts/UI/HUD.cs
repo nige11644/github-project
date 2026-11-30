@@ -9,8 +9,23 @@ namespace CuteSurvivors
     /// </summary>
     public class HUD : MonoBehaviour
     {
-        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big;
+        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast;
         bool stylesReady;
+
+        static string toastText;
+        static float toastUntil;
+        const float ToastSeconds = 2.5f;
+
+        /// <summary>在屏幕上方中间短暂显示一句提示，如「宝箱：挥砍 Lv 2 → 3」。</summary>
+        public static void Toast(string message)
+        {
+            toastText = message;
+            toastUntil = Time.unscaledTime + ToastSeconds;
+        }
+
+        void OnEnable() => GameManager.Restarted += ClearToast;
+        void OnDisable() => GameManager.Restarted -= ClearToast;
+        static void ClearToast() => toastUntil = 0f;
 
         void OnGUI()
         {
@@ -19,11 +34,14 @@ namespace CuteSurvivors
             EnsureStyles();
 
             DrawTopBar(gm);
+            DrawBossBar();
             DrawStatus(gm);
             DrawInventory();
+            DrawToast();
 
             if (gm.Current == GameManager.State.LevelUp) DrawLevelUp();
-            else if (gm.Current == GameManager.State.GameOver) DrawGameOver(gm);
+            else if (gm.Current == GameManager.State.GameOver) DrawResult(gm, "你倒下了！");
+            else if (gm.Current == GameManager.State.Victory) DrawResult(gm, "胜利！");
         }
 
         void DrawTopBar(GameManager gm)
@@ -40,6 +58,31 @@ namespace CuteSurvivors
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
             GUI.Label(new Rect(0, 26, Screen.width, 36), $"{minutes:00}:{seconds:00}", title);
+        }
+
+        void DrawBossBar()
+        {
+            var boss = EnemyManager.Instance != null ? EnemyManager.Instance.Boss : null;
+            if (boss == null || !boss.IsAlive) return;
+
+            float width = Screen.width * 0.5f;
+            Rect back = new Rect((Screen.width - width) / 2f, 66, width, 20);
+            Fill(back, new Color(0f, 0f, 0f, 0.7f));
+            Fill(new Rect(back.x, back.y, back.width * Mathf.Clamp01(boss.Health / boss.MaxHealth), back.height),
+                 new Color(0.7f, 0.25f, 0.85f));
+            GUI.Label(new Rect(back.x, back.y - 1, back.width, 22), boss.Data.displayName, labelCenter);
+        }
+
+        void DrawToast()
+        {
+            if (string.IsNullOrEmpty(toastText) || Time.unscaledTime >= toastUntil) return;
+            float alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.5f);
+            Rect rect = new Rect(0, Screen.height * 0.22f, Screen.width, 40);
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), $"<color=black>{toastText}</color>", toast);
+            GUI.Label(rect, toastText, toast);
+            GUI.color = old;
         }
 
         void DrawStatus(GameManager gm)
@@ -119,7 +162,7 @@ namespace CuteSurvivors
             GUI.enabled = true;
         }
 
-        void DrawGameOver(GameManager gm)
+        void DrawResult(GameManager gm, string headline)
         {
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
             var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
@@ -128,7 +171,7 @@ namespace CuteSurvivors
             int seconds = (int)(gm.ElapsedTime % 60f);
 
             float y = Screen.height / 2f - 90;
-            GUI.Label(new Rect(0, y, Screen.width, 50), "你倒下了！", big);
+            GUI.Label(new Rect(0, y, Screen.width, 50), headline, big);
             GUI.Label(new Rect(0, y + 60, Screen.width, 30),
                 $"存活 {minutes:00}:{seconds:00}    击杀 {kills}    等级 {(exp != null ? exp.Level : 1)}", labelCenter);
             GUI.Label(new Rect(0, y + 110, Screen.width, 30), "按 R 重新开始", labelCenter);
@@ -163,6 +206,9 @@ namespace CuteSurvivors
             cardBadge.normal.textColor = new Color(1f, 0.85f, 0.35f);
             cardText = Make(17, TextAnchor.UpperLeft, FontStyle.Normal);
             cardText.wordWrap = true;
+            toast = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
+            toast.richText = true;
+            toast.normal.textColor = new Color(1f, 0.92f, 0.5f);
         }
 
         static GUIStyle Make(int size, TextAnchor anchor, FontStyle fontStyle)

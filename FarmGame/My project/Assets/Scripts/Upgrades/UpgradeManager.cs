@@ -29,6 +29,8 @@ namespace CuteSurvivors
         readonly List<WeaponBase> weapons = new List<WeaponBase>();
         readonly List<UpgradeOption> candidates = new List<UpgradeOption>();
         readonly List<float> weights = new List<float>();
+        // 已经进化掉的原武器，不再出现在三选一里。
+        readonly HashSet<WeaponData> evolvedFrom = new HashSet<WeaponData>();
 
         GameObject player;
         PlayerExperience experience;
@@ -174,19 +176,7 @@ namespace CuteSurvivors
 
             while (choices.Count < choiceCount && candidates.Count > 0)
             {
-                float total = 0f;
-                foreach (float w in weights) total += w;
-                float r = Random.value * total;
-                int pick = candidates.Count - 1;
-                for (int i = 0; i < candidates.Count; i++)
-                {
-                    r -= weights[i];
-                    if (r <= 0f)
-                    {
-                        pick = i;
-                        break;
-                    }
-                }
+                int pick = PickWeighted();
                 choices.Add(candidates[pick]);
                 candidates.RemoveAt(pick);
                 weights.RemoveAt(pick);
@@ -202,6 +192,61 @@ namespace CuteSurvivors
             }
         }
 
+        int PickWeighted()
+        {
+            float total = 0f;
+            foreach (float w in weights) total += w;
+            float r = Random.value * total;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                r -= weights[i];
+                if (r <= 0f) return i;
+            }
+            return candidates.Count - 1;
+        }
+
+        /// <summary>
+        /// 打开宝箱：有满级武器 + 对应被动时优先进化；否则随机给一项升级（不弹窗）。
+        /// 返回要提示给玩家的一句话。
+        /// </summary>
+        public string OpenChest()
+        {
+            foreach (var w in weapons)
+            {
+                WeaponData data = w.Data;
+                if (data.evolvesInto == null || data.evolveWith == null || !w.IsMaxLevel) continue;
+                if (Stats.GetLevel(data.evolveWith) <= 0) continue;
+                Evolve(w);
+                return $"进化！{data.displayName} → {data.evolvesInto.displayName}";
+            }
+
+            BuildCandidates();
+            if (candidates.Count == 0)
+            {
+                if (health != null) health.Heal(Content.fallbackHeal);
+                return $"宝箱：回复 {Content.fallbackHeal:0} 生命";
+            }
+
+            UpgradeOption option = candidates[PickWeighted()];
+            Apply(option);
+            return $"宝箱：{option.Title}  {option.Badge}";
+        }
+
+        void Evolve(WeaponBase old)
+        {
+            int index = weapons.IndexOf(old);
+            WeaponData from = old.Data;
+            evolvedFrom.Add(from);
+
+            old.Cleanup();
+            Destroy(old);
+            weapons.RemoveAt(index);
+
+            WeaponBase evolved = AddWeapon(from.evolvesInto);
+            weapons.Remove(evolved);
+            weapons.Insert(index, evolved); // 保持在原来的位置
+        }
+
         void BuildCandidates()
         {
             candidates.Clear();
@@ -209,7 +254,7 @@ namespace CuteSurvivors
 
             foreach (var data in Content.weapons)
             {
-                if (data == null) continue;
+                if (data == null || evolvedFrom.Contains(data)) continue;
                 WeaponBase owned = FindWeapon(data);
                 if (owned != null)
                 {
@@ -254,6 +299,7 @@ namespace CuteSurvivors
             }
             weapons.Clear();
             choices.Clear();
+            evolvedFrom.Clear();
             if (Stats != null) Stats.ResetAll();
             if (player != null && Content != null) GiveStartingLoadout();
         }

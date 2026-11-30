@@ -5,11 +5,11 @@ using UnityEngine.InputSystem;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 一局的状态：战斗中 / 升级选择中（暂停）/ 失败。负责计时、暂停和重开。
+    /// 一局的状态：战斗中 / 升级选择中（暂停）/ 失败 / 胜利。负责计时、暂停和重开。
     /// </summary>
     public class GameManager : MonoBehaviour
     {
-        public enum State { Playing, LevelUp, GameOver }
+        public enum State { Playing, LevelUp, GameOver, Victory }
 
         public static GameManager Instance { get; private set; }
 
@@ -35,6 +35,9 @@ namespace CuteSurvivors
             Time.timeScale = 1f;
         }
 
+        void OnEnable() => EnemyManager.BossDefeated += OnVictory;
+        void OnDisable() => EnemyManager.BossDefeated -= OnVictory;
+
         void Update()
         {
             if (Current == State.Playing)
@@ -43,7 +46,7 @@ namespace CuteSurvivors
                 return;
             }
 
-            if (Current != State.GameOver) return;
+            if (Current != State.GameOver && Current != State.Victory) return;
 
             var keyboard = Keyboard.current;
             var gamepad = Gamepad.current;
@@ -67,9 +70,16 @@ namespace CuteSurvivors
             Time.timeScale = 1f;
         }
 
+        void OnVictory()
+        {
+            if (Current != State.Playing) return;
+            Current = State.Victory;
+            Time.timeScale = 1f;
+        }
+
         public void OnPlayerDied()
         {
-            if (Current == State.GameOver) return;
+            if (Current != State.Playing) return;
             Current = State.GameOver;
             Time.timeScale = 1f;
         }

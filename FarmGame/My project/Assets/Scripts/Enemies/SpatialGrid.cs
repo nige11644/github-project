@@ -61,7 +61,7 @@ namespace CuteSurvivors
                     {
                         if (!enemy.IsAlive) continue;
                         Vector3 d = enemy.transform.position - center;
-                        float r = radius + enemy.radius;
+                        float r = radius + enemy.Radius;
                         if (d.x * d.x + d.z * d.z <= r * r) results.Add(enemy);
                     }
                 }
