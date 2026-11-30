@@ -219,25 +219,34 @@ namespace CuteSurvivors.EditorTools
         /// </summary>
         static void AddAttackLayer(AnimatorController controller, Dictionary<string, AnimationClip> clips, List<string> missing)
         {
+            // 平时权重 0，出手时由 PlayerVisual 拉到 1 再淡出
+            var (sm, empty) = NewAttackLayer(controller, $"{Art}/Adventurers/Mage.fbx", "HeroUpperBody", 0f);
+
+            AddAttack(controller, sm, empty, "Slash", Clip(clips, missing, "Melee_1H_Attack_Slice_Horizontal", "Melee_1H_Attack_Chop"), 1.6f);
+            AddAttack(controller, sm, empty, "Shoot", Clip(clips, missing, "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"), 1.4f);
+            AddAttack(controller, sm, empty, "Raise", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 1.4f);
+            AddAttack(controller, sm, empty, "Throw", Clip(clips, missing, "Throw", "Melee_1H_Attack_Chop"), 1.5f);
+        }
+
+        /// <summary>建一个只管上半身的攻击层，返回它的状态机和「空」状态。</summary>
+        static (AnimatorStateMachine, AnimatorState) NewAttackLayer(AnimatorController controller, string modelPath,
+                                                                   string maskName, float weight)
+        {
             var sm = new AnimatorStateMachine { name = "Attack", hideFlags = HideFlags.HideInHierarchy };
             AssetDatabase.AddObjectToAsset(sm, controller);
             controller.AddLayer(new AnimatorControllerLayer
             {
                 name = "Attack",
-                defaultWeight = 0f, // 平时权重 0，出手时由 PlayerVisual 拉到 1 再淡出
+                defaultWeight = weight,
                 blendingMode = AnimatorLayerBlendingMode.Override,
-                avatarMask = BuildUpperBodyMask($"{Art}/Adventurers/Mage.fbx"),
+                avatarMask = BuildUpperBodyMask(modelPath, maskName),
                 stateMachine = sm,
             });
 
             var empty = sm.AddState("Empty"); // 没有动作 = 不覆盖下层
             empty.writeDefaultValues = false;  // 否则空状态会把上半身写回 T 字姿势
             sm.defaultState = empty;
-
-            AddAttack(controller, sm, empty, "Slash", Clip(clips, missing, "Melee_1H_Attack_Slice_Horizontal", "Melee_1H_Attack_Chop"), 1.6f);
-            AddAttack(controller, sm, empty, "Shoot", Clip(clips, missing, "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"), 1.4f);
-            AddAttack(controller, sm, empty, "Raise", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 1.4f);
-            AddAttack(controller, sm, empty, "Throw", Clip(clips, missing, "Throw", "Melee_1H_Attack_Chop"), 1.5f);
+            return (sm, empty);
         }
 
         static void AddAttack(AnimatorController controller, AnimatorStateMachine sm, AnimatorState empty,
@@ -264,7 +273,7 @@ namespace CuteSurvivors.EditorTools
         /// 在模型骨骼里找到脊椎（spine），把脊椎及以下的子骨骼（胸、手臂、头）标为受攻击层控制，其余（髋、腿）不受。
         /// 找不到脊椎就返回 null，攻击动作会覆盖全身。
         /// </summary>
-        static AvatarMask BuildUpperBodyMask(string modelPath)
+        static AvatarMask BuildUpperBodyMask(string modelPath, string maskName)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             if (model == null) return null;
@@ -277,7 +286,7 @@ namespace CuteSurvivors.EditorTools
                 return null;
             }
 
-            string path = $"{Generated}/HeroUpperBody.mask";
+            string path = $"{Generated}/{maskName}.mask";
             var all = model.GetComponentsInChildren<Transform>(true);
             var mask = AssetDatabase.LoadAssetAtPath<AvatarMask>(path);
             bool isNew = mask == null;
@@ -315,6 +324,11 @@ namespace CuteSurvivors.EditorTools
 
             Link(walk, dash, 0.1f).AddCondition(AnimatorConditionMode.If, 0f, "Dash");
             Link(dash, walk, 0.15f).AddCondition(AnimatorConditionMode.IfNot, 0f, "Dash");
+
+            // 攻击层：贴近主角时挥一下（普通骷髅单手砍，骷髅王双手重劈），腿照样走。
+            var (attackSm, empty) = NewAttackLayer(controller, $"{Art}/Skeletons/Skeleton_Minion.fbx", "SkeletonUpperBody", 1f);
+            AddAttack(controller, attackSm, empty, "Attack", Clip(clips, missing, "Melee_1H_Attack_Chop", "Melee_1H_Attack_Slice_Diagonal"), 1.3f);
+            AddAttack(controller, attackSm, empty, "Smash", Clip(clips, missing, "Melee_2H_Attack_Chop", "Melee_1H_Attack_Chop"), 1.1f);
 
             return controller;
         }

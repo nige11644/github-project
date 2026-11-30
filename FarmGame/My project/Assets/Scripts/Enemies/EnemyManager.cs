@@ -214,6 +214,10 @@ namespace CuteSurvivors
                 if (playerHealth != null && distance < e.Radius + 0.5f)
                     playerHealth.TakeDamage(e.ContactDamage);
 
+                // 快贴上时先抬手挥砍，看起来是被砍中的而不是被撞到。
+                if (distance < e.Radius + 1.4f && !e.IsBoss || e.IsBoss && distance < e.Radius + 2.5f)
+                    e.PlayAttack(now);
+
                 e.Tick();
             }
         }

@@ -40,6 +40,9 @@ namespace CuteSurvivors
         static readonly int CastHash = Animator.StringToHash("Cast");
         static readonly int DashHash = Animator.StringToHash("Dash");
         static readonly int WalkHash = Animator.StringToHash("Walk");
+        static readonly int AttackHash = Animator.StringToHash("Attack");
+        static readonly int SmashHash = Animator.StringToHash("Smash");
+        float nextAttackTime;
 
         void Awake()
         {
@@ -69,12 +72,21 @@ namespace CuteSurvivors
         {
             if (animator == null) return;
             animator.Play(WalkHash, 0, Random.value); // 随机起始帧，避免整群同步走路
+            nextAttackTime = 0f;
             animator.SetBool(DashHash, false);
         }
 
         internal void PlayCast()
         {
             if (animator != null) animator.SetTrigger(CastHash);
+        }
+
+        /// <summary>贴近主角时挥一下武器。每只骷髅约 1.2 秒最多一次，骷髅王用双手重劈。</summary>
+        internal void PlayAttack(float now)
+        {
+            if (animator == null || now < nextAttackTime || animator.layerCount < 2) return;
+            nextAttackTime = now + Random.Range(1.0f, 1.4f);
+            animator.SetTrigger(IsBoss ? SmashHash : AttackHash);
         }
 
         internal void SetDashing(bool dashing)
