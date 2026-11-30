@@ -14,6 +14,11 @@ namespace CuteSurvivors
         [Tooltip("护甲减伤后，每次至少受到多少伤害")]
         public float minDamage = 1f;
 
+        /// <summary>受到伤害时触发（播受击动画等）。</summary>
+        public event System.Action Damaged;
+        /// <summary>生命归零时触发（播倒下动画等）。</summary>
+        public event System.Action Died;
+
         public float Current { get; private set; }
         public bool IsDead => Current <= 0f;
 
@@ -44,6 +49,12 @@ namespace CuteSurvivors
             Current = Mathf.Max(0f, Current - amount);
             invulnerableUntil = Time.time + invulnerableTime;
 
+            CameraFollow.Shake(0.25f, 0.18f);
+            HUD.FlashHurt();
+            Sfx.Hurt();
+            if (IsDead) Died?.Invoke();
+            else Damaged?.Invoke();
+
             if (IsDead && GameManager.Instance != null)
                 GameManager.Instance.OnPlayerDied();
         }
@@ -66,7 +77,7 @@ namespace CuteSurvivors
                 if (flashing)
                 {
                     block.Clear();
-                    block.SetColor(ShaderIds.BaseColor, Color.white);
+                    block.SetColor(ShaderIds.BaseColor, new Color(1f, 0.35f, 0.35f));
                     r.SetPropertyBlock(block);
                 }
                 else

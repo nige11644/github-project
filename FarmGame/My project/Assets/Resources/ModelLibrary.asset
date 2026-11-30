@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9d38414d0d3ac840b383b67eba15028, type: 3}
+  m_Name: ModelLibrary
+  m_EditorClassIdentifier: Assembly-CSharp::CuteSurvivors.ModelLibrary
+  characters:
+  - id: hero_knight
+    prefab: {fileID: 5749217932677697824, guid: 5a938b23a65a1f7428d480844d74c500, type: 3}
+    scale: 0.63551897
+    yaw: 0
+  - id: hero_mage
+    prefab: {fileID: 9185347317607695381, guid: c447e583b50ba8f4a889ac654da93cbd, type: 3}
+    scale: 0.63551897
+    yaw: 0
+  - id: hero_ranger
+    prefab: {fileID: 7909182589703012464, guid: 152f0dc4204c63e4aabe0f6d5aba3c9f, type: 3}
+    scale: 0.63551897
+    yaw: 0
+  - id: skeleton_minion
+    prefab: {fileID: 314773214894224276, guid: 0d5055b4eadb8504e9ff752c3de37db1, type: 3}
+    scale: 0.57196707
+    yaw: 0
+  - id: skeleton_rogue
+    prefab: {fileID: 1662015664769402739, guid: 29d9cc03d75a1c94ea16a2a57e54ed39, type: 3}
+    scale: 0.5401911
+    yaw: 0
+  - id: skeleton_warrior
+    prefab: {fileID: 747157327026313376, guid: bf36d4562a6938f4ea297a55a0d4e461, type: 3}
+    scale: 0.6990709
+    yaw: 0
+  - id: skeleton_mage
+    prefab: {fileID: 5115267848765697594, guid: 4bfde70b99ddb69439e0272fe053a567, type: 3}
+    scale: 0.603743
+    yaw: 0
+  - id: skeleton_king
+    prefab: {fileID: 9117140532829726348, guid: 365877da97c62d945b64508a1d6288ed, type: 3}
+    scale: 1.4616936
+    yaw: 0
+  playerHero: hero_mage
+  worldScale: 0.63551897
+  floorTiles:
+  - {fileID: 919132149155446097, guid: 8ca4eca0187fa7c4bb44f94c9eef6fc6, type: 3}
+  - {fileID: 919132149155446097, guid: 8ca4eca0187fa7c4bb44f94c9eef6fc6, type: 3}
+  - {fileID: 919132149155446097, guid: 8ca4eca0187fa7c4bb44f94c9eef6fc6, type: 3}
+  - {fileID: 919132149155446097, guid: 99a00fd5babd6034d814a72363e28012, type: 3}
+  wall: {fileID: 919132149155446097, guid: 3216b51554e80be41b49c298dff78678, type: 3}
+  props:
+  - {fileID: 919132149155446097, guid: b6667b7ccf7da5a47be13e28401bcf2c, type: 3}
+  - {fileID: 919132149155446097, guid: 7e480c54ee3601345b5015fe0cc98464, type: 3}
+  - {fileID: 919132149155446097, guid: 3565510a94c97194dbca4fa6d466dd50, type: 3}
+  - {fileID: 919132149155446097, guid: 12f0cb6c42d181541aa4b52dd9361601, type: 3}
+  - {fileID: 919132149155446097, guid: 29e378935db34414582c9e8e97987787, type: 3}
+  - {fileID: 919132149155446097, guid: 303e868ef81b7d5408e29559c67bf5e0, type: 3}
+  - {fileID: 919132149155446097, guid: 7139508d9ce634a4985bc7a4ec622455, type: 3}
+  - {fileID: 919132149155446097, guid: e96c0e815b20b6544921ef478520e990, type: 3}
+  - {fileID: 919132149155446097, guid: 03b74930310caff428a5be5699b495c6, type: 3}
+  - {fileID: 919132149155446097, guid: 7e367ca9735c58b46bb18c27420ac5e0, type: 3}
+  - {fileID: 919132149155446097, guid: 7e020a7ec08570b448132a66ac3492dc, type: 3}
+  - {fileID: 919132149155446097, guid: e5e3a3b6b6a2f784ead101bd760983bc, type: 3}
+  - {fileID: 919132149155446097, guid: 8c4fd921c5898a64b8c1038fcf67d6bb, type: 3}
+  - {fileID: 919132149155446097, guid: 84aeecaf524a5a1409d46f533f75a209, type: 3}
+  - {fileID: 919132149155446097, guid: 9f089c3dbbe1e9b4daed81893da4cdbb, type: 3}
+  - {fileID: 919132149155446097, guid: 01d4a5f5dc75e944da41a2053b7a0856, type: 3}
+  - {fileID: 919132149155446097, guid: 6a7c1a9fe3751ba4c86a470992f027b4, type: 3}
+  - {fileID: 919132149155446097, guid: d1c0c2023f8fcd54488b8e0558af9081, type: 3}
+  chest: {fileID: 919132149155446097, guid: 10625af10378d7f4fb49d802bd573360, type: 3}
+  food: {fileID: 919132149155446097, guid: 47b913691472b874b897a7c777182b9d, type: 3}

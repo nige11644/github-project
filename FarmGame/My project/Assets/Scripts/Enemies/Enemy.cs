@@ -32,11 +32,48 @@ namespace CuteSurvivors
         float flashUntil;
         Renderer[] renderers;
         MaterialPropertyBlock block;
+        Animator animator;
+        bool hasTint;
+        Color tint = Color.white;
+
+        static readonly Color FlashColor = new Color(1f, 0.35f, 0.35f);
+        static readonly int CastHash = Animator.StringToHash("Cast");
+        static readonly int DashHash = Animator.StringToHash("Dash");
+        static readonly int WalkHash = Animator.StringToHash("Walk");
 
         void Awake()
         {
             renderers = GetComponentsInChildren<Renderer>();
             block = new MaterialPropertyBlock();
+            animator = GetComponentInChildren<Animator>();
+            if (animator != null) animator.cullingMode = AnimatorCullingMode.CullCompletely;
+        }
+
+        /// <summary>给模型整体染一层颜色（精英怪用金色），null 表示不染色。</summary>
+        public void SetTint(Color? color)
+        {
+            hasTint = color.HasValue;
+            tint = color ?? Color.white;
+            SetFlash(false);
+        }
+
+        // ---------- 动画（有 KayKit 模型时才有效） ----------
+
+        internal void PlayWalk()
+        {
+            if (animator == null) return;
+            animator.Play(WalkHash, 0, Random.value); // 随机起始帧，避免整群同步走路
+            animator.SetBool(DashHash, false);
+        }
+
+        internal void PlayCast()
+        {
+            if (animator != null) animator.SetTrigger(CastHash);
+        }
+
+        internal void SetDashing(bool dashing)
+        {
+            if (animator != null) animator.SetBool(DashHash, dashing);
         }
 
         public void Setup(EnemyData data, bool elite, float health, float speed, float damage, int experience, float radius)
@@ -63,14 +100,22 @@ namespace CuteSurvivors
 
             Health -= amount;
             SetFlash(true);
+            DamageNumbers.Add(transform.position, amount);
+            Sfx.Hit();
 
-            float resistance = IsBoss ? 0.05f : IsElite ? 0.3f : 1f;
-            pushDirection.y = 0f;
-            if (pushForce > 0f && pushDirection.sqrMagnitude > 0.0001f)
-                knockback += pushDirection.normalized * pushForce * resistance;
+            Push(pushDirection, pushForce);
 
             if (!IsAlive && EnemyManager.Instance != null)
                 EnemyManager.Instance.Kill(this);
+        }
+
+        /// <summary>只击退不造成伤害（升级冲击波用）。精英和 Boss 不太吃击退。</summary>
+        public void Push(Vector3 direction, float force)
+        {
+            float resistance = IsBoss ? 0.05f : IsElite ? 0.3f : 1f;
+            direction.y = 0f;
+            if (force > 0f && direction.sqrMagnitude > 0.0001f)
+                knockback += direction.normalized * force * resistance;
         }
 
         /// <summary>每帧由 EnemyManager 调用，处理闪白结束等计时。</summary>
@@ -85,10 +130,10 @@ namespace CuteSurvivors
             if (renderers == null) return;
             foreach (var r in renderers)
             {
-                if (on)
+                if (on || hasTint)
                 {
                     block.Clear();
-                    block.SetColor(ShaderIds.BaseColor, Color.white);
+                    block.SetColor(ShaderIds.BaseColor, on ? FlashColor : tint);
                     r.SetPropertyBlock(block);
                 }
                 else

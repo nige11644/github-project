@@ -1,0 +1,76 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 美术资源清单：主角、各种骷髅的预制体，以及地牢的地板、墙、道具模型。
+    /// 由菜单「CuteSurvivors → 设置 KayKit 模型和动画」自动生成在 Assets/Resources/ModelLibrary.asset。
+    /// 游戏运行时如果找到它就用 KayKit 模型，找不到就继续用几何体原型。
+    /// </summary>
+    [CreateAssetMenu(menuName = "CuteSurvivors/Model Library", fileName = "ModelLibrary")]
+    public class ModelLibrary : ScriptableObject
+    {
+        [Serializable]
+        public class Entry
+        {
+            [Tooltip("对应角色或 EnemyData 的 id，如 hero_mage、skeleton_minion")]
+            public string id;
+            public GameObject prefab;
+            [Tooltip("模型缩放（已包含统一尺寸换算）")]
+            public float scale = 1f;
+            [Tooltip("模型朝向修正（度）。如果角色倒着走，改成 180")]
+            public float yaw;
+        }
+
+        [Header("角色")]
+        public List<Entry> characters = new List<Entry>();
+        [Tooltip("玩家用哪个勇者")]
+        public string playerHero = "hero_mage";
+
+        [Header("地牢场景")]
+        [Tooltip("地牢模型的统一缩放，和角色保持同一比例")]
+        public float worldScale = 1f;
+        public List<GameObject> floorTiles = new List<GameObject>();
+        public GameObject wall;
+        public List<GameObject> props = new List<GameObject>();
+
+        [Header("拾取物")]
+        public GameObject chest;
+        public GameObject food;
+
+        public Entry Find(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            foreach (var e in characters)
+                if (e != null && e.id == id && e.prefab != null) return e;
+            return null;
+        }
+
+        static ModelLibrary cached;
+        static bool looked;
+
+        /// <summary>从 Resources 读取模型库，没有就返回 null（继续用几何体）。</summary>
+        public static ModelLibrary Load()
+        {
+            if (!looked || cached == null)
+            {
+                cached = Resources.Load<ModelLibrary>("ModelLibrary");
+                looked = true;
+            }
+            return cached;
+        }
+
+        /// <summary>把模型放到父物体下，按条目设置缩放和朝向。</summary>
+        public static GameObject Spawn(Entry entry, Transform parent, float extraScale = 1f)
+        {
+            var model = Instantiate(entry.prefab, parent);
+            model.name = entry.prefab.name;
+            model.transform.localPosition = Vector3.zero;
+            model.transform.localRotation = Quaternion.Euler(0f, entry.yaw, 0f);
+            model.transform.localScale = Vector3.one * entry.scale * extraScale;
+            return model;
+        }
+    }
+}

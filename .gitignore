@@ -79,3 +79,6 @@ Thumbs.db
 *.unitypackage
 crashlytics-buildid.txt
 sysinfo.txt
+
+# 下载的素材压缩包，不上传
+_downloads/

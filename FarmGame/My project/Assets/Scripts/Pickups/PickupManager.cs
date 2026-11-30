@@ -154,6 +154,21 @@ namespace CuteSurvivors
         {
             var root = new GameObject(kind.ToString()).transform;
             root.SetParent(container, false);
+
+            // 有 KayKit 模型时：宝箱用金宝箱，鸡腿用一盘食物。
+            var library = ModelLibrary.Load();
+            GameObject model = null;
+            if (library != null)
+                model = kind == ItemKind.Chest ? library.chest : kind == ItemKind.Chicken ? library.food : null;
+            if (model != null)
+            {
+                var go = Instantiate(model, root);
+                go.transform.localPosition = Vector3.zero;
+                go.transform.localScale = Vector3.one * library.worldScale * (kind == ItemKind.Chicken ? 1.5f : 1f);
+                foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+                return root;
+            }
+
             switch (kind)
             {
                 case ItemKind.Chicken:
@@ -192,13 +207,17 @@ namespace CuteSurvivors
             {
                 case ItemKind.Chicken:
                     if (gm != null && gm.PlayerHealth != null) gm.PlayerHealth.Heal(chickenHeal);
+                    Sfx.Pickup();
                     HUD.Toast($"鸡腿：回复 {chickenHeal:0} 生命");
                     break;
                 case ItemKind.Magnet:
                     AttractAllGems();
+                    Sfx.Pickup();
                     HUD.Toast("磁铁：吸取全部经验");
                     break;
                 case ItemKind.Chest:
+                    HitEffects.Pillar(item.transform.position);
+                    Sfx.Chest();
                     string message = UpgradeManager.Instance != null ? UpgradeManager.Instance.OpenChest() : "宝箱是空的";
                     HUD.Toast(message);
                     break;
@@ -242,6 +261,7 @@ namespace CuteSurvivors
                     if (distSqr <= collectDistance * collectDistance)
                     {
                         if (experience != null) experience.Add(g.value);
+                        Sfx.Pickup();
                         RecycleGem(i);
                         continue;
                     }

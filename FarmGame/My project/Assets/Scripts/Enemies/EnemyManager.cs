@@ -61,6 +61,7 @@ namespace CuteSurvivors
             enemy.listIndex = active.Count;
             active.Add(enemy);
 
+            enemy.PlayWalk();
             if (enemy.IsBoss) Boss = enemy;
             return enemy;
         }
@@ -80,9 +81,21 @@ namespace CuteSurvivors
 
         Enemy CreateModel(EnemyData data, bool elite, float scale)
         {
-            // 根物体放在地面上，几何体往上抬半个身高。阶段 4 换成 KayKit 骷髅模型。
             var root = new GameObject($"Enemy_{data.id}{(elite ? "_Elite" : "")}");
             root.transform.SetParent(transform, false);
+
+            // 有 KayKit 模型就用模型（精英放大并染金色），没有就用下面的几何体原型。
+            var library = ModelLibrary.Load();
+            var entry = library != null ? library.Find(data.id) : null;
+            if (entry != null)
+            {
+                ModelLibrary.Spawn(entry, root.transform, scale);
+                var modelEnemy = root.AddComponent<Enemy>();
+                if (elite) modelEnemy.SetTint(Color.Lerp(Color.white, new Color(1f, 0.8f, 0.25f), 0.6f));
+                return modelEnemy;
+            }
+
+            // 几何体原型：根物体在地面上，几何体往上抬半个身高。
 
             Color color = elite ? Color.Lerp(data.color, new Color(1f, 0.85f, 0.2f), eliteTint) : data.color;
             Vector3 size = data.size * scale;
@@ -219,6 +232,7 @@ namespace CuteSurvivors
                         float damage = data.projectileDamage * (e.ContactDamage / Mathf.Max(0.01f, data.contactDamage));
                         EnemyProjectiles.Instance.Fire(pos, chase, data.projectileSpeed, damage);
                         e.actionTimer = data.shootInterval;
+                        e.PlayCast();
                     }
 
                     if (distance > data.preferredDistance) return chase * e.MoveSpeed;
@@ -229,6 +243,7 @@ namespace CuteSurvivors
                 case EnemyBehavior.Boss:
                 {
                     if (now < e.dashUntil) return e.dashDirection * e.MoveSpeed * data.dashSpeedMultiplier;
+                    e.SetDashing(false);
 
                     e.actionTimer -= dt;
                     if (e.actionTimer <= 0f && chase != Vector3.zero)
@@ -236,6 +251,7 @@ namespace CuteSurvivors
                         e.dashDirection = chase;
                         e.dashUntil = now + data.dashDuration;
                         e.actionTimer = data.dashInterval;
+                        e.SetDashing(true);
                     }
                     return chase * e.MoveSpeed;
                 }

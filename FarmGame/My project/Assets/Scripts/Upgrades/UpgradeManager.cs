@@ -71,6 +71,7 @@ namespace CuteSurvivors
             {
                 Roll();
                 gm.EnterLevelUp();
+                Sfx.LevelUp();
             }
             else if (gm.Current == GameManager.State.LevelUp)
             {
@@ -109,7 +110,12 @@ namespace CuteSurvivors
             experience.ConsumeLevelUp();
 
             if (experience.PendingLevelUps > 0) Roll();
-            else gm.ExitLevelUp();
+            else
+            {
+                gm.ExitLevelUp();
+                // 回到战斗时放一圈冲击波，把贴身的怪推开，给玩家喘口气。
+                if (player != null) HitEffects.Shockwave(player.transform.position);
+            }
         }
 
         public void Reroll()

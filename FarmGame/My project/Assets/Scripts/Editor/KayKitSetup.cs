@@ -1,0 +1,375 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+
+namespace CuteSurvivors.EditorTools
+{
+    /// <summary>
+    /// 菜单「CuteSurvivors → 设置 KayKit 模型和动画」：
+    /// 1. 设置动画文件的导入方式（通用骨骼、哪些动作循环）；
+    /// 2. 生成勇者和骷髅的动画控制器；
+    /// 3. 给角色挂上武器，存成预制体，并统一成同一比例；
+    /// 4. 生成 Assets/Resources/ModelLibrary.asset，游戏运行时据此换上 KayKit 模型和地牢场景。
+    /// 素材要先放在 Assets/Art/KayKit 下（Adventurers、Skeletons、Animations、Dungeon 四个文件夹）。
+    /// 可以重复执行，每次都会重新生成。
+    /// </summary>
+    public static class KayKitSetup
+    {
+        const string Art = "Assets/Art/KayKit";
+        const string Generated = "Assets/Art/Generated";
+        const string LibraryPath = "Assets/Resources/ModelLibrary.asset";
+
+        /// <summary>勇者统一成多高（米），其他模型按同一比例缩放。</summary>
+        const float HeroHeight = 1.8f;
+
+        static readonly string[] LoopingClips =
+        {
+            "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B",
+            "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle",
+        };
+
+        [MenuItem("CuteSurvivors/设置 KayKit 模型和动画")]
+        static void Run()
+        {
+            if (!AssetDatabase.IsValidFolder(Art))
+            {
+                EditorUtility.DisplayDialog("没找到素材", $"请先把 KayKit 素材放到 {Art} 下。", "好的");
+                return;
+            }
+
+            try
+            {
+                EditorUtility.DisplayProgressBar("KayKit 设置", "设置导入方式…", 0.1f);
+                EnsureFolder("Assets/Art", "Generated");
+                EnsureFolder("Assets", "Resources");
+                ConfigureImports();
+
+                EditorUtility.DisplayProgressBar("KayKit 设置", "读取动画…", 0.3f);
+                Dictionary<string, AnimationClip> clips = LoadClips($"{Art}/Animations");
+                var missing = new List<string>();
+
+                EditorUtility.DisplayProgressBar("KayKit 设置", "生成动画控制器…", 0.45f);
+                AnimatorController hero = BuildHeroController(clips, missing);
+                AnimatorController skeleton = BuildSkeletonController(clips, missing);
+
+                EditorUtility.DisplayProgressBar("KayKit 设置", "生成角色预制体…", 0.6f);
+                // 先量勇者原始身高，算出统一比例。
+                float worldScale = HeroHeight / Mathf.Max(0.01f, MeasureHeight($"{Art}/Adventurers/Mage.fbx"));
+
+                var library = LoadOrCreateLibrary();
+                library.worldScale = worldScale;
+                library.characters.Clear();
+
+                AddCharacter(library, "hero_knight", "Adventurers/Knight.fbx", hero, worldScale, 1f,
+                             "Adventurers/Accessories/sword_1handed.fbx", "Adventurers/Accessories/shield_round.fbx");
+                AddCharacter(library, "hero_mage", "Adventurers/Mage.fbx", hero, worldScale, 1f,
+                             "Adventurers/Accessories/staff.fbx", null);
+                AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f,
+                             null, "Adventurers/Accessories/bow_withString.fbx");
+
+                AddCharacter(library, "skeleton_minion", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 0.9f,
+                             "Skeletons/Accessories/Skeleton_Blade.fbx", null);
+                AddCharacter(library, "skeleton_rogue", "Skeletons/Skeleton_Rogue.fbx", skeleton, worldScale, 0.85f,
+                             "Skeletons/Accessories/Skeleton_Blade.fbx", "Skeletons/Accessories/Skeleton_Blade.fbx");
+                AddCharacter(library, "skeleton_warrior", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 1.1f,
+                             "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Small_A.fbx");
+                AddCharacter(library, "skeleton_mage", "Skeletons/Skeleton_Mage.fbx", skeleton, worldScale, 0.95f,
+                             "Skeletons/Accessories/Skeleton_Staff.fbx", null);
+                AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 2.3f,
+                             "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
+
+                EditorUtility.DisplayProgressBar("KayKit 设置", "整理地牢模型…", 0.85f);
+                library.floorTiles = LoadModels("Dungeon", "floor_tile_large", "floor_tile_large", "floor_tile_large", "floor_tile_large_rocks");
+                library.wall = LoadModel("Dungeon/wall");
+                library.props = LoadModels("Dungeon",
+                    "barrel_large", "barrel_small", "barrel_small_stack", "box_large", "box_small", "box_stacked",
+                    "crates_stacked", "keg", "pillar", "column", "rubble_large", "rubble_half", "torch_lit",
+                    "table_small", "stool", "candle_triple", "sword_shield_broken", "trunk_small_A");
+                library.chest = LoadModel("Dungeon/chest_gold") ?? LoadModel("Dungeon/chest");
+                library.food = LoadModel("Dungeon/plate_food_A");
+
+                EditorUtility.SetDirty(library);
+                AssetDatabase.SaveAssets();
+                Selection.activeObject = library;
+
+                string report = $"已生成 {library.characters.Count} 个角色预制体和模型库。\n统一比例：{worldScale:0.###}";
+                if (missing.Count > 0) report += "\n\n这些动画没找到（不影响运行）：\n" + string.Join("、", missing.Distinct());
+                EditorUtility.DisplayDialog("KayKit 设置完成", report + "\n\n现在点 ▶ 就能看到新模型。", "好的");
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+        }
+
+        // ---------------- 导入设置 ----------------
+
+        static void ConfigureImports()
+        {
+            foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { Art }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!(AssetImporter.GetAtPath(path) is ModelImporter importer)) continue;
+
+                bool changed = false;
+                bool isAnimationFile = path.Contains("/Animations/");
+                bool isCharacter = path.Contains("/Adventurers/") && !path.Contains("/Accessories/")
+                                || path.Contains("/Skeletons/") && !path.Contains("/Accessories/");
+
+                if ((isAnimationFile || isCharacter) && importer.animationType != ModelImporterAnimationType.Generic)
+                {
+                    importer.animationType = ModelImporterAnimationType.Generic;
+                    changed = true;
+                }
+
+                // 地牢模型运行时要合并网格（StaticBatching），需要开启读写。
+                if (path.Contains("/Dungeon/") && !importer.isReadable)
+                {
+                    importer.isReadable = true;
+                    changed = true;
+                }
+
+                if (isAnimationFile)
+                {
+                    ModelImporterClipAnimation[] clips = importer.clipAnimations;
+                    if (clips == null || clips.Length == 0) clips = importer.defaultClipAnimations;
+                    foreach (var clip in clips)
+                    {
+                        bool loop = LoopingClips.Contains(clip.name);
+                        if (clip.loopTime != loop)
+                        {
+                            clip.loopTime = loop;
+                            changed = true;
+                        }
+                    }
+                    importer.clipAnimations = clips;
+                }
+
+                if (changed) importer.SaveAndReimport();
+            }
+        }
+
+        static Dictionary<string, AnimationClip> LoadClips(string folder)
+        {
+            var result = new Dictionary<string, AnimationClip>();
+            foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { folder }))
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                foreach (var asset in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    if (asset is AnimationClip clip && !clip.name.StartsWith("__preview__") && !result.ContainsKey(clip.name))
+                        result[clip.name] = clip;
+                }
+            }
+            return result;
+        }
+
+        // ---------------- 动画控制器 ----------------
+
+        /// <summary>勇者：待机 / 跑（Speed 参数切换），受击（Hit），倒下（Die）。</summary>
+        static AnimatorController BuildHeroController(Dictionary<string, AnimationClip> clips, List<string> missing)
+        {
+            var controller = NewController($"{Generated}/Hero.controller");
+            controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Die", AnimatorControllerParameterType.Trigger);
+            var sm = controller.layers[0].stateMachine;
+
+            var idle = AddState(sm, "Idle", Clip(clips, missing, "Idle_A"));
+            var run = AddState(sm, "Run", Clip(clips, missing, "Running_A"));
+            var hit = AddState(sm, "Hit", Clip(clips, missing, "Hit_A"));
+            var die = AddState(sm, "Die", Clip(clips, missing, "Death_A"));
+            sm.defaultState = idle;
+
+            Link(idle, run, 0.1f).AddCondition(AnimatorConditionMode.Greater, 0.1f, "Speed");
+            Link(run, idle, 0.1f).AddCondition(AnimatorConditionMode.Less, 0.1f, "Speed");
+
+            var toHit = sm.AddAnyStateTransition(hit);
+            toHit.AddCondition(AnimatorConditionMode.If, 0f, "Hit");
+            toHit.duration = 0.05f;
+            toHit.canTransitionToSelf = false;
+            var hitBack = hit.AddTransition(idle);
+            hitBack.hasExitTime = true;
+            hitBack.exitTime = 0.7f;
+            hitBack.duration = 0.1f;
+
+            var toDie = sm.AddAnyStateTransition(die);
+            toDie.AddCondition(AnimatorConditionMode.If, 0f, "Die");
+            toDie.duration = 0.1f;
+            toDie.canTransitionToSelf = false;
+
+            return controller;
+        }
+
+        /// <summary>骷髅：默认走路；Cast 施法（骷髅法师射击）；Dash 冲锋（Boss）。</summary>
+        static AnimatorController BuildSkeletonController(Dictionary<string, AnimationClip> clips, List<string> missing)
+        {
+            var controller = NewController($"{Generated}/Skeleton.controller");
+            controller.AddParameter("Cast", AnimatorControllerParameterType.Trigger);
+            controller.AddParameter("Dash", AnimatorControllerParameterType.Bool);
+            var sm = controller.layers[0].stateMachine;
+
+            var walk = AddState(sm, "Walk", Clip(clips, missing, "Skeletons_Walking", "Walking_A"));
+            var cast = AddState(sm, "Cast", Clip(clips, missing, "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"));
+            var dash = AddState(sm, "Dash", Clip(clips, missing, "Running_A"));
+            AddState(sm, "Idle", Clip(clips, missing, "Skeletons_Idle", "Idle_A"));
+            sm.defaultState = walk;
+
+            Link(walk, cast, 0.05f).AddCondition(AnimatorConditionMode.If, 0f, "Cast");
+            var castBack = cast.AddTransition(walk);
+            castBack.hasExitTime = true;
+            castBack.exitTime = 0.85f;
+            castBack.duration = 0.1f;
+
+            Link(walk, dash, 0.1f).AddCondition(AnimatorConditionMode.If, 0f, "Dash");
+            Link(dash, walk, 0.15f).AddCondition(AnimatorConditionMode.IfNot, 0f, "Dash");
+
+            return controller;
+        }
+
+        static AnimatorController NewController(string path)
+        {
+            if (AssetDatabase.LoadAssetAtPath<AnimatorController>(path) != null) AssetDatabase.DeleteAsset(path);
+            return AnimatorController.CreateAnimatorControllerAtPath(path);
+        }
+
+        static AnimatorState AddState(AnimatorStateMachine sm, string name, Motion motion)
+        {
+            var state = sm.AddState(name);
+            state.motion = motion;
+            return state;
+        }
+
+        static AnimatorStateTransition Link(AnimatorState from, AnimatorState to, float duration)
+        {
+            var t = from.AddTransition(to);
+            t.hasExitTime = false;
+            t.duration = duration;
+            return t;
+        }
+
+        static AnimationClip Clip(Dictionary<string, AnimationClip> clips, List<string> missing, params string[] names)
+        {
+            foreach (string name in names)
+                if (clips.TryGetValue(name, out var clip)) return clip;
+            missing.Add(names[0]);
+            return null;
+        }
+
+        // ---------------- 角色预制体 ----------------
+
+        static void AddCharacter(ModelLibrary library, string id, string modelPath, AnimatorController controller,
+                                 float worldScale, float relativeScale, string rightHand, string leftHand)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{modelPath}");
+            if (model == null)
+            {
+                Debug.LogWarning($"[KayKit 设置] 没找到 {Art}/{modelPath}，跳过 {id}");
+                return;
+            }
+
+            var root = new GameObject(id);
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            instance.transform.SetParent(root.transform, false);
+
+            Attach(instance.transform, "handslot.r", rightHand);
+            Attach(instance.transform, "handslot.l", leftHand);
+
+            var animator = instance.GetComponent<Animator>();
+            if (animator == null) animator = instance.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
+
+            string path = $"{Generated}/{id}.prefab";
+            var prefab = PrefabUtility.SaveAsPrefabAsset(root, path);
+            Object.DestroyImmediate(root);
+
+            library.characters.Add(new ModelLibrary.Entry
+            {
+                id = id,
+                prefab = prefab,
+                scale = worldScale * relativeScale,
+                yaw = 0f,
+            });
+        }
+
+        static void Attach(Transform character, string slotName, string itemPath)
+        {
+            if (string.IsNullOrEmpty(itemPath)) return;
+            Transform slot = FindDeep(character, slotName);
+            var item = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{itemPath}");
+            if (slot == null || item == null)
+            {
+                Debug.LogWarning($"[KayKit 设置] 挂武器失败：{slotName} / {itemPath}");
+                return;
+            }
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(item);
+            instance.transform.SetParent(slot, false);
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+        }
+
+        static Transform FindDeep(Transform parent, string name)
+        {
+            if (parent.name == name) return parent;
+            foreach (Transform child in parent)
+            {
+                var found = FindDeep(child, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        static float MeasureHeight(string modelPath)
+        {
+            var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
+            if (model == null) return HeroHeight;
+            var instance = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            var renderers = instance.GetComponentsInChildren<Renderer>();
+            float height = HeroHeight;
+            if (renderers.Length > 0)
+            {
+                Bounds bounds = renderers[0].bounds;
+                foreach (var r in renderers) bounds.Encapsulate(r.bounds);
+                height = bounds.size.y;
+            }
+            Object.DestroyImmediate(instance);
+            return height;
+        }
+
+        // ---------------- 其他 ----------------
+
+        static ModelLibrary LoadOrCreateLibrary()
+        {
+            var library = AssetDatabase.LoadAssetAtPath<ModelLibrary>(LibraryPath);
+            if (library != null) return library;
+            library = ScriptableObject.CreateInstance<ModelLibrary>();
+            AssetDatabase.CreateAsset(library, LibraryPath);
+            return library;
+        }
+
+        static GameObject LoadModel(string relativePathWithoutExtension) =>
+            AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{relativePathWithoutExtension}.fbx");
+
+        static List<GameObject> LoadModels(string folder, params string[] names)
+        {
+            var list = new List<GameObject>();
+            foreach (string name in names)
+            {
+                var go = LoadModel($"{folder}/{name}");
+                if (go != null) list.Add(go);
+                else Debug.LogWarning($"[KayKit 设置] 没找到 {folder}/{name}.fbx");
+            }
+            return list;
+        }
+
+        static void EnsureFolder(string parent, string name)
+        {
+            if (!AssetDatabase.IsValidFolder($"{parent}/{name}"))
+                AssetDatabase.CreateFolder(parent, name);
+        }
+    }
+}

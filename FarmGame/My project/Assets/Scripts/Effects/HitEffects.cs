@@ -1,0 +1,99 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 打击感特效：敌人死亡的卡通烟雾、升级时推开周围敌人的冲击波、开宝箱的光柱。
+    /// 全部用对象池复用，用法是调用静态方法，如 HitEffects.Shockwave(位置, 半径)。
+    /// </summary>
+    public class HitEffects : MonoBehaviour
+    {
+        static HitEffects instance;
+
+        public Color puffColor = new Color(0.95f, 0.95f, 0.92f);
+        public Color shockwaveColor = new Color(0.55f, 0.85f, 1f);
+        public Color pillarColor = new Color(1f, 0.85f, 0.3f);
+
+        [Header("升级冲击波")]
+        public float shockwaveRadius = 6f;
+        public float shockwavePush = 14f;
+
+        EffectPool puffs;
+        EffectPool rings;
+        EffectPool pillars;
+        readonly List<Enemy> hits = new List<Enemy>();
+
+        void Awake()
+        {
+            instance = this;
+            puffs = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Sphere, puffColor, Vector3.one, null, "DeathPuff", false)));
+            rings = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Cylinder, shockwaveColor, Vector3.one, null, "Shockwave", false)));
+            pillars = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Cylinder, pillarColor, Vector3.one, null, "LightPillar", false)));
+        }
+
+        void OnDestroy()
+        {
+            if (instance == this) instance = null;
+            puffs?.DestroyAll();
+            rings?.DestroyAll();
+            pillars?.DestroyAll();
+        }
+
+        void OnEnable() => EnemyManager.EnemyKilled += OnEnemyKilled;
+        void OnDisable() => EnemyManager.EnemyKilled -= OnEnemyKilled;
+
+        static GameObject WithScaler(GameObject go)
+        {
+            go.AddComponent<ScaleOverLife>();
+            return go;
+        }
+
+        void OnEnemyKilled(Enemy enemy)
+        {
+            float size = Mathf.Max(0.5f, enemy.Radius * 2f);
+            Puff(enemy.transform.position + Vector3.up * size * 0.5f, size);
+            Sfx.Death();
+        }
+
+        /// <summary>一团先胀大再消失的白色烟雾。</summary>
+        public static void Puff(Vector3 position, float size)
+        {
+            if (instance == null) return;
+            TimedHide fx = instance.puffs.Get();
+            fx.transform.position = position;
+            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * size * 0.5f, Vector3.one * size * 1.4f, 0.22f);
+            fx.Show(0.22f);
+        }
+
+        /// <summary>从 center 向外扩散的圆环，并把范围内的敌人推开。</summary>
+        public static void Shockwave(Vector3 center)
+        {
+            if (instance == null) return;
+            float radius = instance.shockwaveRadius;
+
+            TimedHide fx = instance.rings.Get();
+            center.y = 0.05f;
+            fx.transform.position = center;
+            fx.GetComponent<ScaleOverLife>().Play(new Vector3(1f, 0.02f, 1f), new Vector3(radius * 2f, 0.02f, radius * 2f), 0.3f);
+            fx.Show(0.3f);
+
+            var enemies = EnemyManager.Instance;
+            if (enemies == null) return;
+            enemies.Query(center, radius, instance.hits);
+            foreach (var e in instance.hits)
+                e.Push(e.transform.position - center, instance.shockwavePush);
+        }
+
+        /// <summary>开宝箱时一道往上冲的金色光柱。</summary>
+        public static void Pillar(Vector3 position)
+        {
+            if (instance == null) return;
+            TimedHide fx = instance.pillars.Get();
+            position.y = 4f;
+            fx.transform.position = position;
+            fx.GetComponent<ScaleOverLife>().Play(new Vector3(1.6f, 4f, 1.6f), new Vector3(0.1f, 4f, 0.1f), 0.6f);
+            fx.Show(0.6f);
+        }
+    }
+}

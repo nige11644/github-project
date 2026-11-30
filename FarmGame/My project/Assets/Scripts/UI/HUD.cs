@@ -25,7 +25,11 @@ namespace CuteSurvivors
 
         void OnEnable() => GameManager.Restarted += ClearToast;
         void OnDisable() => GameManager.Restarted -= ClearToast;
-        static void ClearToast() => toastUntil = 0f;
+        static void ClearToast()
+        {
+            toastUntil = 0f;
+            hurtUntil = 0f;
+        }
 
         void OnGUI()
         {
@@ -38,6 +42,7 @@ namespace CuteSurvivors
             DrawStatus(gm);
             DrawInventory();
             DrawToast();
+            DrawHurtFlash();
 
             if (gm.Current == GameManager.State.LevelUp) DrawLevelUp();
             else if (gm.Current == GameManager.State.GameOver) DrawResult(gm, "你倒下了！");
@@ -57,7 +62,7 @@ namespace CuteSurvivors
 
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
-            GUI.Label(new Rect(0, 26, Screen.width, 36), $"{minutes:00}:{seconds:00}", title);
+            GUI.Label(new Rect(0, 24, Screen.width, 32), $"{minutes:00}:{seconds:00}", title);
         }
 
         void DrawBossBar()
@@ -65,12 +70,31 @@ namespace CuteSurvivors
             var boss = EnemyManager.Instance != null ? EnemyManager.Instance.Boss : null;
             if (boss == null || !boss.IsAlive) return;
 
-            float width = Screen.width * 0.5f;
-            Rect back = new Rect((Screen.width - width) / 2f, 66, width, 20);
+            float width = Screen.width * 0.4f;
+            Rect back = new Rect((Screen.width - width) / 2f, 58, width, 20);
             Fill(back, new Color(0f, 0f, 0f, 0.7f));
             Fill(new Rect(back.x, back.y, back.width * Mathf.Clamp01(boss.Health / boss.MaxHealth), back.height),
                  new Color(0.7f, 0.25f, 0.85f));
             GUI.Label(new Rect(back.x, back.y - 1, back.width, 22), boss.Data.displayName, labelCenter);
+        }
+
+        static float hurtUntil;
+        const float HurtFlashSeconds = 0.25f;
+
+        /// <summary>主角受伤时屏幕四周闪一下红。</summary>
+        public static void FlashHurt() => hurtUntil = Time.unscaledTime + HurtFlashSeconds;
+
+        void DrawHurtFlash()
+        {
+            float left = hurtUntil - Time.unscaledTime;
+            if (left <= 0f) return;
+            float alpha = 0.45f * left / HurtFlashSeconds;
+            Color red = new Color(0.9f, 0.1f, 0.1f, alpha);
+            float t = Mathf.Min(Screen.width, Screen.height) * 0.06f;
+            Fill(new Rect(0, 0, Screen.width, t), red);
+            Fill(new Rect(0, Screen.height - t, Screen.width, t), red);
+            Fill(new Rect(0, t, t, Screen.height - 2 * t), red);
+            Fill(new Rect(Screen.width - t, t, t, Screen.height - 2 * t), red);
         }
 
         void DrawToast()
@@ -91,13 +115,14 @@ namespace CuteSurvivors
             float current = hp != null ? hp.Current : 0f;
             float max = hp != null ? hp.maxHealth : 1f;
 
-            Rect back = new Rect(20, 34, 220, 18);
+            // 左侧一列：生命条、击杀，下面是武器和被动（窗口很窄时也不和中间的计时重叠）。
+            Rect back = new Rect(20, 62, 220, 18);
             Fill(back, new Color(0f, 0f, 0f, 0.6f));
             Fill(new Rect(back.x, back.y, back.width * Mathf.Clamp01(current / max), back.height), new Color(0.9f, 0.3f, 0.3f));
             GUI.Label(new Rect(back.x + 6, back.y - 2, back.width, 22), $"{current:0} / {max:0}", small);
 
             int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
-            GUI.Label(new Rect(Screen.width - 240, 30, 220, 30), $"击杀 {kills}", label);
+            GUI.Label(new Rect(20, 84, 220, 24), $"击杀 {kills}", small);
         }
 
         void DrawInventory()
@@ -105,7 +130,7 @@ namespace CuteSurvivors
             var um = UpgradeManager.Instance;
             if (um == null) return;
 
-            float y = 64;
+            float y = 112;
             foreach (var w in um.Weapons)
             {
                 if (w == null || w.Data == null) continue;
