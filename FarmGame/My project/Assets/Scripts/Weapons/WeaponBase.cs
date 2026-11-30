@@ -15,6 +15,10 @@ namespace CuteSurvivors
 
         protected PlayerStats stats;
         protected PlayerController controller;
+        PlayerVisual visual;
+
+        /// <summary>出手时主角播放的攻击动作（PlayerVisual.Slash 等），null 表示不播（比如环绕飞斧）。</summary>
+        protected virtual string AttackAnimation => null;
         float cooldownTimer;
 
         /// <summary>当前等级的数值。</summary>
@@ -49,6 +53,7 @@ namespace CuteSurvivors
             Level = Mathf.Clamp(level, 1, Mathf.Max(1, data.MaxLevel));
             stats = GetComponent<PlayerStats>();
             controller = GetComponent<PlayerController>();
+            visual = GetComponent<PlayerVisual>();
             cooldownTimer = 0f;
             OnInit();
         }
@@ -74,7 +79,15 @@ namespace CuteSurvivors
             if (cooldownTimer > 0f) return;
 
             // 没打出去（比如附近没有敌人）就稍后再试，不浪费冷却。
-            cooldownTimer = Fire() ? Cooldown : 0.1f;
+            if (Fire())
+            {
+                cooldownTimer = Cooldown;
+                if (visual != null && AttackAnimation != null) visual.PlayAttack(AttackAnimation);
+            }
+            else
+            {
+                cooldownTimer = 0.1f;
+            }
         }
 
         /// <summary>冷却好了时调用。返回 true 表示这次攻击打出去了。</summary>

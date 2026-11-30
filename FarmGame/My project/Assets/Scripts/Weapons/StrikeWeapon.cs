@@ -15,6 +15,8 @@ namespace CuteSurvivors
             // 闪电由 Vfx.Lightning 统一复用。
         }
 
+        protected override string AttackAnimation => PlayerVisual.Raise;
+
         protected override bool Fire()
         {
             var enemies = EnemyManager.Instance;

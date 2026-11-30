@@ -13,6 +13,16 @@ namespace CuteSurvivors
         static readonly int DieHash = Animator.StringToHash("Die");
         static readonly int IdleHash = Animator.StringToHash("Idle");
 
+        // 攻击动作名（也是动画控制器里的触发器名），由各武器在出手时传进来。
+        public const string Slash = "Slash";
+        public const string Shoot = "Shoot";
+        public const string Raise = "Raise";
+        public const string Throw = "Throw";
+
+        /// <summary>两次攻击动作之间至少隔多久，避免多把武器同时出手时动作抽搐。</summary>
+        const float AttackInterval = 0.45f;
+        float nextAttackTime;
+
         Animator animator;
         PlayerController controller;
         PlayerHealth health;
@@ -74,6 +84,15 @@ namespace CuteSurvivors
             animator.SetFloat(SpeedHash, controller.MoveDirection.magnitude);
         }
 
+        /// <summary>播放一次上半身攻击动作，腿照样跑。</summary>
+        public void PlayAttack(string trigger)
+        {
+            if (animator == null || dead || Time.time < nextAttackTime) return;
+            if (animator.layerCount < 2) return; // 旧的动画控制器没有攻击层，重新运行一次 KayKit 设置菜单即可
+            nextAttackTime = Time.time + AttackInterval;
+            animator.SetTrigger(trigger);
+        }
+
         void OnDamaged()
         {
             if (animator != null && !dead) animator.SetTrigger(HitHash);
@@ -83,6 +102,7 @@ namespace CuteSurvivors
         {
             dead = true;
             if (animator == null) return;
+            if (animator.layerCount > 1) animator.SetLayerWeight(1, 0f); // 倒下时不再叠加攻击动作
             animator.SetFloat(SpeedHash, 0f);
             animator.SetTrigger(DieHash);
         }
@@ -93,6 +113,8 @@ namespace CuteSurvivors
             if (animator == null) return;
             animator.Rebind();
             animator.Play(IdleHash, 0, 0f);
+            if (animator.layerCount > 1) animator.SetLayerWeight(1, 1f);
+            nextAttackTime = 0f;
         }
     }
 }

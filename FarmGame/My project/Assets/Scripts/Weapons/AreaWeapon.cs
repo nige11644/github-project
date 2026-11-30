@@ -30,6 +30,8 @@ namespace CuteSurvivors
             container = new GameObject($"Pools_{Data.id}").transform;
         }
 
+        protected override string AttackAnimation => PlayerVisual.Throw;
+
         protected override bool Fire()
         {
             int count = Amount;

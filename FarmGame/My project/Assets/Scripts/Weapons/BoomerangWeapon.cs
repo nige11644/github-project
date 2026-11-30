@@ -34,6 +34,8 @@ namespace CuteSurvivors
             container = new GameObject($"Boomerangs_{Data.id}").transform;
         }
 
+        protected override string AttackAnimation => PlayerVisual.Throw;
+
         protected override bool Fire()
         {
             Vector3 aim = Facing;

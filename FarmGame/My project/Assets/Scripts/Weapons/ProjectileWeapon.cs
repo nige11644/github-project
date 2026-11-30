@@ -32,6 +32,8 @@ namespace CuteSurvivors
             return go.AddComponent<Projectile>();
         }
 
+        protected override string AttackAnimation => PlayerVisual.Shoot;
+
         protected override bool Fire()
         {
             var enemies = EnemyManager.Instance;

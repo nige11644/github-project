@@ -20,6 +20,8 @@ namespace CuteSurvivors
             // 刀光由 Vfx.Arc 统一复用，这里不用再建特效对象。
         }
 
+        protected override string AttackAnimation => PlayerVisual.Slash;
+
         protected override bool Fire()
         {
             float radius = Current.area;
