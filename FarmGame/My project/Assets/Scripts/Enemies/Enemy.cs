@@ -101,6 +101,7 @@ namespace CuteSurvivors
             Health -= amount;
             SetFlash(true);
             DamageNumbers.Add(transform.position, amount);
+            Vfx.HitSpark(transform.position + Vector3.up * Mathf.Max(0.6f, Radius * 1.4f));
             Sfx.Hit();
 
             Push(pushDirection, pushForce);

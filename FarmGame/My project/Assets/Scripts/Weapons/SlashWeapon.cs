@@ -11,14 +11,13 @@ namespace CuteSurvivors
         const float FxTime = 0.12f;
 
         readonly List<Enemy> hits = new List<Enemy>();
-        EffectPool fx;
 
         // 挥砍的「数量」是砍几个方向，不受多重卷轴影响。
         protected override bool UsesAmountBonus => false;
 
         protected override void OnInit()
         {
-            fx = new EffectPool(() => Prims.Create(PrimitiveType.Cylinder, Data.color, Vector3.one, null, "SlashFx", false));
+            // 刀光由 Vfx.Arc 统一复用，这里不用再建特效对象。
         }
 
         protected override bool Fire()
@@ -54,16 +53,12 @@ namespace CuteSurvivors
 
         void ShowFx(Vector3 direction, float radius)
         {
-            var effect = fx.Get();
-            Transform t = effect.transform;
-            Vector3 position = transform.position + direction * radius * 0.55f;
-            position.y = 0.15f;
-            t.position = position;
-            t.rotation = Quaternion.LookRotation(direction);
-            t.localScale = new Vector3(radius * 1.4f, 0.02f, radius * 1.1f);
-            effect.Show(FxTime);
+            Vector3 position = transform.position;
+            position.y = 0.6f;
+            Vfx.Arc(position, direction, radius, Data.color, FxTime + 0.05f);
+            Vfx.Burst(position + direction * radius * 0.8f, Data.color, 6, 5f, 0.15f, 0.25f);
         }
 
-        public override void Cleanup() => fx?.DestroyAll();
+        public override void Cleanup() { }
     }
 }

@@ -36,6 +36,10 @@ namespace CuteSurvivors
         public GameObject wall;
         public List<GameObject> props = new List<GameObject>();
 
+        [Header("武器模型")]
+        [Tooltip("旋转飞斧用的斧头")]
+        public GameObject axe;
+
         [Header("拾取物")]
         public GameObject chest;
         public GameObject food;

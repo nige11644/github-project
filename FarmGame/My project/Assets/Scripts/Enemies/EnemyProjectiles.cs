@@ -48,14 +48,20 @@ namespace CuteSurvivors
             if (direction.sqrMagnitude < 0.0001f) return;
 
             Transform t = idle.Count > 0 ? idle.Pop() : CreateModel();
-            t.gameObject.SetActive(true);
             from.y = 0.8f;
             t.position = from + direction.normalized * 0.6f;
+            t.gameObject.SetActive(true);
+            var trail = t.GetComponent<TrailRenderer>();
+            if (trail != null) trail.Clear();
             shots.Add(new Shot { transform = t, velocity = direction.normalized * speed, damage = damage, lifeLeft = lifetime });
         }
 
-        Transform CreateModel() =>
-            Prims.Create(PrimitiveType.Sphere, color, Vector3.one * size, container, "EnemyShot", false).transform;
+        Transform CreateModel()
+        {
+            var go = Prims.Create(PrimitiveType.Sphere, color, Vector3.one * size, container, "EnemyShot", false);
+            Vfx.AddTrail(go, color, 0.3f, 0.2f);
+            return go.transform;
+        }
 
         void Update()
         {

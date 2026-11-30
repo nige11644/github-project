@@ -89,6 +89,7 @@ namespace CuteSurvivors.EditorTools
                     "table_small", "stool", "candle_triple", "sword_shield_broken", "trunk_small_A");
                 library.chest = LoadModel("Dungeon/chest_gold") ?? LoadModel("Dungeon/chest");
                 library.food = LoadModel("Dungeon/plate_food_A");
+                library.axe = LoadModel("Adventurers/Accessories/axe_1handed");
 
                 EditorUtility.SetDirty(library);
                 AssetDatabase.SaveAssets();

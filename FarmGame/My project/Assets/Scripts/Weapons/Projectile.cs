@@ -19,6 +19,7 @@ namespace CuteSurvivors
         int pierceLeft;
         Action<Projectile> release;
         bool released;
+        TrailRenderer trail;
 
         readonly List<Enemy> hits = new List<Enemy>();
         readonly HashSet<Enemy> alreadyHit = new HashSet<Enemy>();
@@ -39,6 +40,8 @@ namespace CuteSurvivors
             release = releaseToPool;
             released = false;
             alreadyHit.Clear();
+            if (trail == null) trail = GetComponent<TrailRenderer>();
+            if (trail != null) trail.Clear(); // 复用的子弹不要从上一个位置拖出一条线
         }
 
         void Update()

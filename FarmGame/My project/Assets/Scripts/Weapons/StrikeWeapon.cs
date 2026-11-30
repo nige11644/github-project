@@ -9,12 +9,10 @@ namespace CuteSurvivors
         const float FxTime = 0.12f;
 
         readonly List<Enemy> candidates = new List<Enemy>();
-        EffectPool fx;
 
         protected override void OnInit()
         {
-            fx = new EffectPool(() =>
-                Prims.Create(PrimitiveType.Cylinder, Data.color, new Vector3(0.25f, 4f, 0.25f), null, "LightningFx", false));
+            // 闪电由 Vfx.Lightning 统一复用。
         }
 
         protected override bool Fire()
@@ -43,11 +41,11 @@ namespace CuteSurvivors
 
         void ShowFx(Vector3 position)
         {
-            var effect = fx.Get();
-            effect.transform.position = new Vector3(position.x, 4f, position.z);
-            effect.Show(FxTime);
+            position.y = 0f;
+            Vfx.Lightning(position, Data.color);
+            CameraFollow.Shake(0.06f, 0.08f);
         }
 
-        public override void Cleanup() => fx?.DestroyAll();
+        public override void Cleanup() { }
     }
 }

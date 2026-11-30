@@ -109,7 +109,10 @@ namespace CuteSurvivors
         Transform GetModel()
         {
             Transform t = idle.Count > 0 ? idle.Pop() : CreateModel();
+            t.position = Origin;
             t.gameObject.SetActive(true);
+            var trail = t.GetComponent<TrailRenderer>();
+            if (trail != null) trail.Clear();
             return t;
         }
 
@@ -124,6 +127,7 @@ namespace CuteSurvivors
             var b = Prims.Create(PrimitiveType.Cube, Data.color, new Vector3(0.7f, 0.1f, 0.18f), root, "ArmB", false);
             b.transform.localPosition = new Vector3(-0.2f, 0f, 0.12f);
             b.transform.localRotation = Quaternion.Euler(0f, -35f, 0f);
+            Vfx.AddTrail(root.gameObject, Data.color, 0.35f, 0.2f);
             return root;
         }
 

@@ -84,8 +84,23 @@ namespace CuteSurvivors
         {
             while (blades.Count < count)
             {
-                var blade = Prims.Create(PrimitiveType.Cube, Data.color, new Vector3(0.7f, 0.15f, 0.35f),
-                                         container, "Axe", false);
+                var blade = new GameObject("Axe");
+                blade.transform.SetParent(container, false);
+
+                // 有 KayKit 斧头模型就用模型，否则用一个扁方块。
+                var library = ModelLibrary.Load();
+                if (library != null && library.axe != null)
+                {
+                    var model = Instantiate(library.axe, blade.transform);
+                    model.transform.localPosition = Vector3.zero;
+                    model.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    model.transform.localScale = Vector3.one * library.worldScale * 1.4f;
+                }
+                else
+                {
+                    Prims.Create(PrimitiveType.Cube, Data.color, new Vector3(0.7f, 0.15f, 0.35f), blade.transform, "Blade", false);
+                }
+                Vfx.AddTrail(blade, Data.color, 0.35f, 0.15f);
                 blades.Add(blade.transform);
             }
             for (int i = 0; i < blades.Count; i++)

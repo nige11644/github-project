@@ -47,7 +47,16 @@ namespace CuteSurvivors
                 Transform model = idle.Count > 0 ? idle.Pop() : CreateModel();
                 model.gameObject.SetActive(true);
                 model.position = center;
-                model.localScale = new Vector3(radius * 2f, 0.02f, radius * 2f);
+                // 第一个子物体是发光圆盘，第二个是冒泡粒子。
+                model.GetChild(0).localScale = new Vector3(radius * 2f, 0.02f, radius * 2f);
+                var bubbles = model.GetComponentInChildren<ParticleSystem>();
+                if (bubbles != null)
+                {
+                    var shape = bubbles.shape;
+                    shape.radius = radius * 0.9f;
+                    bubbles.Clear();
+                    bubbles.Play();
+                }
 
                 pools.Add(new Pool
                 {
@@ -89,8 +98,22 @@ namespace CuteSurvivors
 
         Transform CreateModel()
         {
-            var go = Prims.Create(PrimitiveType.Cylinder, Data.color, Vector3.one, container, "PoisonPool", false);
-            return go.transform;
+            var root = new GameObject("PoisonPool").transform;
+            root.SetParent(container, false);
+
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            disc.name = "Glow";
+            DestroyImmediate(disc.GetComponent<Collider>());
+            disc.transform.SetParent(root, false);
+            var renderer = disc.GetComponent<Renderer>();
+            renderer.sharedMaterial = Vfx.SolidMaterial;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Color glow = Data.color;
+            glow.a = 0.35f;
+            Vfx.Tint(renderer, glow);
+
+            Vfx.CreateBubbles(root, Data.color, Current.area);
+            return root;
         }
 
         public override void Cleanup()

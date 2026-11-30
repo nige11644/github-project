@@ -100,6 +100,7 @@ namespace CuteSurvivors
                 Roll();
                 gm.EnterLevelUp();
                 Sfx.LevelUp();
+                Vfx.Burst(player.transform.position + Vector3.up, new Color(1f, 0.85f, 0.35f), 30, 5f, 0.25f, 0.8f, true);
             }
             else if (gm.Current == GameManager.State.LevelUp)
             {
@@ -277,6 +278,10 @@ namespace CuteSurvivors
             weapons.RemoveAt(index);
 
             WeaponBase evolved = AddWeapon(from.evolvesInto);
+            Vector3 at = player.transform.position;
+            Vfx.Ring(at, from.evolvesInto.color, 0.5f, 7f, 0.6f);
+            Vfx.Burst(at + Vector3.up, from.evolvesInto.color, 60, 8f, 0.3f, 0.8f, true);
+            CameraFollow.Shake(0.3f, 0.25f);
             weapons.Remove(evolved);
             weapons.Insert(index, evolved); // 保持在原来的位置
         }

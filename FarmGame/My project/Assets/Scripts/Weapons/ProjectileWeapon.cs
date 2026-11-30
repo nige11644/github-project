@@ -28,6 +28,7 @@ namespace CuteSurvivors
         Projectile CreateProjectile()
         {
             var go = Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, container, "MagicMissile", false);
+            Vfx.AddTrail(go, Data.color, 0.3f, 0.18f);
             return go.AddComponent<Projectile>();
         }
 

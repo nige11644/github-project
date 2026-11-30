@@ -29,7 +29,16 @@ namespace CuteSurvivors
             instance = this;
             puffs = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Sphere, puffColor, Vector3.one, null, "DeathPuff", false)));
             rings = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Cylinder, shockwaveColor, Vector3.one, null, "Shockwave", false)));
-            pillars = new EffectPool(() => WithScaler(Prims.Create(PrimitiveType.Cylinder, pillarColor, Vector3.one, null, "LightPillar", false)));
+            pillars = new EffectPool(() =>
+            {
+                var go = WithScaler(Prims.Create(PrimitiveType.Cylinder, pillarColor, Vector3.one, null, "LightPillar", false));
+                var r = go.GetComponent<Renderer>();
+                r.sharedMaterial = Vfx.SolidMaterial;
+                Color glow = pillarColor;
+                glow.a = 0.6f;
+                Vfx.Tint(r, glow);
+                return go;
+            });
         }
 
         void OnDestroy()
@@ -52,7 +61,9 @@ namespace CuteSurvivors
         void OnEnemyKilled(Enemy enemy)
         {
             float size = Mathf.Max(0.5f, enemy.Radius * 2f);
-            Puff(enemy.transform.position + Vector3.up * size * 0.5f, size);
+            Vector3 center = enemy.transform.position + Vector3.up * size * 0.5f;
+            Puff(center, size * 0.7f);
+            Vfx.Burst(center, new Color(0.95f, 0.92f, 0.85f), enemy.IsElite || enemy.IsBoss ? 30 : 8, 5f, 0.22f, 0.45f, true);
             Sfx.Death();
         }
 
@@ -72,11 +83,8 @@ namespace CuteSurvivors
             if (instance == null) return;
             float radius = instance.shockwaveRadius;
 
-            TimedHide fx = instance.rings.Get();
-            center.y = 0.05f;
-            fx.transform.position = center;
-            fx.GetComponent<ScaleOverLife>().Play(new Vector3(1f, 0.02f, 1f), new Vector3(radius * 2f, 0.02f, radius * 2f), 0.3f);
-            fx.Show(0.3f);
+            Vfx.Ring(center, instance.shockwaveColor, 0.5f, radius, 0.35f);
+            Vfx.Burst(center + Vector3.up * 0.5f, instance.shockwaveColor, 24, 7f, 0.22f, 0.4f);
 
             var enemies = EnemyManager.Instance;
             if (enemies == null) return;
@@ -90,10 +98,14 @@ namespace CuteSurvivors
         {
             if (instance == null) return;
             TimedHide fx = instance.pillars.Get();
+            Vector3 ground = position;
             position.y = 4f;
             fx.transform.position = position;
             fx.GetComponent<ScaleOverLife>().Play(new Vector3(1.6f, 4f, 1.6f), new Vector3(0.1f, 4f, 0.1f), 0.6f);
             fx.Show(0.6f);
+            ground.y = 0.5f;
+            Vfx.Burst(ground, instance.pillarColor, 30, 6f, 0.25f, 0.7f, true);
+            Vfx.Ring(ground, instance.pillarColor, 0.3f, 2.5f, 0.5f);
         }
     }
 }
