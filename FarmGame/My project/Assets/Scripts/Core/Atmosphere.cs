@@ -53,7 +53,7 @@ namespace CuteSurvivors
         static void SetupSun()
         {
             Light sun = null;
-            foreach (var light in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var light in FindObjectsByType<Light>())
                 if (light.type == LightType.Directional) { sun = light; break; }
             if (sun == null)
             {
