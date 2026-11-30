@@ -22,6 +22,8 @@ namespace CuteSurvivors
         /// <summary>两次攻击动作之间至少隔多久，避免多把武器同时出手时动作抽搐。</summary>
         const float AttackInterval = 0.45f;
         float nextAttackTime;
+        float attackEndTime;
+        float attackWeight;
 
         Animator animator;
         PlayerController controller;
@@ -82,6 +84,14 @@ namespace CuteSurvivors
         {
             if (animator == null || dead || controller == null) return;
             animator.SetFloat(SpeedHash, controller.MoveDirection.magnitude);
+
+            // 攻击层只在出手的那一小段时间生效，其余时间权重为 0，完全不影响跑和待机。
+            if (animator.layerCount > 1)
+            {
+                float target = Time.time < attackEndTime ? 1f : 0f;
+                attackWeight = Mathf.MoveTowards(attackWeight, target, Time.deltaTime * 8f);
+                animator.SetLayerWeight(1, attackWeight);
+            }
         }
 
         /// <summary>播放一次上半身攻击动作，腿照样跑。</summary>
@@ -90,6 +100,7 @@ namespace CuteSurvivors
             if (animator == null || dead || Time.time < nextAttackTime) return;
             if (animator.layerCount < 2) return; // 旧的动画控制器没有攻击层，重新运行一次 KayKit 设置菜单即可
             nextAttackTime = Time.time + AttackInterval;
+            attackEndTime = Time.time + 0.5f;
             animator.SetTrigger(trigger);
         }
 
@@ -113,7 +124,8 @@ namespace CuteSurvivors
             if (animator == null) return;
             animator.Rebind();
             animator.Play(IdleHash, 0, 0f);
-            if (animator.layerCount > 1) animator.SetLayerWeight(1, 1f);
+            attackWeight = 0f;
+            attackEndTime = 0f;
             nextAttackTime = 0f;
         }
     }

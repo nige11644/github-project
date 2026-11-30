@@ -216,13 +216,14 @@ namespace CuteSurvivors.EditorTools
             controller.AddLayer(new AnimatorControllerLayer
             {
                 name = "Attack",
-                defaultWeight = 1f,
+                defaultWeight = 0f, // 平时权重 0，出手时由 PlayerVisual 拉到 1 再淡出
                 blendingMode = AnimatorLayerBlendingMode.Override,
                 avatarMask = BuildUpperBodyMask($"{Art}/Adventurers/Mage.fbx"),
                 stateMachine = sm,
             });
 
             var empty = sm.AddState("Empty"); // 没有动作 = 不覆盖下层
+            empty.writeDefaultValues = false;  // 否则空状态会把上半身写回 T 字姿势
             sm.defaultState = empty;
 
             AddAttack(controller, sm, empty, "Slash", Clip(clips, missing, "Melee_1H_Attack_Slice_Horizontal", "Melee_1H_Attack_Chop"), 1.6f);
@@ -238,6 +239,7 @@ namespace CuteSurvivors.EditorTools
             var state = sm.AddState(trigger);
             state.motion = clip;
             state.speed = speed;
+            state.writeDefaultValues = false;
 
             var to = sm.AddAnyStateTransition(state);
             to.AddCondition(AnimatorConditionMode.If, 0f, trigger);
