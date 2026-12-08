@@ -13,12 +13,11 @@ namespace CuteSurvivors
     {
         static Material dotMaterial, ringMaterial, solidMaterial, alphaMaterial;
         // Kenney 贴图材质（没有贴图时退回代码画的）
-        static Material sparkMaterial, slashMaterial, magicMaterial, impactMaterial, electricMaterial, smokeMaterial;
-        static bool hasSlashTexture;
+        static Material sparkMaterial, magicMaterial, impactMaterial, electricMaterial, smokeMaterial;
         static Texture2D dotTexture, ringTexture;
-        static Mesh arcMesh, quadMesh;
+        static Mesh quadMesh;
         static ParticleSystem sparks;
-        static EffectPool lines, rings, arcs;
+        static EffectPool lines, rings;
 
         static int hitSparkFrame;
         static int hitSparksThisFrame;
@@ -76,8 +75,6 @@ namespace CuteSurvivors
             magicMaterial = WithTexture(template, Pick(lib != null ? lib.magicCircle : null, ringTexture), "VFX_Magic");
             impactMaterial = WithTexture(template, Pick(lib != null ? lib.impact : null, dotTexture), "VFX_Impact");
             electricMaterial = WithTexture(template, Pick(lib != null ? lib.electric : null, dotTexture), "VFX_Electric");
-            hasSlashTexture = lib != null && lib.slash != null;
-            slashMaterial = hasSlashTexture ? WithTexture(template, lib.slash, "VFX_Slash") : null;
             solidMaterial = WithTexture(template, Texture2D.whiteTexture, "VFX_Solid");
 
             // 半透明（非叠加）版本：能把地面压暗，用于焦痕、裂痕。
@@ -243,77 +240,13 @@ namespace CuteSurvivors
         // ---------------- 扇形刀光 ----------------
 
         /// <summary>在 position 朝 direction 显示一道扇形刀光，半径 radius。</summary>
+        /// <summary>
+        /// 挥砍刀光。现在用 3D 挥砍轨迹（见 VfxSwing），连续挥砍左右交替；
+        /// 原来平铺在地上的扇形/月牙贴片在 3D 镜头里像贴纸，已不再使用。
+        /// </summary>
         public static void Arc(Vector3 position, Vector3 direction, float radius, Color color, float duration = 0.15f)
         {
-            Init();
-            if (arcs == null) arcs = new EffectPool(CreateArcObject);
-            TimedHide fx = arcs.Get();
-            fx.transform.position = position;
-            if (hasSlashTexture)
-            {
-                // Kenney 月牙贴图：月牙鼓起的一侧朝攻击方向，贴图边长约为半径的 2.6 倍
-                fx.transform.rotation = Quaternion.LookRotation(-direction);
-                fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 2.1f, Vector3.one * radius * 2.7f, duration);
-            }
-            else
-            {
-                fx.transform.rotation = Quaternion.LookRotation(direction);
-                fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 0.75f, Vector3.one * radius * 1.05f, duration);
-            }
-            fx.GetComponent<FadeOverLife>().Play(color, duration);
-            fx.Show(duration);
-        }
-
-        static GameObject CreateArcObject()
-        {
-            if (hasSlashTexture) return CreateFlatObject("VFX_Slash", slashMaterial);
-            if (arcMesh == null) arcMesh = BuildArcMesh(130f, 0.45f, 1f, 24);
-            var go = new GameObject("VFX_SlashArc");
-            go.AddComponent<MeshFilter>().sharedMesh = arcMesh;
-            var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = solidMaterial;
-            r.shadowCastingMode = ShadowCastingMode.Off;
-            go.AddComponent<ScaleOverLife>();
-            go.AddComponent<FadeOverLife>();
-            return go;
-        }
-
-        /// <summary>一个平躺在地上的扇环，中间亮、两端和内圈淡。</summary>
-        /// <summary>
-        /// 平躺在地上的扇环刀光。学自 z4gon 的斩击：沿挥动方向做渐变——刀尖最亮、刀尾渐隐，
-        /// 外缘一道亮边、内侧发虚，看起来像一道「划过去」的弧光，而不是一块扇形贴片。
-        /// </summary>
-        static Mesh BuildArcMesh(float angle, float inner, float outer, int segments)
-        {
-            var vertices = new List<Vector3>();
-            var colors = new List<Color>();
-            var triangles = new List<int>();
-            float mid = Mathf.Lerp(inner, outer, 0.72f);
-            for (int i = 0; i <= segments; i++)
-            {
-                float t = (float)i / segments;
-                float a = (-angle * 0.5f + angle * t) * Mathf.Deg2Rad;
-                Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                // 刀尾(t=0)几乎透明，往刀尖越来越亮，最尖端收一点圆角
-                float sweep = Mathf.Pow(t, 1.6f) * Mathf.Clamp01((1f - t) * 10f);
-                vertices.Add(dir * inner);
-                colors.Add(new Color(1f, 1f, 1f, 0f));
-                vertices.Add(dir * mid);
-                colors.Add(new Color(1f, 1f, 1f, 0.45f * sweep));
-                vertices.Add(dir * outer);
-                colors.Add(new Color(1f, 1f, 1f, sweep));
-                if (i == segments) break;
-                int v = i * 3;
-                triangles.AddRange(new[] { v, v + 1, v + 4, v, v + 4, v + 3 });
-                triangles.AddRange(new[] { v + 1, v + 2, v + 5, v + 1, v + 5, v + 4 });
-            }
-            var mesh = new Mesh { name = "SlashArc" };
-            mesh.SetVertices(vertices);
-            mesh.SetColors(colors);
-            mesh.SetTriangles(triangles, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            return mesh;
+            Swing(position + Vector3.up * 0.35f, direction, radius * 0.95f, color, 150f, null, Mathf.Clamp(duration * 0.6f, 0.07f, 0.14f));
         }
 
         // ---------------- 闪电 ----------------

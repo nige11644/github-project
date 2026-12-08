@@ -212,11 +212,9 @@ namespace CuteSurvivors
                 Later(i * 0.18f, () =>
                 {
                     Vector3 center = Center();
-                    for (int a = 0; a < 3; a++)
-                    {
-                        Vector3 dir = Quaternion.Euler(0f, spin * 40f + a * 120f, 0f) * Vector3.forward;
-                        Vfx.Arc(center, dir, 3.8f, color, 0.18f);
-                    }
+                    // 每一圈是一道 360° 的水平挥砍轨迹，三圈倾斜角度略有不同
+                    Vector3 dir = Quaternion.Euler(0f, spin * 40f, 0f) * Vector3.forward;
+                    Vfx.Swing(center + Vector3.up * 0.2f, dir, 3.8f, color, 360f, spin * 7f - 7f, 0.16f);
                     visual?.ForceAttack(PlayerVisual.Slash);
                     int count = DamageArea(transform.position, 3.8f, Power(22f), 6f);
                     if (count > 0) HitStop.Do(0.04f);
