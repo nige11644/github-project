@@ -28,7 +28,7 @@ namespace CuteSurvivors.EditorTools
         {
             "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B",
             "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle", "Ranged_Bow_Idle",
-            "Ranged_Bow_Aiming_Idle",
+            "Ranged_Bow_Aiming_Idle", "Cheering",
         };
 
         [MenuItem("CuteSurvivors/设置 KayKit 模型和动画")]
@@ -68,8 +68,8 @@ namespace CuteSurvivors.EditorTools
                 var library = LoadOrCreateLibrary();
                 library.worldScale = worldScale;
                 library.heroController = hero;
-                // 游侠拿回旋镖，用徒手格斗的备战待机（两手抬在身前），比通用待机自然
-                library.rangerIdle = Clip(clips, missing, "Melee_Unarmed_Idle", "Idle_B");
+                // 游侠的待机：欢呼
+                library.rangerIdle = Clip(clips, missing, "Cheering", "Melee_Unarmed_Idle");
                 library.skeletonController = skeleton;
                 library.characters.Clear();
 

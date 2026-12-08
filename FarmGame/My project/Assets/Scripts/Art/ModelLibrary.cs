@@ -45,7 +45,7 @@ namespace CuteSurvivors
         [Header("动画控制器")]
         [Tooltip("勇者用的动画控制器，运行时会再给模型套一次，防止预制体里的引用失效")]
         public RuntimeAnimatorController heroController;
-        [Tooltip("游侠的待机动作（拿着回旋镖的备战姿势），为空就用通用待机")]
+        [Tooltip("游侠的待机动作（欢呼），为空就用通用待机")]
         public AnimationClip rangerIdle;
         public RuntimeAnimatorController skeletonController;
 
