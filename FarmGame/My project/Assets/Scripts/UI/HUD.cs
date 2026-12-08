@@ -105,17 +105,19 @@ namespace CuteSurvivors
             float barX = 52f, barRight = W - 14f;
             UiKit.Bar(new Rect(barX, 16, barRight - barX, 26), progress, UiKit.Xp);
 
-            Rect badge = new Rect(10, 6, 68, 68);
-            UiKit.Circle(badge, new Color(0.35f, 0.75f, 1f));
-            UiKit.Text(new Rect(badge.x, badge.y + 9, badge.width, 18), "等级", tiny, Color.white, 1.5f);
-            UiKit.Text(new Rect(badge.x, badge.y + 24, badge.width, 36), level.ToString(), big, Color.white, 2.5f);
+            // 等级徽章：一个南瓜灯，右下角挂着等级数字
+            UiKit.PumpkinIcon(new Rect(6, 2, 76, 76), 0.6f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f));
+            Rect chip = new Rect(52, 50, 40, 30);
+            UiKit.Panel(chip, UiKit.Plum, 10f, true, 4f);
+            UiKit.Text(chip, level.ToString(), normalCenter, UiKit.Pumpkin, 2f);
 
             // 计时
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
             Rect pill = new Rect(W / 2f - 92, 50, 184, 60);
             UiKit.Panel(pill, UiKit.Plum, 22f);
-            UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.96f, 0.86f), 3f);
+            UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.9f, 0.75f), 3f);
+            UiKit.Cobweb(pill, 0, 34f, 0.45f);
         }
 
         void DrawBossBar()
@@ -384,14 +386,18 @@ namespace CuteSurvivors
 
             UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.62f * UiKit.EaseOut(t / 0.2f)));
             UiKit.Vignette(new Color(0f, 0f, 0f, 0.6f));
+            UiKit.Spooky(0.8f);
 
             // 标题彩带
             var exp = GameManager.Instance.Player != null ? GameManager.Instance.Player.GetComponent<PlayerExperience>() : null;
             float titlePop = UiKit.EaseOutBack(t / 0.3f);
             Rect ribbon = new Rect(W / 2f - 230, H * 0.12f, 460, 76);
             UiKit.BeginPop(ribbon.center, titlePop);
-            UiKit.Panel(ribbon, UiKit.Gold, 26f);
-            UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), "等级提升！", huge, Color.white, 3f);
+            UiKit.Panel(ribbon, UiKit.Plum, 26f);
+            UiKit.Cobweb(ribbon, 1, 56f, 0.5f);
+            UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), "等级提升！", huge, UiKit.Pumpkin, 3f);
+            UiKit.PumpkinIcon(new Rect(ribbon.x - 46, ribbon.y - 8, 84, 84), 0.8f);
+            UiKit.PumpkinIcon(new Rect(ribbon.xMax - 38, ribbon.y - 8, 84, 84), 0.8f);
             UiKit.EndPop();
             if (exp != null)
                 UiKit.Text(new Rect(0, ribbon.yMax + 10, W, 30), $"Lv {exp.Level}   选择一项强化", normalCenter,
@@ -450,7 +456,7 @@ namespace CuteSurvivors
             }
 
             Rect reroll = new Rect(W / 2f - 140, y + cardH + 34, 280, 56);
-            if (UiKit.Button(reroll, $"重抽  R   剩余 {um.RerollsLeft}", new Color(0.4f, 0.62f, 0.95f), button, um.RerollsLeft > 0))
+            if (UiKit.Button(reroll, $"重抽  R   剩余 {um.RerollsLeft}", UiKit.Stone, button, um.RerollsLeft > 0))
                 um.Reroll();
         }
 
@@ -555,17 +561,20 @@ namespace CuteSurvivors
         {
             float t = Time.unscaledTime - stateSince;
             UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.6f));
+            UiKit.Spooky(0.6f);
 
             Rect panel = new Rect(W / 2f - 240, H / 2f - 210, 480, 400);
             UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.25f));
             UiKit.Panel(panel, UiKit.Plum, 28f);
             Rect ribbon = new Rect(panel.center.x - 130, panel.y - 32, 260, 66);
-            UiKit.Panel(ribbon, new Color(0.45f, 0.65f, 1f), 22f);
+            UiKit.Cobweb(panel, 2, 90f, 0.4f);
+            UiKit.Cobweb(panel, 3, 70f, 0.35f);
+            UiKit.Panel(ribbon, UiKit.Pumpkin, 22f);
             UiKit.Text(ribbon, "暂停", huge, Color.white, 3f);
 
             float bx = panel.x + 60, bw = panel.width - 120;
             if (UiKit.Button(new Rect(bx, panel.y + 70, bw, 60), "继续  Esc", UiKit.Green, button)) gm.Resume();
-            if (UiKit.Button(new Rect(bx, panel.y + 150, bw, 60), "回到主菜单（不结算）", new Color(0.95f, 0.45f, 0.45f), button))
+            if (UiKit.Button(new Rect(bx, panel.y + 150, bw, 60), "回到主菜单（不结算）", UiKit.Hp, button))
                 gm.Restart(true);
 
             var save = SaveManager.Instance;
@@ -590,6 +599,7 @@ namespace CuteSurvivors
         {
             float t = Time.unscaledTime - stateSince;
             UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.7f * UiKit.EaseOut(t / 0.4f)));
+            UiKit.Spooky(0.7f);
 
             var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
             int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
@@ -602,9 +612,12 @@ namespace CuteSurvivors
             Rect panel = new Rect(W / 2f - pw / 2f, Mathf.Max(90f, H / 2f - ph / 2f), pw, ph);
             UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.35f));
             UiKit.Panel(panel, UiKit.Plum, 28f);
+            UiKit.Cobweb(panel, 2, 100f, 0.4f);
+            UiKit.Cobweb(panel, 3, 80f, 0.35f);
 
             Rect ribbon = new Rect(panel.center.x - 170, panel.y - 38, 340, 76);
-            UiKit.Panel(ribbon, victory ? UiKit.Gold : new Color(0.9f, 0.35f, 0.4f), 26f);
+            UiKit.Panel(ribbon, victory ? UiKit.Pumpkin : UiKit.Hp, 26f);
+            UiKit.PumpkinIcon(new Rect(ribbon.x - 50, ribbon.y - 10, 90, 90), victory ? 1f : 0.2f);
             UiKit.Text(ribbon, victory ? "胜利！" : "你倒下了", huge, Color.white, 3f);
 
             // 四个数据块
@@ -642,7 +655,7 @@ namespace CuteSurvivors
 
             float bw = 250f, by = panel.yMax - 84f;
             if (UiKit.Button(new Rect(panel.center.x - bw - 12, by, bw, 60), "再来一局  R", UiKit.Green, button)) gm.Restart(false);
-            if (UiKit.Button(new Rect(panel.center.x + 12, by, bw, 60), "主菜单  C", new Color(0.45f, 0.62f, 1f), button)) gm.Restart(true);
+            if (UiKit.Button(new Rect(panel.center.x + 12, by, bw, 60), "主菜单  C", UiKit.Stone, button)) gm.Restart(true);
             UiKit.EndPop();
         }
 

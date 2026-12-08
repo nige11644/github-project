@@ -79,13 +79,19 @@ namespace CuteSurvivors
             GUI.depth = -10; // 画在最上面
             float W = UiKit.W, H = UiKit.H;
 
-            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.07f, 0.04f, 0.1f, 0.78f));
-            UiKit.Vignette(new Color(0f, 0f, 0f, 0.7f));
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.03f, 0.08f, 0.82f));
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.75f));
+            UiKit.Spooky(1f);
 
             // 标题：大号描边字，轻轻上下浮动
             float bob = Mathf.Sin(Time.unscaledTime * 1.6f) * 4f;
             UiKit.BeginPop(new Vector2(W / 2f, 80), UiKit.EaseOutBack((Time.unscaledTime - openedAt) / 0.45f));
-            UiKit.Text(new Rect(0, 34 + bob, W, 90), "Cute Survivors", title, UiKit.Gold, 5f);
+            // 标题后面一层幽绿的光，两边各一个南瓜灯
+            UiKit.Glow(new Rect(W / 2f - 420, -30 + bob, 840, 230), new Color(0.35f, 0.9f, 0.5f, 0.22f));
+            UiKit.Text(new Rect(0, 34 + bob, W, 90), "Cute Survivors", title, UiKit.Pumpkin, 5f);
+            float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.unscaledTime * 3f, 0f);
+            UiKit.PumpkinIcon(new Rect(W / 2f - 420, 30 - bob, 96, 96), flicker);
+            UiKit.PumpkinIcon(new Rect(W / 2f + 324, 30 + bob, 96, 96), flicker);
             UiKit.EndPop();
             UiKit.Text(new Rect(0, 124, W, 30), "骷髅墓地 · 坚持 10 分钟，打败骷髅王", subtitle, new Color(1f, 1f, 1f, 0.8f), 2f);
 
@@ -145,9 +151,9 @@ namespace CuteSurvivors
             float by = y0 + cardH + 40;
             float bw = 210, bh = 60;
             float bx = W / 2f - (bw * 3 + 24 * 2) / 2f;
-            if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Gold, button)) panel = Panel.Shop;
-            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", new Color(0.45f, 0.62f, 1f), button)) panel = Panel.Settings;
-            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", new Color(0.55f, 0.5f, 0.6f), button)) Quit();
+            if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Pumpkin, button)) panel = Panel.Shop;
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", UiKit.Stone, button)) panel = Panel.Settings;
+            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", UiKit.PlumLight, button)) Quit();
 
             if (save != null)
             {
@@ -276,7 +282,7 @@ namespace CuteSurvivors
         {
             float W = UiKit.W;
             Rect ribbon = new Rect(W / 2f - 220, 170, 440, 66);
-            UiKit.Panel(ribbon, UiKit.Gold, 22f);
+            UiKit.Panel(ribbon, UiKit.Pumpkin, 22f);
             UiKit.Text(ribbon, "局外强化", cardTitle, Color.white, 2.5f);
             UiKit.Text(new Rect(0, ribbon.yMax + 8, W, 26), "永久生效，每局开始时加上", subtitle, new Color(1f, 1f, 1f, 0.75f), 2f);
             if (save == null) return;
@@ -305,7 +311,7 @@ namespace CuteSurvivors
                 y += rowH;
             }
 
-            if (UiKit.Button(new Rect(W / 2f - 110, y + 20, 220, 58), "返回  Esc", new Color(0.55f, 0.5f, 0.6f), button))
+            if (UiKit.Button(new Rect(W / 2f - 110, y + 20, 220, 58), "返回  Esc", UiKit.PlumLight, button))
                 panel = Panel.Characters;
         }
 
@@ -316,8 +322,10 @@ namespace CuteSurvivors
             float W = UiKit.W;
             Rect box = new Rect(W / 2f - 280, 200, 560, 340);
             UiKit.Panel(box, UiKit.Plum, 28f);
+            UiKit.Cobweb(box, 2, 100f, 0.4f);
+            UiKit.Cobweb(box, 3, 80f, 0.35f);
             Rect ribbon = new Rect(box.center.x - 120, box.y - 32, 240, 64);
-            UiKit.Panel(ribbon, new Color(0.45f, 0.62f, 1f), 22f);
+            UiKit.Panel(ribbon, UiKit.Pumpkin, 22f);
             UiKit.Text(ribbon, "设置", cardTitle, Color.white, 2.5f);
             if (save == null) return;
 
@@ -332,7 +340,7 @@ namespace CuteSurvivors
 
             y += 110;
             string fs = save.Data.fullscreen ? "全屏：开" : "全屏：关";
-            if (UiKit.Button(new Rect(x, y, w, 54), fs, save.Data.fullscreen ? UiKit.Green : new Color(0.55f, 0.5f, 0.6f), button))
+            if (UiKit.Button(new Rect(x, y, w, 54), fs, save.Data.fullscreen ? UiKit.Green : UiKit.Stone, button))
             {
                 save.Data.fullscreen = !save.Data.fullscreen;
                 Screen.fullScreen = save.Data.fullscreen;

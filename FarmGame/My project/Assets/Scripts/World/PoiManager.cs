@@ -709,6 +709,7 @@ namespace CuteSurvivors
         {
             UiKit.Fill(new Rect(0, 0, UiKit.W, UiKit.H), new Color(0.05f, 0.02f, 0.08f, 0.62f));
             UiKit.Vignette(new Color(0f, 0f, 0f, 0.5f));
+            UiKit.Spooky(0.6f);
             float W = UiKit.W, H = UiKit.H;
             Ribbon(new Rect(W / 2f - 240, H * 0.14f, 480, 76), "祭坛：选择一份赐福", Colors[Kind.Altar]);
 
@@ -721,7 +722,7 @@ namespace CuteSurvivors
                 ItemCard(card, item, $"{item.name} ×2", "免费 · 两层", false, i);
                 if (GUI.Button(card, GUIContent.none, GUIStyle.none)) { ChooseAltar(i); return; }
             }
-            if (UiKit.Button(new Rect(W / 2f - 150, y + h + 40, 300, 56), "放弃  Esc / E", new Color(0.55f, 0.5f, 0.6f), button))
+            if (UiKit.Button(new Rect(W / 2f - 150, y + h + 40, 300, 56), "放弃  Esc / E", UiKit.PlumLight, button))
                 ClosePanel();
         }
 
@@ -729,6 +730,7 @@ namespace CuteSurvivors
         {
             UiKit.Fill(new Rect(0, 0, UiKit.W, UiKit.H), new Color(0.05f, 0.02f, 0.08f, 0.62f));
             UiKit.Vignette(new Color(0f, 0f, 0f, 0.5f));
+            UiKit.Spooky(0.6f);
             float W = UiKit.W, H = UiKit.H;
             Ribbon(new Rect(W / 2f - 200, H * 0.12f, 400, 76), "骷髅商人", Colors[Kind.Merchant]);
 
@@ -753,8 +755,8 @@ namespace CuteSurvivors
 
             float by = y + h + 40, bw = 290, bh = 58, bx = W / 2f - bw * 1.5f - 24;
             if (UiKit.Button(new Rect(bx, by, bw, bh), $"回血一半  4 · {healPrice} 魂火", UiKit.Hp, button)) BuyHeal();
-            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), $"刷新货架  R · {rerollPrice} 魂火", new Color(0.4f, 0.62f, 0.95f), button)) Reroll();
-            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "离开  Esc / E", new Color(0.55f, 0.5f, 0.6f), button)) ClosePanel();
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), $"刷新货架  R · {rerollPrice} 魂火", UiKit.Stone, button)) Reroll();
+            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "离开  Esc / E", UiKit.PlumLight, button)) ClosePanel();
         }
 
         /// <summary>右上角小地图：圆角面板、地点圆点（没去过显示「?」）、主角箭头、Boss。</summary>

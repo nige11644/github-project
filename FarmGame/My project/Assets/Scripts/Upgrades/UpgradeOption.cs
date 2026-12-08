@@ -25,10 +25,10 @@ namespace CuteSurvivors
         public static readonly string[] RarityNames = { "普通", "稀有", "史诗", "传说" };
         public static readonly Color[] RarityColors =
         {
-            new Color(0.75f, 0.75f, 0.78f),
-            new Color(0.3f, 0.6f, 1f),
-            new Color(0.75f, 0.35f, 1f),
-            new Color(1f, 0.75f, 0.2f),
+            new Color(0.72f, 0.7f, 0.66f),   // 普通：骨白
+            new Color(0.3f, 0.85f, 0.6f),    // 稀有：鬼火绿
+            new Color(0.68f, 0.35f, 1f),     // 史诗：幽紫
+            new Color(1f, 0.55f, 0.12f),     // 传说：南瓜橙
         };
 
         public string RarityName => RarityNames[(int)rarity];

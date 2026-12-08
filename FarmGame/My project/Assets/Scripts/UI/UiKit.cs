@@ -15,17 +15,19 @@ namespace CuteSurvivors
         // ------------------------------------------------------------------
         // 配色：暗紫夜色 + 暖色糖果高光，和墓地主题、卡通模型一致
         // ------------------------------------------------------------------
-        public static readonly Color Ink = new Color(0.13f, 0.09f, 0.16f);          // 描边/阴影
-        public static readonly Color Plum = new Color(0.27f, 0.2f, 0.34f);          // 深色面板
-        public static readonly Color PlumLight = new Color(0.38f, 0.29f, 0.47f);
-        public static readonly Color Parchment = new Color(1f, 0.94f, 0.8f);         // 卡片底色
-        public static readonly Color Brown = new Color(0.33f, 0.22f, 0.17f);         // 卡片上的文字
-        public static readonly Color Gold = new Color(1f, 0.8f, 0.28f);
-        public static readonly Color Hp = new Color(1f, 0.33f, 0.38f);
-        public static readonly Color Xp = new Color(0.36f, 0.85f, 1f);
+        public static readonly Color Ink = new Color(0.07f, 0.05f, 0.08f);          // 描边/阴影（近黑）
+        public static readonly Color Plum = new Color(0.2f, 0.18f, 0.24f);          // 深色石板面板
+        public static readonly Color PlumLight = new Color(0.31f, 0.28f, 0.35f);
+        public static readonly Color Stone = new Color(0.38f, 0.35f, 0.42f);        // 普通按钮（墓碑石）
+        public static readonly Color Parchment = new Color(0.88f, 0.81f, 0.66f);     // 发黄的旧羊皮纸/骨色
+        public static readonly Color Brown = new Color(0.24f, 0.16f, 0.12f);         // 纸上的文字
+        public static readonly Color Gold = new Color(1f, 0.74f, 0.28f);             // 烛光金
+        public static readonly Color Pumpkin = new Color(1f, 0.5f, 0.1f);            // 南瓜橙（主色调）
+        public static readonly Color Hp = new Color(0.86f, 0.14f, 0.18f);            // 血红
+        public static readonly Color Xp = new Color(0.48f, 1f, 0.62f);               // 幽灵绿
         public static readonly Color Soul = new Color(0.44f, 0.94f, 1f);
         public static readonly Color Curse = new Color(0.72f, 0.45f, 1f);
-        public static readonly Color Green = new Color(0.45f, 0.88f, 0.42f);
+        public static readonly Color Green = new Color(0.36f, 0.78f, 0.45f);         // 鬼火绿按钮
 
         // ------------------------------------------------------------------
         // 缩放：虚拟分辨率高 1080
@@ -155,6 +157,8 @@ namespace CuteSurvivors
                 {
                     float v = (y + 0.5f) / Tex; // 0 底 1 顶（贴图 y 向上）
                     float shade = bevel ? Mathf.Lerp(0.74f, 1f, Mathf.SmoothStep(0.18f, 0.62f, v)) : 1f;
+                    // 石头的斑点质感
+                    if (bevel) shade *= 0.9f + 0.1f * Hash(x, y);
                     // 顶部内侧高光
                     if (bevel && d > -outline - 3.5f && v > 0.55f) shade = 1f;
                     c = new Color(shade, shade, shade, 1f);
@@ -263,8 +267,133 @@ namespace CuteSurvivors
             return tex;
         }
 
+        static float Hash(int x, int y)
+        {
+            uint h = (uint)(x * 374761393 + y * 668265263);
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
+        }
+
+        // ---------------- 万圣节小装饰：南瓜灯、蝙蝠、蜘蛛网 ----------------
+        static Texture2D pumpkinTex, batTex, webTex;
+
+        static Texture2D MakePumpkin()
+        {
+            const int size = 128;
+            var tex = NewTexture(size);
+            var px = new Color[size * size];
+            var orange = new Color(1f, 0.5f, 0.1f);
+            var stem = new Color(0.35f, 0.45f, 0.18f);
+            var flame = new Color(1f, 0.88f, 0.35f);
+            for (int row = 0; row < size; row++)
+            for (int x = 0; x < size; x++)
+            {
+                float y = size - 1 - row; // 用「y 向下」的坐标画，写回时翻转
+                float fx = x + 0.5f, fy = y + 0.5f;
+                Color c = Color.clear;
+
+                // 南瓜柄
+                if (Mathf.Abs(fx - 66f - (fy - 14f) * -0.3f) < 6f && fy > 6f && fy < 26f)
+                    c = fy < 9f || Mathf.Abs(fx - 66f - (fy - 14f) * -0.3f) > 4.5f ? Ink : stem;
+
+                // 南瓜身：五瓣
+                float u = (fx - 64f) / 58f, v = (fy - 72f) / 46f;
+                float d = u * u + v * v;
+                if (d < 1f)
+                {
+                    float rib = Mathf.Abs(Mathf.Cos(u * Mathf.PI * 2.5f));
+                    float shade = (0.62f + 0.38f * Mathf.Pow(rib, 0.6f)) * Mathf.Lerp(1.05f, 0.7f, (v + 1f) * 0.5f);
+                    c = orange * Mathf.Clamp01(shade);
+                    c.a = 1f;
+                    if (d > 0.86f) c = Ink;                            // 描边
+                    // 雕出来的脸
+                    bool eye = false;
+                    foreach (float ex in new[] { 42f, 86f })
+                        if (fy > 52f && fy < 70f && Mathf.Abs(fx - ex) <= (fy - 52f) / 18f * 12f) eye = true;
+                    bool nose = fy > 74f && fy < 82f && Mathf.Abs(fx - 64f) <= (fy - 74f) / 8f * 5f;
+                    float mx = (fx - 64f) / 36f;
+                    float mouthTop = 84f + 10f * (1f - mx * mx);
+                    bool mouth = Mathf.Abs(mx) < 1f && fy > mouthTop - 4f && fy < mouthTop + 7f;
+                    if (mouth && ((fx > 50f && fx < 57f && fy < mouthTop + 1f) || (fx > 71f && fx < 78f && fy > mouthTop + 2f)))
+                        mouth = false; // 牙
+                    if (d < 0.86f && (eye || nose || mouth)) c = flame;
+                }
+                c.a = c.a > 0f ? Mathf.Clamp01(c.a) : 0f;
+                px[row * size + x] = c;
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
+        static Texture2D MakeBat()
+        {
+            const int w = 64, h = 32;
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            {
+                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
+            };
+            var px = new Color[w * h];
+            var body = new Color(0.08f, 0.05f, 0.1f);
+            for (int row = 0; row < h; row++)
+            for (int x = 0; x < w; x++)
+            {
+                float y = h - 1 - row + 0.5f, fx = x + 0.5f;
+                float dx = Mathf.Abs(fx - 32f);
+                bool inside = false;
+                if ((dx * dx) / 25f + (y - 17f) * (y - 17f) / 64f < 1f) inside = true;              // 身体
+                if (dx < 5f && y > 5f && y < 11f && dx > 1.5f && dx < 1.5f + (y - 5f) * 0.6f) inside = true; // 耳朵
+                if (dx >= 4f && dx < 31f)
+                {
+                    float t = (dx - 4f) / 27f;
+                    float top = 14f - 9f * Mathf.Sin(t * Mathf.PI * 0.9f);
+                    float bottom = 20f - 3f * t - 4f * Mathf.Abs(Mathf.Sin(dx / 27f * Mathf.PI * 3f));
+                    if (y > top && y < bottom) inside = true;
+                }
+                px[row * w + x] = inside ? body : Color.clear;
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>左上角的蜘蛛网（画别的角时翻转贴图坐标）。</summary>
+        static Texture2D MakeWeb()
+        {
+            const int size = 128;
+            var tex = NewTexture(size);
+            var px = new Color[size * size];
+            const int spokes = 6;
+            float[] rings = { 18f, 36f, 56f, 78f, 102f };
+            for (int row = 0; row < size; row++)
+            for (int x = 0; x < size; x++)
+            {
+                float y = size - 1 - row + 0.5f, fx = x + 0.5f; // 角在 (0,0)，y 向下
+                float r = Mathf.Sqrt(fx * fx + y * y);
+                float a = Mathf.Atan2(y, fx);                   // 0 ~ 90°
+                float step = Mathf.PI * 0.5f / (spokes - 1);
+                float k = a / step;
+                float nearest = Mathf.Round(k) * step;
+                float line = Mathf.Abs(a - nearest) * r;         // 到最近一根放射线的距离
+                float alpha = Mathf.Clamp01(1.2f - line);
+                // 一圈圈往下垂的横线
+                float frac = k - Mathf.Floor(k);
+                foreach (float ring in rings)
+                {
+                    float sag = ring * (1f + 0.12f * Mathf.Sin(frac * Mathf.PI));
+                    alpha = Mathf.Max(alpha, Mathf.Clamp01(1.2f - Mathf.Abs(r - sag)));
+                }
+                alpha *= Mathf.Clamp01(1.15f - r / 120f);
+                px[row * size + x] = new Color(1f, 1f, 1f, alpha * 0.75f);
+            }
+            tex.SetPixels(px);
+            tex.Apply();
+            return tex;
+        }
+
         static void EnsureTextures()
         {
+            if (pumpkinTex == null) { pumpkinTex = MakePumpkin(); batTex = MakeBat(); webTex = MakeWeb(); }
             if (panelTex != null) return;
             panelTex = MakePanel(true);
             flatTex = MakePanel(false);
@@ -401,6 +530,89 @@ namespace CuteSurvivors
             GUI.color = color * old;
             GUI.DrawTexture(new Rect(0, 0, W, H), vignetteTex, ScaleMode.StretchToFill, true);
             GUI.color = old;
+        }
+
+        /// <summary>南瓜灯图标；glow &gt; 0 时后面有一圈烛光。</summary>
+        public static void PumpkinIcon(Rect r, float glow = 0f)
+        {
+            EnsureTextures();
+            if (!Repaint) return;
+            if (glow > 0f)
+                Glow(new Rect(r.x - r.width * 0.45f, r.y - r.height * 0.35f, r.width * 1.9f, r.height * 1.9f),
+                     new Color(1f, 0.55f, 0.15f, 0.55f * glow));
+            Color old = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.45f * old.a);
+            GUI.DrawTexture(new Rect(r.x + 2, r.y + r.height * 0.06f, r.width, r.height), pumpkinTex);
+            GUI.color = old;
+            GUI.DrawTexture(r, pumpkinTex);
+        }
+
+        /// <summary>蜘蛛网，挂在面板的角上。corner：0 左上 1 右上 2 左下 3 右下。</summary>
+        public static void Cobweb(Rect panel, int corner, float size = 90f, float alpha = 0.55f)
+        {
+            EnsureTextures();
+            if (!Repaint) return;
+            bool right = corner == 1 || corner == 3, bottom = corner >= 2;
+            Rect r = new Rect(right ? panel.xMax - size : panel.x, bottom ? panel.yMax - size : panel.y, size, size);
+            var uv = new Rect(right ? 1f : 0f, bottom ? 1f : 0f, right ? -1f : 1f, bottom ? -1f : 1f);
+            Color old = GUI.color;
+            GUI.color = new Color(0.85f, 0.85f, 0.95f, alpha * old.a);
+            GUI.DrawTextureWithTexCoords(r, webTex, uv, true);
+            GUI.color = old;
+        }
+
+        /// <summary>一只扇着翅膀的蝙蝠，center 是中心，size 是翼展。</summary>
+        public static void Bat(Vector2 center, float size, float flap)
+        {
+            EnsureTextures();
+            if (!Repaint) return;
+            float h = size * 0.5f * (0.45f + 0.55f * Mathf.Abs(Mathf.Sin(flap)));
+            GUI.DrawTexture(new Rect(center.x - size / 2f, center.y - h / 2f, size, h), batTex, ScaleMode.StretchToFill, true);
+        }
+
+        /// <summary>
+        /// 墓地氛围背景层：底部飘动的紫绿雾、缓缓升起的鬼火、偶尔飞过的蝙蝠。
+        /// 画在遮罩之上、面板之下。
+        /// </summary>
+        public static void Spooky(float strength = 1f)
+        {
+            if (!Repaint) return;
+            EnsureTextures();
+            float t = Time.unscaledTime;
+            float w = W, h = H;
+
+            // 雾：几团很宽的柔光在底部慢慢左右漂
+            for (int i = 0; i < 4; i++)
+            {
+                float drift = Mathf.Sin(t * 0.08f + i * 1.7f) * w * 0.15f;
+                float fw = w * 0.9f, fh = h * 0.45f;
+                Color c = i % 2 == 0 ? new Color(0.45f, 0.25f, 0.6f, 0.22f * strength) : new Color(0.25f, 0.6f, 0.4f, 0.12f * strength);
+                Glow(new Rect(w * (i * 0.33f - 0.3f) + drift, h - fh * 0.55f, fw, fh), c);
+            }
+
+            // 鬼火
+            for (int i = 0; i < 16; i++)
+            {
+                float seed = i * 12.9898f;
+                float speed = 0.025f + 0.02f * Mathf.Repeat(seed * 0.37f, 1f);
+                float f = Mathf.Repeat(t * speed + Mathf.Repeat(seed * 0.71f, 1f), 1f);
+                float x = Mathf.Repeat(seed * 53.7f, 1f) * w + Mathf.Sin(t * 0.7f + i) * 30f;
+                float y = h * (1.05f - f * 1.1f);
+                float s = (10f + 14f * Mathf.Repeat(seed * 0.13f, 1f)) * Mathf.Sin(f * Mathf.PI);
+                Glow(new Rect(x - s, y - s, s * 2f, s * 2f), new Color(0.5f, 1f, 0.65f, 0.55f * strength));
+            }
+
+            // 蝙蝠：每只隔一段时间从一边飞到另一边
+            for (int i = 0; i < 3; i++)
+            {
+                float period = 11f + i * 3.3f;
+                float f = Mathf.Repeat(t + i * 4.1f, period) / 6f;
+                if (f > 1f) continue;
+                bool leftToRight = i % 2 == 0;
+                float x = Mathf.Lerp(-80f, w + 80f, leftToRight ? f : 1f - f);
+                float y = h * (0.12f + 0.09f * i) + Mathf.Sin(f * Mathf.PI * 3f + i) * 40f;
+                Bat(new Vector2(x, y), 46f + i * 10f, t * 14f + i);
+            }
         }
 
         // ------------------------------------------------------------------

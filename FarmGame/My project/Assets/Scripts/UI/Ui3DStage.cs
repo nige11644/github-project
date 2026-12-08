@@ -288,16 +288,20 @@ namespace CuteSurvivors
             const float depth = 26f;
             float front = -depth * 0.5f;
 
-            // 深色描边壳 + 主体边框
-            Solid(card.root, "Outline", RoundedBox(w + 14f, h + 14f, 32f, depth - 6f, 3f, s), P(0, 0, 4f), UiKit.Ink);
-            card.frameRenderer = Solid(card.root, "Frame", RoundedBox(w, h, 26f, depth, 9f, s), Vector3.zero, spec.frame);
+            // 墓碑石一样的深色厚板，外面一圈发光的彩色边（稀有度/角色色），最外一圈近黑描边
+            Color stone = Color.Lerp(new Color(0.24f, 0.22f, 0.28f), spec.frame, 0.18f);
+            Solid(card.root, "Outline", RoundedBox(w + 22f, h + 22f, 36f, depth - 8f, 3f, s), P(0, 0, 6f), UiKit.Ink);
+            card.frameRenderer = Solid(card.root, "Rim", RoundedBox(w + 12f, h + 12f, 31f, depth - 4f, 4f, s), P(0, 0, 3f), spec.frame);
+            Solid(card.root, "Frame", RoundedBox(w, h, 26f, depth, 9f, s), Vector3.zero, stone);
+            // 右上角的南瓜灯
+            AddPumpkin(card.root, P(w * 0.5f - 26f, h * 0.5f - 4f, -depth * 0.5f - 34f), 74f * s, spec.shiny || spec.heroId != null);
 
             bool hero = !string.IsNullOrEmpty(spec.heroId) || spec.rows != null;
             float top = h * 0.5f, bottom = -h * 0.5f;
             Color paper = spec.locked ? new Color(0.72f, 0.69f, 0.68f) : UiKit.Parchment;
 
             if (!string.IsNullOrEmpty(spec.header))
-                Label(card.root, spec.header, P(0, top - 25f, front - 2f), 25f, Color.white, TextAnchor.MiddleCenter, true, true);
+                Label(card.root, spec.header, P(0, top - 25f, front - 2f), 25f, Color.Lerp(spec.frame, Color.white, 0.35f), TextAnchor.MiddleCenter, true, true);
 
             if (hero)
             {
@@ -305,11 +309,11 @@ namespace CuteSurvivors
                 float winTop = top - 14f, winBottom = top - 214f;
                 float winH = winTop - winBottom;
                 Solid(card.root, "Stage", RoundedBox(w - 24f, winH, 18f, 10f, 4f, s),
-                      P(0, (winTop + winBottom) * 0.5f, front - 3f), Color.Lerp(UiKit.Plum, spec.frame, 0.25f) * 0.9f);
+                      P(0, (winTop + winBottom) * 0.5f, front - 3f), Color.Lerp(new Color(0.1f, 0.12f, 0.13f), spec.frame, 0.18f));
                 // 舞台地面
                 // 舞台地面：在英雄脚后面，不挡住脚
                 Solid(card.root, "Floor", RoundedBox(w - 70f, 34f, 17f, 10f, 4f, s),
-                      P(0, winBottom + 26f, front - 9f), Color.Lerp(spec.frame, Color.black, 0.35f));
+                      P(0, winBottom + 26f, front - 9f), new Color(0.2f, 0.17f, 0.15f));
 
                 float paperTop = winBottom - 10f, paperBottom = bottom + 14f;
                 Solid(card.root, "Paper", RoundedBox(w - 24f, paperTop - paperBottom, 18f, 8f, 4f, s),
@@ -370,7 +374,7 @@ namespace CuteSurvivors
             if (!string.IsNullOrEmpty(spec.key))
             {
                 Solid(card.root, "KeyBase", RoundedBox(40f, 38f, 10f, 14f, 3f, s), P(0, bottom - 2f, front - 6f), new Color(0.55f, 0.5f, 0.62f));
-                Solid(card.root, "Key", RoundedBox(40f, 34f, 10f, 10f, 4f, s), P(0, bottom + 2f, front - 16f), new Color(0.97f, 0.95f, 1f));
+                Solid(card.root, "Key", RoundedBox(40f, 34f, 10f, 10f, 4f, s), P(0, bottom + 2f, front - 16f), UiKit.Parchment);
                 Label(card.root, spec.key, P(0, bottom + 2f, front - 22f), 20f, UiKit.Ink, TextAnchor.MiddleCenter, true, false);
             }
             return card;
@@ -413,6 +417,84 @@ namespace CuteSurvivors
             }
             card.hero = animator;
             return true;
+        }
+
+        /// <summary>3D 南瓜灯：带棱的扁球 + 柄 + 发光的眼睛和嘴。size 是直径（世界单位）。</summary>
+        void AddPumpkin(Transform parent, Vector3 localPos, float size, bool lit)
+        {
+            var root = new GameObject("Pumpkin") { layer = Layer }.transform;
+            root.SetParent(parent, false);
+            root.localPosition = localPos;
+            root.localRotation = Quaternion.Euler(0f, -18f, 8f);
+            float r = size * 0.5f;
+            Solid(root, "Body", PumpkinMesh(), Vector3.zero, new Color(1f, 0.52f, 0.12f)).transform.localScale = Vector3.one * r;
+            var stemR = Solid(root, "Stem", RoundedBox(14f, 26f, 6f, 14f, 3f, 1f), new Vector3(0f, r * 0.82f, 0f), new Color(0.4f, 0.45f, 0.2f));
+            stemR.transform.localScale = Vector3.one * (r / 40f);
+            stemR.transform.localRotation = Quaternion.Euler(0f, 0f, -14f);
+
+            // 脸：贴在正面（-Z）的发光小块
+            Color fire = lit ? new Color(1f, 0.85f, 0.3f) : new Color(0.25f, 0.12f, 0.05f);
+            float z = -r * 1.0f;
+            Solid(root, "EyeL", TriangleMesh(), new Vector3(-r * 0.32f, r * 0.12f, z), fire).transform.localScale = Vector3.one * r * 0.26f;
+            Solid(root, "EyeR", TriangleMesh(), new Vector3(r * 0.32f, r * 0.12f, z), fire).transform.localScale = Vector3.one * r * 0.26f;
+            var mouth = Solid(root, "Mouth", RoundedBox(60f, 14f, 7f, 4f, 1f, 1f), new Vector3(0f, -r * 0.3f, z), fire);
+            mouth.transform.localScale = Vector3.one * (r / 60f);
+        }
+
+        static Mesh pumpkinMesh, triangleMesh;
+
+        /// <summary>单位半径的南瓜：经线方向 8 道棱，上下压扁，顶部凹进去一点。</summary>
+        static Mesh PumpkinMesh()
+        {
+            if (pumpkinMesh != null) return pumpkinMesh;
+            const int lat = 14, lon = 40;
+            var verts = new List<Vector3>();
+            var colors = new List<Color>();
+            var tris = new List<int>();
+            for (int i = 0; i <= lat; i++)
+            {
+                float v = i / (float)lat;
+                float theta = v * Mathf.PI;                           // 0 顶 π 底
+                for (int j = 0; j <= lon; j++)
+                {
+                    float phi = j / (float)lon * Mathf.PI * 2f;
+                    float rib = Mathf.Abs(Mathf.Cos(phi * 4f));       // 8 道棱
+                    float radius = 1f - 0.1f * (1f - Mathf.Sqrt(rib));
+                    float y = Mathf.Cos(theta) * 0.78f;
+                    if (theta < 0.5f) y -= (0.5f - theta) * 0.35f;    // 顶上凹下去
+                    float ring = Mathf.Sin(theta) * radius;
+                    verts.Add(new Vector3(Mathf.Cos(phi) * ring, y, Mathf.Sin(phi) * ring));
+                    // 棱沟暗、正面朝左上的地方亮
+                    float light = 0.55f + 0.3f * Mathf.Sqrt(rib) + 0.15f * Mathf.Cos(theta) - 0.12f * Mathf.Sin(phi);
+                    colors.Add(new Color(light, light, light, 1f));
+                }
+            }
+            for (int i = 0; i < lat; i++)
+                for (int j = 0; j < lon; j++)
+                {
+                    int a = i * (lon + 1) + j, b = a + lon + 1;
+                    tris.AddRange(new[] { a, b, a + 1, a + 1, b, b + 1 });
+                }
+            pumpkinMesh = new Mesh { name = "UI3D_Pumpkin" };
+            pumpkinMesh.SetVertices(verts);
+            pumpkinMesh.SetColors(colors);
+            pumpkinMesh.SetTriangles(tris, 0);
+            pumpkinMesh.RecalculateNormals();
+            pumpkinMesh.RecalculateBounds();
+            return pumpkinMesh;
+        }
+
+        /// <summary>尖朝上的小三角（南瓜灯的眼睛），边长约 1。</summary>
+        static Mesh TriangleMesh()
+        {
+            if (triangleMesh != null) return triangleMesh;
+            triangleMesh = new Mesh { name = "UI3D_Triangle" };
+            triangleMesh.SetVertices(new List<Vector3> { new Vector3(-0.5f, -0.4f, 0f), new Vector3(0f, 0.5f, 0f), new Vector3(0.5f, -0.4f, 0f) });
+            triangleMesh.SetColors(new List<Color> { Color.white, Color.white, Color.white });
+            triangleMesh.SetTriangles(new[] { 0, 1, 2 }, 0);
+            triangleMesh.RecalculateNormals();
+            triangleMesh.RecalculateBounds();
+            return triangleMesh;
         }
 
         static void SetLayer(Transform t)
