@@ -100,7 +100,13 @@ namespace CuteSurvivors.EditorTools
                     "table_long_decorated_A", "table_long_tablecloth_decorated_A", "chair", "stool",
                     "trunk_large_A", "coin_stack_large", "coin_stack_medium", "coin_stack_small", "coin", "sword_shield_broken",
                     "barrier", "barrier_column", "barrier_half",
-                    "bottle_A_brown", "bottle_B_green", "bottle_C_brown", "plate_small");
+                    "bottle_A_brown", "bottle_B_green", "bottle_C_brown", "plate_small",
+                    // 第二批：残墙、旗子、家具、仓储、军械、地刺
+                    "wall_half", "wall_broken", "floor_tile_big_spikes",
+                    "banner_patternA_red", "banner_patternB_blue", "banner_thin_red", "banner_triple_red", "banner_shield_red",
+                    "table_medium_broken", "shelf_small_candles", "shelves", "shelf_large",
+                    "box_large", "box_small_decorated", "barrel_large_decorated", "trunk_medium_A", "trunk_small_B",
+                    "sword_shield", "sword_shield_gold", "keg", "bottle_A_labeled_green", "plate_stack");
                 library.wall = LoadModel("Dungeon/wall");
                 library.props = LoadModels("Dungeon",
                     "barrel_large", "barrel_small", "barrel_small_stack", "box_large", "box_small", "box_stacked",

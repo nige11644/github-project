@@ -320,6 +320,24 @@ namespace CuteSurvivors
             }
         }
 
+        // ---------------- 场景用 ----------------
+
+        /// <summary>地面贴花用的平面网格（1×1，躺平）。</summary>
+        public static Mesh FlatQuad
+        {
+            get { if (quadMesh == null) quadMesh = BuildFlatQuad(); return quadMesh; }
+        }
+
+        /// <summary>生成一个固定颜色的深色污渍材质（半透明，Kenney 焦痕贴图），给场景铺地面细节用。</summary>
+        public static Material CreateStainMaterial(Color color)
+        {
+            Init();
+            if (alphaMaterial == null) return null;
+            var m = new Material(alphaMaterial) { name = "DungeonStain" };
+            m.SetColor(ShaderIds.BaseColor, color);
+            return m;
+        }
+
         // ---------------- 工具 ----------------
 
         static GameObject CreateFlatObject(string name, Material material)
