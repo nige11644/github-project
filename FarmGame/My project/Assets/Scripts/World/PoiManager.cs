@@ -47,11 +47,13 @@ namespace CuteSurvivors
         public static PoiManager Instance { get; private set; }
 
         [Header("数量")]
-        public int altars = 3;
-        public int camps = 3;
+        public int altars = 2;
+        public int camps = 2;
         public int merchants = 1;
-        public int statues = 2;
-        public int chests = 5;
+        public int statues = 1;
+        public int chests = 3;
+        [Tooltip("任意两个地点之间至少隔多远（米）")]
+        public float minSpacing = 30f;
 
         [Header("价格（魂火）")]
         public int chestBasePrice = 10;
@@ -135,16 +137,27 @@ namespace CuteSurvivors
 
         bool FindSpot(float rMin, float rMax, float radius, out Vector3 p)
         {
-            if (GraveyardBuilder.IsBuilt) return GraveyardBuilder.TryFindSpot(rMin, rMax, radius, out p);
-            // 地牢主题：随机找一个离其他地点够远的位置
-            for (int attempt = 0; attempt < 40; attempt++)
+            // 先按要求的间距找，实在找不到再放宽一点，保证地点之间拉得开
+            for (float spacing = minSpacing; spacing >= minSpacing * 0.6f; spacing -= minSpacing * 0.2f)
             {
-                float a = Random.Range(0f, Mathf.PI * 2f);
-                p = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Random.Range(rMin, rMax);
-                bool free = true;
-                foreach (var other in pois)
-                    if (Vector3.Distance(p, other.position) < radius + other.radius + 6f) { free = false; break; }
-                if (free) return true;
+                for (int attempt = 0; attempt < 60; attempt++)
+                {
+                    if (GraveyardBuilder.IsBuilt)
+                    {
+                        if (!GraveyardBuilder.TryFindSpot(rMin, rMax, radius, out p, false)) continue;
+                    }
+                    else
+                    {
+                        float a = Random.Range(0f, Mathf.PI * 2f);
+                        p = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Random.Range(rMin, rMax);
+                    }
+                    bool free = true;
+                    foreach (var other in pois)
+                        if (Vector3.Distance(p, other.position) < spacing) { free = false; break; }
+                    if (!free) continue;
+                    if (GraveyardBuilder.IsBuilt) GraveyardBuilder.Reserve(p, radius);
+                    return true;
+                }
             }
             p = Vector3.zero;
             return false;

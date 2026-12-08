@@ -60,13 +60,16 @@ namespace CuteSurvivors
         public static bool IsBuilt => root != null && edge > 0f;
 
         /// <summary>给地图地点找一块空地（不在路上、不和已有东西重叠），找到后占住它。</summary>
-        public static bool TryFindSpot(float rMin, float rMax, float radius, out Vector3 spot)
+        public static bool TryFindSpot(float rMin, float rMax, float radius, out Vector3 spot, bool occupy = true)
         {
             spot = Vector3.zero;
             if (!IsBuilt || !FindSpot(rMin, rMax, 0f, 360f, radius, out spot)) return false;
-            Occupy(spot, radius);
+            if (occupy) Occupy(spot, radius);
             return true;
         }
+
+        /// <summary>把一块地标记为已占用（先用 TryFindSpot 试位置、确定要用了再调用）。</summary>
+        public static void Reserve(Vector3 spot, float radius) => Occupy(spot, radius);
 
         static GameObject Part(string name) =>
             name != null && parts.TryGetValue(name, out var go) ? go : null;
