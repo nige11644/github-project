@@ -36,7 +36,7 @@ namespace CuteSurvivors
 
                 Vector3 position = target.transform.position;
                 ShowFx(position);
-                target.TakeDamage(Damage, Vector3.zero, 0f);
+                target.TakeDamage(Damage, Vector3.zero, 0f, Data.displayName);
             }
             return true;
         }

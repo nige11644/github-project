@@ -11,6 +11,9 @@ namespace CuteSurvivors
         Cooldown,     // 冷却 -x
         Armor,        // 每次受伤减少 x 点
         Amount,       // 投射物 +x
+        CritChance,   // 暴击率 +x（0.05 = +5%，超过 100% 会「超暴」）
+        CritDamage,   // 暴击伤害倍率 +x（基础 ×2）
+        Luck,         // 幸运 +x：升级时更容易出稀有/史诗/传说
     }
 
     /// <summary>一个被动道具：每升一级，对某个属性加多少。</summary>

@@ -49,7 +49,7 @@ namespace CuteSurvivors
                 Vector3 toEnemy = enemy.transform.position - origin;
                 toEnemy.y = 0f;
                 bool inArc = toEnemy.sqrMagnitude < 0.25f || Vector3.Dot(toEnemy.normalized, direction) >= minDot;
-                if (inArc) enemy.TakeDamage(Damage, toEnemy, Knockback);
+                if (inArc) enemy.TakeDamage(Damage, toEnemy, Knockback, Data.displayName);
             }
         }
 

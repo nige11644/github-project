@@ -62,6 +62,7 @@ namespace CuteSurvivors
             public Vector3 position, direction;
             public float speed, travelled, range, damage;
             public int pierceLeft;
+            public string source;
             public readonly HashSet<Enemy> hit = new HashSet<Enemy>();
         }
 
@@ -174,9 +175,13 @@ namespace CuteSurvivors
 
         // ---------------- 释放 ----------------
 
+        // 当前正在结算的技能名（伤害统计用）。技能的延迟效果在释放时记下自己的名字。
+        string currentSource;
+
         void CastSkill()
         {
             SkillInfo info = Skill(HeroId);
+            currentSource = info.name;
             float cooldown = info.cooldown * (stats != null ? stats.CooldownMultiplier : 1f);
             skillCooldownLeft = skillCooldownTotal = cooldown;
             Sfx.Skill();
@@ -193,6 +198,7 @@ namespace CuteSurvivors
         {
             ultimateCharge = 0;
             SkillInfo info = Ultimate(HeroId);
+            currentSource = info.name;
             Sfx.Ultimate();
             HUD.Toast($"<size=34>{info.name}！</size>");
 
@@ -228,7 +234,7 @@ namespace CuteSurvivors
                     Vector3 center = Center();
                     Vfx.Swing(center + Vector3.up * 0.2f, startDir, 3.8f, color, 360f, 6f, perTurn,
                               whirlwindCounterClockwise);
-                    int count = DamageArea(transform.position, 3.8f, Power(22f), 6f);
+                    int count = DamageArea(transform.position, 3.8f, Power(22f), 6f, source: "旋风斩");
                     if (count > 0) HitStop.Do(0.04f);
                     CameraFollow.Shake(0.12f, 0.1f);
                 });
@@ -258,7 +264,7 @@ namespace CuteSurvivors
                 Vfx.Ring(at, color, 0.5f, 9f, 0.5f);
                 Vfx.Ring(at, Color.white, 0.3f, 5f, 0.3f);
                 Vfx.Burst(at + Vector3.up * 0.5f, color, 80, 10f, 0.35f, 0.8f, true);
-                DamageArea(at, 9f, Power(120f), 14f);
+                DamageArea(at, 9f, Power(120f), 14f, source: "圣盾冲击");
                 CameraFollow.Shake(0.5f, 0.35f);
                 HitStop.Do(0.12f);
                 Sfx.Boom();
@@ -319,7 +325,7 @@ namespace CuteSurvivors
                     }
                     Vfx.Ring(at, color, inner, r + 0.3f, 0.3f);
                     Vfx.Burst(at + Vector3.up * 0.4f, color, 14 + wave * 8, 4f + wave * 2f, 0.22f, 0.5f);
-                    int hit = DamageArea(at, r, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f, exclude: alreadyHit);
+                    int hit = DamageArea(at, r, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f, exclude: alreadyHit, source: "冰霜新星");
                     if (hit > 0 && wave == 0) HitStop.Do(0.05f);
                     CameraFollow.Shake(0.08f + wave * 0.05f, 0.1f);
                 });
@@ -397,7 +403,7 @@ namespace CuteSurvivors
                 Vfx.ImpactFlash(target, radius, color);
                 Vfx.Smoke(target, 5, new Color(0.25f, 0.22f, 0.22f, 0.6f), 1.2f);
                 Vfx.Scorch(target, radius * 0.85f, new Color(0.08f, 0.05f, 0.04f, 0.7f), 4f);
-                DamageArea(target, radius, Power(85f), 9f);
+                DamageArea(target, radius, Power(85f), 9f, source: "陨石雨");
                 CameraFollow.Shake(0.22f, 0.15f);
                 HitStop.Do(0.03f);
                 Sfx.Boom();
@@ -461,7 +467,7 @@ namespace CuteSurvivors
                     Vector3 ground = rain.center + new Vector3(o.x, 0.05f, o.y);
                     Vfx.Streak(ground + new Vector3(-0.8f, 7f, -0.5f), ground, rainColor, 0.12f);
                 }
-                DamageArea(rain.center, rain.radius, rain.damage, 1.5f);
+                DamageArea(rain.center, rain.radius, rain.damage, 1.5f, source: "箭雨");
             }
         }
 
@@ -479,6 +485,7 @@ namespace CuteSurvivors
                 range = range,
                 damage = damage,
                 pierceLeft = pierce,
+                source = Skill(HeroId).name,
             };
             bolt.view.position = from;
             bolt.view.rotation = Quaternion.LookRotation(bolt.direction);
@@ -509,7 +516,7 @@ namespace CuteSurvivors
                         d.y = 0f;
                         if (d.magnitude > e.Radius + 0.4f) continue;
                         b.hit.Add(e);
-                        e.TakeDamage(b.damage, b.direction, 4f);
+                        e.TakeDamage(b.damage, b.direction, 4f, b.source);
                         if (--b.pierceLeft < 0) { done = true; break; }
                     }
                 }
@@ -573,7 +580,7 @@ namespace CuteSurvivors
 
         /// <summary>对圆形范围内的敌人造成伤害，返回命中数。可附带减速。</summary>
         int DamageArea(Vector3 center, float radius, float damage, float push, float slow = 0f, float slowSeconds = 0f,
-                       HashSet<Enemy> exclude = null)
+                       HashSet<Enemy> exclude = null, string source = null)
         {
             if (EnemyManager.Instance == null) return 0;
             hits.Clear();
@@ -587,7 +594,7 @@ namespace CuteSurvivors
                 if (d.magnitude > radius + e.Radius) continue;
                 if (exclude != null && !exclude.Add(e)) continue;
                 if (slow > 0f) e.Slow(slow, slowSeconds);
-                e.TakeDamage(damage, d, push);
+                e.TakeDamage(damage, d, push, source ?? currentSource);
                 count++;
             }
             return count;

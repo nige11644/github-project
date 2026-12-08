@@ -25,9 +25,12 @@ namespace CuteSurvivors
         readonly HashSet<Enemy> alreadyHit = new HashSet<Enemy>();
 
         /// <param name="pierce">还能再穿透几只敌人，0 表示打中第一只就消失。</param>
+        string source;
+
         public void Launch(Vector3 position, Vector3 direction, float speed, float damage, float knockback,
-                           float lifetime, int pierce, Action<Projectile> releaseToPool)
+                           float lifetime, int pierce, Action<Projectile> releaseToPool, string sourceName = null)
         {
+            source = sourceName;
             transform.position = position;
             direction.y = 0f;
             direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector3.forward;
@@ -66,7 +69,7 @@ namespace CuteSurvivors
             {
                 if (!enemy.IsAlive || alreadyHit.Contains(enemy)) continue;
                 alreadyHit.Add(enemy);
-                enemy.TakeDamage(damage, velocity, knockback);
+                enemy.TakeDamage(damage, velocity, knockback, source);
 
                 if (pierceLeft <= 0)
                 {

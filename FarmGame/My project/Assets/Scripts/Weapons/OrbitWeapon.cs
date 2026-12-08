@@ -75,7 +75,7 @@ namespace CuteSurvivors
                 {
                     if (lastHitTime.TryGetValue(enemy, out float last) && now - last < HitInterval) continue;
                     lastHitTime[enemy] = now;
-                    enemy.TakeDamage(Damage, offset, Knockback);
+                    enemy.TakeDamage(Damage, offset, Knockback, Data.displayName);
                 }
             }
         }

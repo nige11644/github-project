@@ -47,7 +47,7 @@ namespace CuteSurvivors
             {
                 Vector3 direction = Spread(aim, i, count, SpreadAngle);
                 pool.Get().Launch(Origin + direction * 0.6f, direction, Current.speed, Damage, Knockback,
-                                  Lifetime, Current.pierce, pool.Release);
+                                  Lifetime, Current.pierce, pool.Release, Data.displayName);
             }
             return true;
         }

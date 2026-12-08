@@ -9,7 +9,7 @@ namespace CuteSurvivors
     /// </summary>
     public class HUD : MonoBehaviour
     {
-        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast, rightSmall;
+        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast, rightSmall, smallRight;
         bool stylesReady;
 
         static string toastText;
@@ -151,6 +151,23 @@ namespace CuteSurvivors
                 GUI.Label(new Rect(38, y, 260, 22), $"{p.displayName}  Lv {um.Stats.GetLevel(p)}", small);
                 y += 22;
             }
+
+            // 道具（宝箱里拿到，可无限叠加）
+            var items = PlayerItems.Current;
+            if (items != null && items.Owned.Count > 0)
+            {
+                y += 6;
+                foreach (var item in items.Owned)
+                {
+                    Swatch(new Rect(20, y + 4, 12, 12), item.color);
+                    GUI.Label(new Rect(38, y, 260, 22), $"{item.name}  ×{items.Stacks(item)}", small);
+                    y += 22;
+                }
+            }
+
+            y += 6;
+            GUI.Label(new Rect(20, y, 300, 22),
+                $"暴击 {um.Stats.CritChance * 100f:0}%  ×{um.Stats.CritMultiplier:0.#}   幸运 {um.Stats.Luck * 100f:0}%", small);
         }
 
         void DrawLevelUp()
@@ -172,12 +189,23 @@ namespace CuteSurvivors
                 var option = choices[i];
                 Rect card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
 
+                // 稀有度边框：越稀有边框越粗、越亮，传说还会呼吸闪烁
+                int thick = 2 + (int)option.rarity * 2;
+                Color frame = option.RarityColor;
+                if (option.rarity == UpgradeOption.Rarity.Legendary)
+                    frame = Color.Lerp(frame, Color.white, 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f));
+                Fill(new Rect(card.x - thick, card.y - thick, card.width + thick * 2, card.height + thick * 2), frame);
+
                 if (GUI.Button(card, GUIContent.none))
                 {
                     um.Choose(i);
                     break; // 选项列表已经变了，这一帧不再往下画
                 }
                 Fill(new Rect(card.x, card.y, card.width, 8), option.Color);
+                Color oldColor = cardBadge.normal.textColor;
+                cardBadge.normal.textColor = option.RarityColor;
+                GUI.Label(new Rect(card.x + 16, card.y + 4, card.width - 32, 22), option.RarityName, cardBadge);
+                cardBadge.normal.textColor = oldColor;
                 Swatch(new Rect(card.x + 16, card.y + 26, 36, 36), option.Color);
                 GUI.Label(new Rect(card.x + 62, card.y + 24, card.width - 70, 40), option.Title, cardTitle);
                 GUI.Label(new Rect(card.x + 16, card.y + 70, card.width - 32, 24), option.Badge, cardBadge);
@@ -206,7 +234,26 @@ namespace CuteSurvivors
             int earned = SaveManager.Instance != null ? SaveManager.Instance.LastRunCoins : 0;
             GUI.Label(new Rect(0, y + 100, Screen.width, 30), $"获得金币 +{earned}", toast);
 
-            float bw = 200, bh = 40, bx = Screen.width / 2f - bw - 10, by = y + 150;
+            // 伤害统计：每个武器/技能/道具打了多少、占多少比例
+            float ty = y + 140;
+            var top = DamageStats.Top(6);
+            if (top.Count > 0 && DamageStats.Total > 0f)
+            {
+                float tw = 420, tx = Screen.width / 2f - tw / 2f;
+                GUI.Label(new Rect(tx, ty, tw, 24), $"伤害统计   总计 {DamageStats.Format(DamageStats.Total)}", small);
+                ty += 26;
+                foreach (var e in top)
+                {
+                    float share = e.damage / DamageStats.Total;
+                    Fill(new Rect(tx, ty + 3, tw, 18), new Color(0f, 0f, 0f, 0.4f));
+                    Fill(new Rect(tx, ty + 3, tw * share, 18), new Color(1f, 0.75f, 0.3f, 0.55f));
+                    GUI.Label(new Rect(tx + 6, ty, tw - 12, 24), e.source, small);
+                    GUI.Label(new Rect(tx + 6, ty, tw - 12, 24), $"{DamageStats.Format(e.damage)}  {share * 100f:0}%", smallRight);
+                    ty += 24;
+                }
+            }
+
+            float bw = 200, bh = 40, bx = Screen.width / 2f - bw - 10, by = Mathf.Max(y + 150, ty + 12);
             if (GUI.Button(new Rect(bx, by, bw, bh), "再来一局（R）")) gm.Restart(false);
             if (GUI.Button(new Rect(bx + bw + 20, by, bw, bh), "回到主菜单（C）")) gm.Restart(true);
         }
@@ -309,7 +356,9 @@ namespace CuteSurvivors
             cardBadge.normal.textColor = new Color(1f, 0.85f, 0.35f);
             cardText = Make(17, TextAnchor.UpperLeft, FontStyle.Normal);
             cardText.wordWrap = true;
+            cardText.richText = true;
             rightSmall = Make(15, TextAnchor.MiddleRight, FontStyle.Bold);
+            smallRight = Make(16, TextAnchor.MiddleRight, FontStyle.Normal);
             toast = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
             toast.richText = true;
             toast.normal.textColor = new Color(1f, 0.92f, 0.5f);

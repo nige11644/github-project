@@ -103,7 +103,7 @@ namespace CuteSurvivors
                 foreach (var enemy in hits)
                 {
                     if (!alreadyHit.Add(enemy)) continue;
-                    enemy.TakeDamage(Damage, enemy.transform.position - pos, Knockback);
+                    enemy.TakeDamage(Damage, enemy.transform.position - pos, Knockback, Data.displayName);
                 }
             }
         }

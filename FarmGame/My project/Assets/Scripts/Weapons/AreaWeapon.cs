@@ -94,7 +94,7 @@ namespace CuteSurvivors
                 p.nextTick = now + TickInterval;
                 enemies.Query(p.center, p.radius, hits);
                 float damage = Damage * TickInterval;
-                foreach (var enemy in hits) enemy.TakeDamage(damage, Vector3.zero, 0f);
+                foreach (var enemy in hits) enemy.TakeDamage(damage, Vector3.zero, 0f, Data.displayName);
             }
         }
 

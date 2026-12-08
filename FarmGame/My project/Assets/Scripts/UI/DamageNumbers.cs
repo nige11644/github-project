@@ -4,7 +4,8 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 敌人头顶飘起的伤害数字。数字往上飘、渐渐变淡；大伤害用更大的黄色字。
+    /// 敌人头顶飘起的伤害数字。数字往上飘、渐渐变淡。
+    /// 暴击按层数变色变大：普通白、暴击黄、超暴橙、三重暴击及以上红；大数字缩写成 K / M。
     /// 同屏最多显示 maxNumbers 个，超出时最早的先消失。
     /// </summary>
     public class DamageNumbers : MonoBehaviour
@@ -20,13 +21,21 @@ namespace CuteSurvivors
         struct Number
         {
             public Vector3 position;
-            public int value;
+            public float value;
             public float born;
-            public bool big;
+            public int tier;
         }
 
         readonly List<Number> numbers = new List<Number>();
-        GUIStyle normalStyle, bigStyle, shadowStyle, bigShadowStyle;
+        GUIStyle[] styles, shadows;
+        static readonly Color[] TierColors =
+        {
+            Color.white,
+            new Color(1f, 0.88f, 0.25f),
+            new Color(1f, 0.55f, 0.15f),
+            new Color(1f, 0.2f, 0.2f),
+        };
+        static readonly int[] TierSizes = { 18, 24, 29, 34 };
 
         void Awake() => instance = this;
 
@@ -38,7 +47,8 @@ namespace CuteSurvivors
         void OnEnable() => GameManager.Restarted += numbers.Clear;
         void OnDisable() => GameManager.Restarted -= numbers.Clear;
 
-        public static void Add(Vector3 worldPosition, float amount)
+        /// <param name="critTier">暴击层数：0 普通，1 暴击，2 超暴，3+ 更多。</param>
+        public static void Add(Vector3 worldPosition, float amount, int critTier = 0)
         {
             if (instance == null || amount < 0.5f) return;
             var list = instance.numbers;
@@ -47,9 +57,9 @@ namespace CuteSurvivors
             list.Add(new Number
             {
                 position = worldPosition,
-                value = Mathf.RoundToInt(amount),
+                value = amount,
                 born = Time.time,
-                big = amount >= instance.bigHitThreshold,
+                tier = Mathf.Clamp(critTier, 0, TierColors.Length - 1),
             });
         }
 
@@ -79,21 +89,26 @@ namespace CuteSurvivors
 
                 float alpha = 1f - Mathf.Clamp01(age / lifetime);
                 GUI.color = new Color(1f, 1f, 1f, alpha);
-                var rect = new Rect(screen.x - 50f, Screen.height - screen.y - 15f, 100f, 30f);
-                string text = n.value.ToString();
-                GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, n.big ? bigShadowStyle : shadowStyle);
-                GUI.Label(rect, text, n.big ? bigStyle : normalStyle);
+                // 暴击数字出现时先放大再回落，更有冲击感
+                int tier = n.tier;
+                var rect = new Rect(screen.x - 70f, Screen.height - screen.y - 20f, 140f, 40f);
+                string text = DamageStats.Format(n.value) + (tier >= 2 ? "!" : "");
+                GUI.Label(new Rect(rect.x + 2f, rect.y + 2f, rect.width, rect.height), text, shadows[tier]);
+                GUI.Label(rect, text, styles[tier]);
             }
             GUI.color = old;
         }
 
         void EnsureStyles()
         {
-            if (normalStyle != null) return;
-            normalStyle = Make(18, Color.white);
-            bigStyle = Make(26, new Color(1f, 0.85f, 0.25f));
-            shadowStyle = Make(18, new Color(0f, 0f, 0f, 0.8f));
-            bigShadowStyle = Make(26, new Color(0f, 0f, 0f, 0.8f));
+            if (styles != null) return;
+            styles = new GUIStyle[TierColors.Length];
+            shadows = new GUIStyle[TierColors.Length];
+            for (int i = 0; i < TierColors.Length; i++)
+            {
+                styles[i] = Make(TierSizes[i], TierColors[i]);
+                shadows[i] = Make(TierSizes[i], new Color(0f, 0f, 0f, 0.8f));
+            }
         }
 
         static GUIStyle Make(int size, Color color)

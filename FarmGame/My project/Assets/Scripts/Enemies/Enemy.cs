@@ -157,14 +157,17 @@ namespace CuteSurvivors
 
         /// <param name="pushDirection">击退方向，一般是攻击的方向。</param>
         /// <param name="pushForce">击退力度，0 表示不击退。精英和 Boss 不太吃击退。</param>
-        public void TakeDamage(float amount, Vector3 pushDirection, float pushForce)
+        /// <param name="source">伤害来源（武器/技能/道具名），用于结算界面的伤害统计。</param>
+        public void TakeDamage(float amount, Vector3 pushDirection, float pushForce, string source = null)
         {
             if (!IsAlive) return;
 
+            amount = Crit.Roll(amount, out int critTier);
+            DamageStats.Record(source, Mathf.Min(amount, Health));
             Health -= amount;
             SetFlash(true);
             punchUntil = Time.time + PunchTime;
-            DamageNumbers.Add(transform.position, amount);
+            DamageNumbers.Add(transform.position, amount, critTier);
             Vfx.HitSpark(transform.position + Vector3.up * Mathf.Max(0.6f, Radius * 1.4f));
             Sfx.Hit();
 

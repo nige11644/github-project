@@ -21,6 +21,9 @@ namespace CuteSurvivors
             var hourglass = Passive("hourglass", "沙漏", "冷却 -8%", StatType.Cooldown, 0.08f, 5, new Color(1f, 0.85f, 0.4f));
             var shield = Passive("small_shield", "小盾牌", "每次受伤 -1", StatType.Armor, 1f, 5, new Color(0.6f, 0.65f, 0.75f));
             var scroll = Passive("multi_scroll", "多重卷轴", "投射物 +1", StatType.Amount, 1f, 2, new Color(0.95f, 0.9f, 0.75f));
+            var eye = Passive("hawk_eye", "鹰眼", "暴击率 +8%", StatType.CritChance, 0.08f, 5, new Color(1f, 0.95f, 0.45f));
+            var whetstone = Passive("whetstone", "磨刀石", "暴击伤害 +30%", StatType.CritDamage, 0.3f, 5, new Color(1f, 0.55f, 0.3f));
+            var clover = Passive("clover", "四叶草", "幸运 +20%（更容易出稀有升级）", StatType.Luck, 0.2f, 5, new Color(0.45f, 0.95f, 0.5f));
 
             // ---------- 武器 ----------
 
@@ -76,7 +79,7 @@ namespace CuteSurvivors
             db.weapons.AddRange(new[] { missile, slash, axes, boomerang, poison, lightning });
             db.startingWeapon = missile;
 
-            db.passives.AddRange(new[] { ring, boots, magnet, hourglass, shield, scroll });
+            db.passives.AddRange(new[] { ring, boots, magnet, hourglass, shield, scroll, eye, whetstone, clover });
 
             // ---------- 角色与专属武器（被动全部通用） ----------
             var knight = Character("knight", "骑士", "皮糙肉厚的近战勇者，贴身砍杀。", new Color(0.3f, 0.6f, 1f),

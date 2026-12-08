@@ -24,7 +24,10 @@ namespace CuteSurvivors
         /// <summary>当前等级的数值。</summary>
         protected WeaponLevel Current => Data.GetLevel(Level);
 
-        protected float Damage => Current.damage * (stats != null ? stats.DamageMultiplier : 1f);
+        /// <summary>稀有/史诗/传说升级累计给这把武器的额外伤害（+0.15 = +15%）。</summary>
+        public float BonusDamage { get; set; }
+
+        protected float Damage => Current.damage * (1f + BonusDamage) * (stats != null ? stats.DamageMultiplier : 1f);
         protected float Cooldown => Current.cooldown * (stats != null ? stats.CooldownMultiplier : 1f);
         protected int Amount => Mathf.Max(1, Current.amount + (UsesAmountBonus && stats != null ? stats.ExtraAmount : 0));
 

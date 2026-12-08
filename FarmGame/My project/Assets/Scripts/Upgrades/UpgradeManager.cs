@@ -159,17 +159,21 @@ namespace CuteSurvivors
             switch (option.kind)
             {
                 case UpgradeOption.Kind.NewWeapon:
-                    AddWeapon(option.weapon);
-                    break;
                 case UpgradeOption.Kind.WeaponLevel:
-                    FindWeapon(option.weapon)?.LevelUp();
+                {
+                    WeaponBase w = option.kind == UpgradeOption.Kind.NewWeapon ? AddWeapon(option.weapon) : FindWeapon(option.weapon);
+                    if (w == null) break;
+                    int levels = option.kind == UpgradeOption.Kind.NewWeapon ? option.WeaponLevels - 1 : option.WeaponLevels;
+                    for (int i = 0; i < levels; i++) w.LevelUp();
+                    w.BonusDamage += option.WeaponBonus;
                     break;
+                }
                 case UpgradeOption.Kind.NewPassive:
                 case UpgradeOption.Kind.PassiveLevel:
-                    Stats.AddPassiveLevel(option.passive);
+                    Stats.AddPassiveLevel(option.passive, option.Multiplier);
                     break;
                 case UpgradeOption.Kind.Heal:
-                    if (health != null) health.Heal(option.healAmount);
+                    if (health != null) health.Heal(option.healAmount * option.Multiplier);
                     break;
             }
         }
@@ -212,18 +216,44 @@ namespace CuteSurvivors
             while (choices.Count < choiceCount && candidates.Count > 0)
             {
                 int pick = PickWeighted();
-                choices.Add(candidates[pick]);
+                UpgradeOption option = candidates[pick];
+                AssignRarity(option);
+                choices.Add(option);
                 candidates.RemoveAt(pick);
                 weights.RemoveAt(pick);
             }
 
             if (choices.Count == 0)
             {
-                choices.Add(new UpgradeOption
+                var heal = new UpgradeOption
                 {
                     kind = UpgradeOption.Kind.Heal,
                     healAmount = Content.fallbackHeal,
-                });
+                };
+                AssignRarity(heal);
+                choices.Add(heal);
+            }
+        }
+
+        /// <summary>
+        /// 抽稀有度。基础概率：普通 70%、稀有 22%、史诗 7%、传说 1%；
+        /// 幸运会按比例放大高稀有度的权重（幸运 +100% 时稀有 ×2、史诗 ×3、传说 ×4）。
+        /// </summary>
+        void AssignRarity(UpgradeOption option)
+        {
+            float luck = Stats != null ? Mathf.Max(0f, Stats.Luck) : 0f;
+            float common = 70f, rare = 22f * (1f + luck), epic = 7f * (1f + 2f * luck), legendary = 1f * (1f + 3f * luck);
+            float r = Random.value * (common + rare + epic + legendary);
+            if ((r -= legendary) < 0f) option.rarity = UpgradeOption.Rarity.Legendary;
+            else if ((r -= epic) < 0f) option.rarity = UpgradeOption.Rarity.Epic;
+            else if ((r -= rare) < 0f) option.rarity = UpgradeOption.Rarity.Rare;
+            else option.rarity = UpgradeOption.Rarity.Common;
+
+            // 武器连升几级：显示的目标等级不能超过满级
+            if (option.weapon != null)
+            {
+                int max = Mathf.Max(1, option.weapon.MaxLevel);
+                option.toLevel = Mathf.Min(max, option.fromLevel + option.WeaponLevels);
             }
         }
 
@@ -255,16 +285,12 @@ namespace CuteSurvivors
                 return $"进化！{data.displayName} → {data.evolvesInto.displayName}";
             }
 
-            BuildCandidates();
-            if (candidates.Count == 0)
-            {
-                if (health != null) health.Heal(Content.fallbackHeal);
-                return $"宝箱：回复 {Content.fallbackHeal:0} 生命";
-            }
+            // 没有可进化的武器时，宝箱给一个可无限叠加的道具
+            var items = player.GetComponent<PlayerItems>();
+            if (items != null) return items.GiveRandom();
 
-            UpgradeOption option = candidates[PickWeighted()];
-            Apply(option);
-            return $"宝箱：{option.Title}  {option.Badge}";
+            if (health != null) health.Heal(Content.fallbackHeal);
+            return $"宝箱：回复 {Content.fallbackHeal:0} 生命";
         }
 
         void Evolve(WeaponBase old)
@@ -278,6 +304,7 @@ namespace CuteSurvivors
             weapons.RemoveAt(index);
 
             WeaponBase evolved = AddWeapon(from.evolvesInto);
+            evolved.BonusDamage = old.BonusDamage; // 稀有升级攒下的伤害加成带到进化武器上
             Vector3 at = player.transform.position;
             Vfx.Ring(at, from.evolvesInto.color, 0.5f, 7f, 0.6f);
             Vfx.Burst(at + Vector3.up, from.evolvesInto.color, 60, 8f, 0.3f, 0.8f, true);
@@ -298,7 +325,7 @@ namespace CuteSurvivors
                 if (owned != null)
                 {
                     if (!owned.IsMaxLevel)
-                        Add(new UpgradeOption { kind = UpgradeOption.Kind.WeaponLevel, weapon = data, toLevel = owned.Level + 1 }, ownedWeight);
+                        Add(new UpgradeOption { kind = UpgradeOption.Kind.WeaponLevel, weapon = data, fromLevel = owned.Level, toLevel = owned.Level + 1 }, ownedWeight);
                 }
                 else if (weapons.Count < Content.maxWeapons)
                 {
@@ -313,7 +340,7 @@ namespace CuteSurvivors
                 if (level > 0)
                 {
                     if (level < data.maxLevel)
-                        Add(new UpgradeOption { kind = UpgradeOption.Kind.PassiveLevel, passive = data, toLevel = level + 1 }, ownedWeight);
+                        Add(new UpgradeOption { kind = UpgradeOption.Kind.PassiveLevel, passive = data, fromLevel = level, toLevel = level + 1 }, ownedWeight);
                 }
                 else if (Stats.Passives.Count < Content.maxPassives)
                 {

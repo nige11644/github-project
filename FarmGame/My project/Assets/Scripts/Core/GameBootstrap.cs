@@ -123,6 +123,7 @@ namespace CuteSurvivors
             player.AddComponent<PlayerExperience>();
             player.AddComponent<PlayerVisual>();
             player.AddComponent<HeroSkills>();
+            player.AddComponent<PlayerItems>();
             return player.transform;
         }
 

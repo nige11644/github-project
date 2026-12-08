@@ -140,7 +140,8 @@ namespace CuteSurvivors
             float minutes = gm != null ? gm.ElapsedTime / 60f : 0f;
 
             float baseCoins = kills / 10f + minutes * 10f + (victory ? 100f : 0f);
-            LastRunCoins = Mathf.FloorToInt(baseCoins * (1f + MetaUpgrades.Bonus(MetaStat.Gold)));
+            float itemBonus = PlayerItems.Current != null ? PlayerItems.Current.CoinBonus : 0f; // 金币袋
+            LastRunCoins = Mathf.FloorToInt(baseCoins * (1f + MetaUpgrades.Bonus(MetaStat.Gold) + itemBonus));
             Data.coins += LastRunCoins;
             Data.totalKills += kills;
             if (victory) Data.wins++;
