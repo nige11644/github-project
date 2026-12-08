@@ -11,7 +11,6 @@ namespace CuteSurvivors
     ///   右上：小地图（PoiManager 画）+ 击杀 / 魂火 / 诅咒
     ///   左下：头像 + 大血条（掉血有残影）+ 暴击/幸运
     ///   下方中间：冲刺 / 技能 / 大招，转圈冷却
-    ///   主角脚下一条小血条
     ///   升级三选一卡片、暂停、结算
     /// </summary>
     public class HUD : MonoBehaviour
@@ -74,7 +73,6 @@ namespace CuteSurvivors
 
             tooltip = null;
             DrawHurtFlash();
-            DrawWorldHealth(gm);
             DrawTopBar(gm);
             DrawBossBar();
             DrawInventory();
@@ -288,22 +286,6 @@ namespace CuteSurvivors
             UiKit.Text(portrait, UiKit.Glyph(heroName), huge, Color.white, 3f);
             if (hp != null && ratio <= 0.001f)
                 UiKit.Circle(portrait, new Color(0f, 0f, 0f, 0.6f), false);
-        }
-
-        /// <summary>主角脚下的小血条（视线一直在角色身上，不用看角落）。</summary>
-        void DrawWorldHealth(GameManager gm)
-        {
-            if (gm.Player == null || gm.PlayerHealth == null) return;
-            Camera cam = Camera.main;
-            if (cam == null) return;
-            Vector3 s = cam.WorldToScreenPoint(gm.Player.position - Vector3.up * 0.2f);
-            if (s.z < 0f) return;
-            float k = UiKit.Scale;
-            Vector2 p = new Vector2(s.x / k, (Screen.height - s.y) / k);
-            float ratio = Mathf.Clamp01(gm.PlayerHealth.Current / Mathf.Max(1f, gm.PlayerHealth.maxHealth));
-            Rect r = new Rect(p.x - 34, p.y + 14, 68, 14);
-            UiKit.Flat(r, UiKit.Ink, 7f);
-            UiKit.Flat(new Rect(r.x + 3, r.y + 3, Mathf.Max(8f, (r.width - 6) * ratio), r.height - 6), UiKit.Hp, 4f);
         }
 
         // ==================================================================
