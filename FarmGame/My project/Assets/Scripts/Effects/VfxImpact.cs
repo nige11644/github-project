@@ -11,7 +11,8 @@ namespace CuteSurvivors
     /// </summary>
     public static partial class Vfx
     {
-        static EffectPool discs, decals, spikes;
+        static EffectPool discs, decals, spikes, impacts, magics, electrics;
+        static ParticleSystem smoke;
         static readonly List<LightFlash> flashLights = new List<LightFlash>();
         static ParticleSystem debris;
         static Mesh crystalMesh;
@@ -227,6 +228,98 @@ namespace CuteSurvivors
             return crystalMesh;
         }
 
+        // ---------------- Kenney 贴图特效 ----------------
+
+        /// <summary>撞击瞬间地面上炸开的星形爆光（很快放大、淡出）。</summary>
+        public static void ImpactFlash(Vector3 center, float radius, Color color, float seconds = 0.22f)
+        {
+            Init();
+            GroundDecal(ref impacts, "VFX_Impact", impactMaterial, center, radius, color, seconds, true);
+        }
+
+        /// <summary>施法时脚下的旋转魔法阵。</summary>
+        public static void MagicCircle(Vector3 center, float radius, Color color, float seconds)
+        {
+            Init();
+            if (magics == null)
+                magics = new EffectPool(() =>
+                {
+                    var go = CreateFlatObject("VFX_MagicCircle", magicMaterial);
+                    go.AddComponent<Spin>();
+                    return go;
+                });
+            TimedHide fx = magics.Get();
+            center.y = 0.07f;
+            fx.transform.position = center;
+            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 1.4f, Vector3.one * radius * 2.1f, Mathf.Min(0.25f, seconds));
+            fx.GetComponent<FadeOverLife>().Play(color, seconds * 1.3f);
+            fx.Show(seconds);
+        }
+
+        /// <summary>平铺在地面上的一次性贴花：从 70% 放大到 100%（grow 时到 130%）并淡出。</summary>
+        static void GroundDecal(ref EffectPool pool, string name, Material material, Vector3 center, float radius,
+                                Color color, float seconds, bool grow)
+        {
+            Init();
+            if (pool == null) pool = new EffectPool(() => CreateFlatObject(name, material));
+            TimedHide fx = pool.Get();
+            center.y = 0.08f;
+            fx.transform.position = center;
+            fx.transform.rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+            float size = radius * 2f;
+            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * size * 0.7f, Vector3.one * size * (grow ? 1.3f : 1f), seconds);
+            fx.GetComponent<FadeOverLife>().Play(color, seconds);
+            fx.Show(seconds);
+        }
+
+        /// <summary>冒一团慢慢上升、变大、淡去的烟尘。</summary>
+        public static void Smoke(Vector3 position, int count, Color color, float spread = 1f)
+        {
+            Init();
+            if (smoke == null)
+            {
+                var go = new GameObject("VFX_Smoke");
+                smoke = go.AddComponent<ParticleSystem>();
+                smoke.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+                var main = smoke.main;
+                main.loop = true;
+                main.playOnAwake = false;
+                main.simulationSpace = ParticleSystemSimulationSpace.World;
+                main.startSpeed = 0f;
+                main.maxParticles = 400;
+                var emission = smoke.emission;
+                emission.rateOverTime = 0f;
+                var shape = smoke.shape;
+                shape.enabled = false;
+                var grow = smoke.sizeOverLifetime;
+                grow.enabled = true;
+                grow.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 1.6f));
+                var fade = smoke.colorOverLifetime;
+                fade.enabled = true;
+                var gradient = new Gradient();
+                gradient.SetKeys(
+                    new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                    new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.15f), new GradientAlphaKey(0f, 1f) });
+                fade.color = gradient;
+                var renderer = go.GetComponent<ParticleSystemRenderer>();
+                renderer.sharedMaterial = smokeMaterial;
+                smoke.Play();
+            }
+
+            var p = new ParticleSystem.EmitParams { startColor = color };
+            for (int i = 0; i < count; i++)
+            {
+                Vector2 o = Random.insideUnitCircle * spread;
+                p.position = position + new Vector3(o.x, Random.Range(0.2f, 0.8f), o.y);
+                p.velocity = new Vector3(o.x * 0.4f, Random.Range(0.6f, 1.3f), o.y * 0.4f);
+                p.startSize = Random.Range(1.2f, 2.2f) * Mathf.Max(0.6f, spread);
+                p.startLifetime = Random.Range(1.1f, 1.8f);
+                p.rotation = Random.Range(0f, 360f);
+                p.angularVelocity = Random.Range(-40f, 40f);
+                smoke.Emit(p, 1);
+            }
+        }
+
         // ---------------- 工具 ----------------
 
         static GameObject CreateFlatObject(string name, Material material)
@@ -241,6 +334,13 @@ namespace CuteSurvivors
             go.AddComponent<FadeOverLife>();
             return go;
         }
+    }
+
+    /// <summary>绕竖直轴慢慢转（魔法阵用）。</summary>
+    public class Spin : MonoBehaviour
+    {
+        public float degreesPerSecond = 90f;
+        void Update() => transform.Rotate(0f, degreesPerSecond * Time.deltaTime, 0f, Space.World);
     }
 
     /// <summary>闪光点光源：瞬间亮起再快速熄灭，结束后自己隐藏回池。</summary>

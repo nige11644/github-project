@@ -67,6 +67,8 @@ namespace CuteSurvivors
             if (enemy.IsElite || enemy.IsBoss)
             {
                 HitStop.Do(enemy.IsBoss ? 0.15f : 0.07f);
+                Vfx.Smoke(enemy.transform.position, enemy.IsBoss ? 14 : 5, new Color(0.3f, 0.28f, 0.3f, 0.55f), enemy.IsBoss ? 2.5f : 1f);
+                Vfx.ImpactFlash(enemy.transform.position, enemy.IsBoss ? 5f : 2.5f, new Color(1f, 0.85f, 0.5f));
                 CameraFollow.Shake(enemy.IsBoss ? 0.5f : 0.2f, 0.2f);
             }
             Sfx.Death();

@@ -12,6 +12,9 @@ namespace CuteSurvivors
     public static partial class Vfx
     {
         static Material dotMaterial, ringMaterial, solidMaterial, alphaMaterial;
+        // Kenney 贴图材质（没有贴图时退回代码画的）
+        static Material sparkMaterial, slashMaterial, magicMaterial, impactMaterial, electricMaterial, smokeMaterial;
+        static bool hasSlashTexture;
         static Texture2D dotTexture, ringTexture;
         static Mesh arcMesh, quadMesh;
         static ParticleSystem sparks;
@@ -64,18 +67,32 @@ namespace CuteSurvivors
 
             dotTexture = MakeDotTexture(64);
             ringTexture = MakeRingTexture(128);
+            var lib = VfxLibrary.Load();
+            Texture2D Pick(Texture2D kenney, Texture2D fallback) => kenney != null ? kenney : fallback;
+
             dotMaterial = WithTexture(template, dotTexture, "VFX_Dot");
-            ringMaterial = WithTexture(template, ringTexture, "VFX_Ring");
+            ringMaterial = WithTexture(template, Pick(lib != null ? lib.ring : null, ringTexture), "VFX_Ring");
+            sparkMaterial = WithTexture(template, Pick(lib != null ? lib.spark : null, dotTexture), "VFX_Spark");
+            magicMaterial = WithTexture(template, Pick(lib != null ? lib.magicCircle : null, ringTexture), "VFX_Magic");
+            impactMaterial = WithTexture(template, Pick(lib != null ? lib.impact : null, dotTexture), "VFX_Impact");
+            electricMaterial = WithTexture(template, Pick(lib != null ? lib.electric : null, dotTexture), "VFX_Electric");
+            hasSlashTexture = lib != null && lib.slash != null;
+            slashMaterial = hasSlashTexture ? WithTexture(template, lib.slash, "VFX_Slash") : null;
             solidMaterial = WithTexture(template, Texture2D.whiteTexture, "VFX_Solid");
 
             // 半透明（非叠加）版本：能把地面压暗，用于焦痕、裂痕。
-            alphaMaterial = WithTexture(template, dotTexture, "VFX_AlphaDot");
+            alphaMaterial = WithTexture(template, Pick(lib != null ? lib.scorch : null, dotTexture), "VFX_AlphaScorch");
             alphaMaterial.SetFloat("_Blend", 0f);
             alphaMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
             alphaMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
             alphaMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
             alphaMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
             alphaMaterial.renderQueue = (int)RenderQueue.Transparent - 10;
+
+            smokeMaterial = new Material(alphaMaterial) { name = "VFX_Smoke" };
+            smokeMaterial.mainTexture = Pick(lib != null ? lib.smoke : null, dotTexture);
+            if (smokeMaterial.HasProperty("_BaseMap")) smokeMaterial.SetTexture("_BaseMap", smokeMaterial.mainTexture);
+            smokeMaterial.renderQueue = (int)RenderQueue.Transparent;
         }
 
         static Material WithTexture(Material template, Texture texture, string name)
@@ -160,7 +177,7 @@ namespace CuteSurvivors
             shrink.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.2f));
 
             var renderer = go.GetComponent<ParticleSystemRenderer>();
-            renderer.sharedMaterial = dotMaterial;
+            renderer.sharedMaterial = sparkMaterial;
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
 
             sparks.Play();
@@ -232,14 +249,24 @@ namespace CuteSurvivors
             if (arcs == null) arcs = new EffectPool(CreateArcObject);
             TimedHide fx = arcs.Get();
             fx.transform.position = position;
-            fx.transform.rotation = Quaternion.LookRotation(direction);
-            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 0.75f, Vector3.one * radius * 1.05f, duration);
+            if (hasSlashTexture)
+            {
+                // Kenney 月牙贴图：月牙鼓起的一侧朝攻击方向，贴图边长约为半径的 2.6 倍
+                fx.transform.rotation = Quaternion.LookRotation(-direction);
+                fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 2.1f, Vector3.one * radius * 2.7f, duration);
+            }
+            else
+            {
+                fx.transform.rotation = Quaternion.LookRotation(direction);
+                fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 0.75f, Vector3.one * radius * 1.05f, duration);
+            }
             fx.GetComponent<FadeOverLife>().Play(color, duration);
             fx.Show(duration);
         }
 
         static GameObject CreateArcObject()
         {
+            if (hasSlashTexture) return CreateFlatObject("VFX_Slash", slashMaterial);
             if (arcMesh == null) arcMesh = BuildArcMesh(130f, 0.45f, 1f, 24);
             var go = new GameObject("VFX_SlashArc");
             go.AddComponent<MeshFilter>().sharedMesh = arcMesh;
@@ -316,6 +343,7 @@ namespace CuteSurvivors
 
             Burst(target + Vector3.up * 0.2f, color, 14, 6f, 0.25f, 0.35f, true);
             Flash(target + Vector3.up * 1.5f, color, 7f, 4f, 0.15f);
+            GroundDecal(ref electrics, "VFX_Electric", electricMaterial, target, 1.8f, color, 0.18f, false);
         }
 
         /// <summary>一道直线光束（箭雨落下的箭影等），很快消失。</summary>

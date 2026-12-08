@@ -229,6 +229,7 @@ namespace CuteSurvivors
         {
             health.GrantGrace(1.2f);
             visual?.ForceAttack(PlayerVisual.Raise);
+            Vfx.MagicCircle(transform.position, 4f, color, 0.6f);
             Later(0.25f, () =>
             {
                 Vector3 at = transform.position;
@@ -236,6 +237,8 @@ namespace CuteSurvivors
                 Vfx.Flash(at + Vector3.up * 2f, color, 14f, 7f, 0.35f);
                 Vfx.Scorch(at, 4.5f, new Color(0.1f, 0.07f, 0.04f, 0.65f), 5f);
                 Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 22, 6f);
+                Vfx.ImpactFlash(at, 5f, color, 0.3f);
+                Vfx.Smoke(at, 10, new Color(0.35f, 0.32f, 0.3f, 0.55f), 2.5f);
                 for (int i = 0; i < 12; i++)
                 {
                     Vector3 dir = Quaternion.Euler(0f, i * 30f + Random.Range(-8f, 8f), 0f) * Vector3.forward;
@@ -285,6 +288,7 @@ namespace CuteSurvivors
             float[] radii = { 2.2f, 4.1f, 6f };
             Color ice = new Color(0.72f, 0.9f, 1f);
             Vfx.Flash(at + Vector3.up * 1.5f, color, 9f, 3f, 0.25f);
+            Vfx.MagicCircle(at, 2.8f, color, 0.9f);
 
             for (int k = 0; k < radii.Length; k++)
             {
@@ -315,6 +319,7 @@ namespace CuteSurvivors
         void MeteorShower(Color color)
         {
             visual?.ForceAttack(PlayerVisual.Raise);
+            Vfx.MagicCircle(transform.position, 2.5f, color, 3f);
             var targets = new List<Enemy>();
             for (int i = 0; i < 14; i++)
             {
@@ -379,6 +384,8 @@ namespace CuteSurvivors
                 Vfx.Ring(target, color, 0.5f, radius, 0.35f);
                 Vfx.Burst(target + Vector3.up * 0.3f, color, 30, 8f, 0.3f, 0.6f, true);
                 Vfx.Debris(target, new Color(0.36f, 0.3f, 0.27f), 10, 4f);
+                Vfx.ImpactFlash(target, radius, color);
+                Vfx.Smoke(target, 5, new Color(0.25f, 0.22f, 0.22f, 0.6f), 1.2f);
                 Vfx.Scorch(target, radius * 0.85f, new Color(0.08f, 0.05f, 0.04f, 0.7f), 4f);
                 DamageArea(target, radius, Power(85f), 9f);
                 CameraFollow.Shake(0.22f, 0.15f);
@@ -418,6 +425,7 @@ namespace CuteSurvivors
             }
             center.y = 0f;
             rain = new ArrowRain { center = center, radius = 5.5f, endsAt = Time.time + 4f, damage = Power(16f) };
+            Vfx.MagicCircle(center, 5.5f, color, 4f);
             rainColor = color;
         }
 

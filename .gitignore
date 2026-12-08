@@ -82,3 +82,9 @@ sysinfo.txt
 
 # 下载的素材压缩包，不上传
 _downloads/
+
+# Kenney 特效包里用不到的部分（黑底版本、示例包），只提交透明版贴图
+FarmGame/My project/Assets/Art/Kenney/PNG (Black background)/
+FarmGame/My project/Assets/Art/Kenney/PNG (Black background).meta
+FarmGame/My project/Assets/Art/Kenney/Unity samples/
+FarmGame/My project/Assets/Art/Kenney/Unity samples.meta
