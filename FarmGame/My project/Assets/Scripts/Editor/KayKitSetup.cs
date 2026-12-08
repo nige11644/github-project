@@ -68,6 +68,8 @@ namespace CuteSurvivors.EditorTools
                 var library = LoadOrCreateLibrary();
                 library.worldScale = worldScale;
                 library.heroController = hero;
+                // 游侠拿回旋镖，用徒手格斗的备战待机（两手抬在身前），比通用待机自然
+                library.rangerIdle = Clip(clips, missing, "Melee_Unarmed_Idle", "Idle_B");
                 library.skeletonController = skeleton;
                 library.characters.Clear();
 
