@@ -69,7 +69,12 @@ namespace CuteSurvivors
         Poi activePoi;
         int chestsOpened, itemsBought;
         bool placed;
-        GUIStyle title, text, small, label, center;
+        GUIStyle title, text, small, label, center, cardTitle, button, key, price;
+        float panelOpened;
+
+        /// <summary>小地图底边（虚拟坐标），HUD 把击杀/魂火画在它下面。</summary>
+        public static float MinimapBottom => MapTop + MapSize;
+        const float MapTop = 54f, MapSize = 190f;
 
         static readonly Dictionary<Kind, Color> Colors = new Dictionary<Kind, Color>
         {
@@ -613,15 +618,20 @@ namespace CuteSurvivors
             var gm = GameManager.Instance;
             if (gm == null || gm.Current == GameManager.State.CharacterSelect || gm.Player == null) return;
             EnsureStyles();
+            UiKit.Begin();
             GUI.depth = -5;
 
-            if (gm.IsPlaying || gm.Current == GameManager.State.Shop) DrawLabels(gm);
-            DrawMinimap(gm);
+            bool overlay = gm.Current == GameManager.State.LevelUp || gm.Current == GameManager.State.Paused ||
+                           gm.Current == GameManager.State.GameOver || gm.Current == GameManager.State.Victory;
+            if (gm.IsPlaying) DrawLabels(gm);
+            if (!overlay) DrawMinimap(gm);
             if (gm.Current == GameManager.State.Shop)
             {
+                if (panelOpened <= 0f) panelOpened = Time.unscaledTime;
                 if (panel == Panel.Altar) DrawAltar();
                 else if (panel == Panel.Shop) DrawShop();
             }
+            else panelOpened = 0f;
         }
 
         void DrawLabels(GameManager gm)
@@ -629,16 +639,30 @@ namespace CuteSurvivors
             Camera cam = Camera.main;
             if (cam == null) return;
             Vector3 player = gm.Player.position;
+            float k = UiKit.Scale;
             foreach (var poi in pois)
             {
-                if (Vector3.Distance(player, poi.position) > 16f) continue;
+                float dist = Vector3.Distance(player, poi.position);
+                if (dist > 16f) continue;
                 Vector3 screen = cam.WorldToScreenPoint(poi.position + Vector3.up * 3.2f);
                 if (screen.z < 0f) continue;
-                string hint = poi.used ? "（已使用）" : Hint(poi);
-                var rect = new Rect(screen.x - 160f, Screen.height - screen.y - 24f, 320f, 48f);
-                Color c = Colors[poi.kind];
-                label.normal.textColor = poi.used ? Color.gray : c;
-                GUI.Label(rect, $"{Names[poi.kind]}\n<size=14><color=#DDDDDD>{hint}</color></size>", label);
+                Vector2 p = new Vector2(screen.x / k, (Screen.height - screen.y) / k);
+                float alpha = Mathf.Clamp01((16f - dist) / 3f);
+                string hint = poi.used ? "已使用" : Hint(poi);
+                Color c = poi.used ? new Color(0.6f, 0.6f, 0.6f) : Colors[poi.kind];
+
+                float w = Mathf.Max(label.CalcSize(new GUIContent(Names[poi.kind])).x,
+                                    small.CalcSize(new GUIContent(hint)).x) + 40f;
+                Rect r = new Rect(p.x - w / 2f, p.y - 40f, w, 66f);
+                Color old = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                UiKit.Panel(r, UiKit.Plum, 16f);
+                UiKit.Flat(new Rect(r.x + 12, r.y + 8, 8, 8), c, 4f);
+                UiKit.Text(new Rect(r.x, r.y + 4, r.width, 30), Names[poi.kind], label, c, 2f);
+                UiKit.Text(new Rect(r.x, r.y + 34, r.width, 24), hint, small, new Color(1f, 1f, 1f, 0.85f), 1.5f);
+                // 小三角指向地点
+                UiKit.Flat(new Rect(p.x - 7, r.yMax - 4, 14, 10), UiKit.Ink, 4f);
+                GUI.color = old;
             }
         }
 
@@ -654,115 +678,139 @@ namespace CuteSurvivors
             }
         }
 
+        float PanelPop => UiKit.EaseOutBack((Time.unscaledTime - panelOpened) / 0.3f);
+
+        void Ribbon(Rect r, string text, Color color)
+        {
+            UiKit.Panel(r, color, 24f);
+            UiKit.Text(r, text, title, Color.white, 3f);
+        }
+
+        /// <summary>羊皮纸道具卡（祭坛和商店共用）。</summary>
+        void ItemCard(Rect card, PlayerItems.ItemDef item, string name, string footer, bool dim, int index)
+        {
+            bool hover = !dim && card.Contains(Event.current.mousePosition);
+            Color frame = dim ? new Color(0.5f, 0.48f, 0.52f) : (hover ? Color.Lerp(item.color, Color.white, 0.25f) : item.color);
+            UiKit.BeginPop(card.center, PanelPop * (hover ? 1.04f : 1f));
+            UiKit.Panel(card, frame, 22f);
+            Rect inner = new Rect(card.x + 10, card.y + 10, card.width - 20, card.height - 20);
+            UiKit.Panel(inner, dim ? new Color(0.75f, 0.72f, 0.7f) : UiKit.Parchment, 16f, false);
+            Rect icon = new Rect(card.center.x - 42, inner.y + 16, 84, 84);
+            UiKit.Circle(icon, dim ? Color.gray : item.color);
+            UiKit.Text(icon, UiKit.Glyph(item.name), title, Color.white, 2.5f);
+            UiKit.Text(new Rect(inner.x, icon.yMax + 10, inner.width, 36), name, cardTitle, UiKit.Brown, 0f);
+            GUI.Label(new Rect(inner.x + 16, icon.yMax + 50, inner.width - 32, 60), $"每层：{item.perStack}", text);
+            UiKit.Text(new Rect(inner.x, inner.yMax - 70, inner.width, 30), footer, price, Color.white, 2f);
+            UiKit.KeyCap(new Rect(card.center.x - 18, card.yMax - 22, 36, 34), (index + 1).ToString(), key);
+            UiKit.EndPop();
+        }
+
         void DrawAltar()
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.5f));
-            GUI.Label(new Rect(0, Screen.height * 0.2f, Screen.width, 50), "祭坛：选择一份赐福", title);
-            float w = 260, h = 170, gap = 30, x = Screen.width / 2f - w - gap / 2f, y = Screen.height * 0.2f + 70;
+            UiKit.Fill(new Rect(0, 0, UiKit.W, UiKit.H), new Color(0.05f, 0.02f, 0.08f, 0.62f));
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.5f));
+            float W = UiKit.W, H = UiKit.H;
+            Ribbon(new Rect(W / 2f - 240, H * 0.14f, 480, 76), "祭坛：选择一份赐福", Colors[Kind.Altar]);
+
+            float w = 290, h = 340, gap = 40, x = W / 2f - w - gap / 2f, y = H * 0.14f + 120;
             for (int i = 0; i < 2; i++)
             {
                 var item = altarChoices[i];
                 if (item == null) continue;
                 Rect card = new Rect(x + i * (w + gap), y, w, h);
-                if (GUI.Button(card, GUIContent.none)) { ChooseAltar(i); return; }
-                Fill(new Rect(card.x, card.y, card.width, 8), item.color);
-                GUI.Label(new Rect(card.x + 16, card.y + 20, w - 32, 34), $"{item.name} ×2", title);
-                GUI.Label(new Rect(card.x + 16, card.y + 64, w - 32, 60), $"每层：{item.perStack}", text);
-                GUI.Label(new Rect(card.x, card.y + h - 32, w, 24), $"按 {i + 1}", center);
+                ItemCard(card, item, $"{item.name} ×2", "免费 · 两层", false, i);
+                if (GUI.Button(card, GUIContent.none, GUIStyle.none)) { ChooseAltar(i); return; }
             }
-            GUI.Label(new Rect(0, y + h + 20, Screen.width, 24), "Esc / E 放弃（祭坛会消失）", center);
+            if (UiKit.Button(new Rect(W / 2f - 150, y + h + 40, 300, 56), "放弃  Esc / E", new Color(0.55f, 0.5f, 0.6f), button))
+                ClosePanel();
         }
 
         void DrawShop()
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.5f));
-            GUI.Label(new Rect(0, Screen.height * 0.16f, Screen.width, 50), $"骷髅商人      <color=#70F0FF>魂火 {RunWallet.Souls}</color>", title);
-            float w = 230, h = 180, gap = 24, total = w * 3 + gap * 2;
-            float x = Screen.width / 2f - total / 2f, y = Screen.height * 0.16f + 70;
+            UiKit.Fill(new Rect(0, 0, UiKit.W, UiKit.H), new Color(0.05f, 0.02f, 0.08f, 0.62f));
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.5f));
+            float W = UiKit.W, H = UiKit.H;
+            Ribbon(new Rect(W / 2f - 200, H * 0.12f, 400, 76), "骷髅商人", Colors[Kind.Merchant]);
+
+            // 魂火余额
+            Rect wallet = new Rect(W / 2f - 110, H * 0.12f + 92, 220, 46);
+            UiKit.Panel(wallet, UiKit.Plum, 16f);
+            UiKit.Circle(new Rect(wallet.x - 8, wallet.y - 4, 54, 54), UiKit.Soul);
+            UiKit.Text(new Rect(wallet.x - 8, wallet.y - 4, 54, 54), "魂", label, UiKit.Ink, 0f);
+            UiKit.Text(new Rect(wallet.x + 40, wallet.y, wallet.width - 50, wallet.height), $"{RunWallet.Souls}", title, UiKit.Soul, 2.5f);
+
+            float w = 270, h = 340, gap = 30, total = w * 3 + gap * 2;
+            float x = W / 2f - total / 2f, y = wallet.yMax + 30;
             for (int i = 0; i < offers.Count; i++)
             {
                 Offer o = offers[i];
                 Rect card = new Rect(x + i * (w + gap), y, w, h);
-                GUI.enabled = !o.sold;
-                if (GUI.Button(card, GUIContent.none)) Buy(i);
-                GUI.enabled = true;
-                Fill(new Rect(card.x, card.y, card.width, 8), o.sold ? Color.gray : o.item.color);
-                GUI.Label(new Rect(card.x + 14, card.y + 18, w - 28, 34), o.item.name, title);
-                GUI.Label(new Rect(card.x + 14, card.y + 60, w - 28, 60), $"每层：{o.item.perStack}", text);
-                GUI.Label(new Rect(card.x, card.y + h - 34, w, 26),
-                    o.sold ? "已售出" : $"<color=#70F0FF>{o.price} 魂火</color>   按 {i + 1}", center);
+                bool afford = RunWallet.Souls >= o.price;
+                string footer = o.sold ? "已售出" : afford ? $"<color=#70F0FF>{o.price} 魂火</color>" : $"<color=#FF8080>{o.price} 魂火</color>";
+                ItemCard(card, o.item, o.item.name, footer, o.sold, i);
+                if (!o.sold && GUI.Button(card, GUIContent.none, GUIStyle.none)) Buy(i);
             }
 
-            float by = y + h + 24, bw = 220, bh = 40, bx = Screen.width / 2f - bw * 1.5f - 20;
-            if (GUI.Button(new Rect(bx, by, bw, bh), $"回复一半生命（4）  {healPrice} 魂火")) BuyHeal();
-            if (GUI.Button(new Rect(bx + bw + 20, by, bw, bh), $"刷新货架（R）  {rerollPrice} 魂火")) Reroll();
-            if (GUI.Button(new Rect(bx + (bw + 20) * 2, by, bw, bh), "离开（Esc / E）")) ClosePanel();
+            float by = y + h + 40, bw = 290, bh = 58, bx = W / 2f - bw * 1.5f - 24;
+            if (UiKit.Button(new Rect(bx, by, bw, bh), $"回血一半  4 · {healPrice} 魂火", UiKit.Hp, button)) BuyHeal();
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), $"刷新货架  R · {rerollPrice} 魂火", new Color(0.4f, 0.62f, 0.95f), button)) Reroll();
+            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "离开  Esc / E", new Color(0.55f, 0.5f, 0.6f), button)) ClosePanel();
         }
 
-        /// <summary>右上角小地图：场地边框、地点图标（没去过显示「?」）、主角、精英和 Boss。</summary>
+        /// <summary>右上角小地图：圆角面板、地点圆点（没去过显示「?」）、主角箭头、Boss。</summary>
         void DrawMinimap(GameManager gm)
         {
-            const float size = 170f, worldHalf = 100f;
-            Rect map = new Rect(Screen.width - size - 16f, 30f, size, size);
-            Fill(new Rect(map.x - 2, map.y - 2, map.width + 4, map.height + 4), new Color(0f, 0f, 0f, 0.7f));
-            Fill(map, new Color(0.12f, 0.1f, 0.14f, 0.75f));
+            const float worldHalf = 100f;
+            float size = MapSize;
+            Rect frame = new Rect(UiKit.W - size - 14f, MapTop, size, size);
+            UiKit.Panel(frame, UiKit.Plum, 22f);
+            Rect map = new Rect(frame.x + 10, frame.y + 10, size - 20, size - 20);
+            UiKit.Flat(map, new Color(0.16f, 0.13f, 0.2f), 14f);
+            // 场地中心的小圈和十字路
+            UiKit.Flat(new Rect(map.center.x - 1, map.y + 6, 2, map.height - 12), new Color(1f, 1f, 1f, 0.07f), 1f);
+            UiKit.Flat(new Rect(map.x + 6, map.center.y - 1, map.width - 12, 2), new Color(1f, 1f, 1f, 0.07f), 1f);
 
+            float inner = map.width;
             Vector2 ToMap(Vector3 w) => new Vector2(
-                map.x + (w.x / worldHalf * 0.5f + 0.5f) * size,
-                map.y + (0.5f - w.z / worldHalf * 0.5f) * size);
+                map.x + Mathf.Clamp01(w.x / worldHalf * 0.5f + 0.5f) * inner,
+                map.y + Mathf.Clamp01(0.5f - w.z / worldHalf * 0.5f) * inner);
 
             foreach (var poi in pois)
             {
                 Vector2 p = ToMap(poi.position);
                 if (!poi.discovered)
                 {
-                    GUI.Label(new Rect(p.x - 8, p.y - 10, 16, 20), "?", small);
+                    UiKit.Text(new Rect(p.x - 10, p.y - 12, 20, 24), "?", small, new Color(1f, 1f, 1f, 0.6f), 1.5f);
                     continue;
                 }
                 Color c = poi.used ? new Color(0.45f, 0.45f, 0.45f) : Colors[poi.kind];
-                Fill(new Rect(p.x - 5, p.y - 5, 10, 10), Color.black);
-                Fill(new Rect(p.x - 4, p.y - 4, 8, 8), c);
+                UiKit.Circle(new Rect(p.x - 8, p.y - 8, 16, 16), c, false);
             }
 
-            // 精英和 Boss
             var enemies = EnemyManager.Instance;
             if (enemies != null && enemies.Boss != null && enemies.Boss.IsAlive)
             {
                 Vector2 b = ToMap(enemies.Boss.transform.position);
-                Fill(new Rect(b.x - 6, b.y - 6, 12, 12), new Color(1f, 0.15f, 0.15f));
+                float pulse = 1f + 0.25f * Mathf.Sin(Time.unscaledTime * 8f);
+                UiKit.Circle(new Rect(b.x - 10 * pulse, b.y - 10 * pulse, 20 * pulse, 20 * pulse), new Color(1f, 0.2f, 0.25f), false);
             }
 
             Vector2 me = ToMap(gm.Player.position);
-            Fill(new Rect(me.x - 4, me.y - 4, 8, 8), Color.black);
-            Fill(new Rect(me.x - 3, me.y - 3, 6, 6), Color.white);
+            UiKit.Circle(new Rect(me.x - 8, me.y - 8, 16, 16), Color.white, false);
         }
 
         void EnsureStyles()
         {
             if (title != null) return;
-            title = Make(24, TextAnchor.MiddleLeft, FontStyle.Bold);
-            title.alignment = TextAnchor.MiddleCenter;
-            text = Make(17, TextAnchor.UpperLeft, FontStyle.Normal);
-            text.wordWrap = true;
-            small = Make(14, TextAnchor.MiddleCenter, FontStyle.Bold);
-            small.normal.textColor = new Color(0.8f, 0.8f, 0.85f);
-            label = Make(18, TextAnchor.MiddleCenter, FontStyle.Bold);
-            center = Make(16, TextAnchor.MiddleCenter, FontStyle.Normal);
-        }
-
-        static GUIStyle Make(int size, TextAnchor anchor, FontStyle fontStyle)
-        {
-            var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = fontStyle, richText = true };
-            style.normal.textColor = Color.white;
-            return style;
-        }
-
-        static void Fill(Rect rect, Color color)
-        {
-            Color old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = old;
+            title = UiKit.Style(32, TextAnchor.MiddleCenter, Color.white);
+            text = UiKit.Style(18, TextAnchor.UpperCenter, UiKit.Brown, false, true);
+            small = UiKit.Style(15, TextAnchor.MiddleCenter, Color.white);
+            label = UiKit.Style(21, TextAnchor.MiddleCenter, Color.white);
+            center = UiKit.Style(17, TextAnchor.MiddleCenter, Color.white);
+            cardTitle = UiKit.Style(26, TextAnchor.MiddleCenter, UiKit.Brown);
+            button = UiKit.Style(21, TextAnchor.MiddleCenter, Color.white);
+            key = UiKit.Style(18, TextAnchor.MiddleCenter, UiKit.Ink);
+            price = UiKit.Style(22, TextAnchor.MiddleCenter, Color.white);
         }
     }
 }

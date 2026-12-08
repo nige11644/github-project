@@ -14,7 +14,8 @@ namespace CuteSurvivors
         enum Panel { Characters, Shop, Settings }
 
         Panel panel = Panel.Characters;
-        GUIStyle title, subtitle, label, small, cardTitle, cardText, cardTextDim, button, coins;
+        GUIStyle title, subtitle, label, small, cardTitle, cardText, glyph, button, coins, key;
+        float openedAt = -1f;
         bool stylesReady;
 
         void Start()
@@ -71,17 +72,30 @@ namespace CuteSurvivors
 
         void OnGUI()
         {
-            if (!Visible) return;
+            if (!Visible) { openedAt = -1f; return; }
+            if (openedAt < 0f) openedAt = Time.unscaledTime;
             EnsureStyles();
+            UiKit.Begin();
             GUI.depth = -10; // 画在最上面
+            float W = UiKit.W, H = UiKit.H;
 
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0.05f, 0.04f, 0.08f, 0.82f));
-            GUI.Label(new Rect(0, 30, Screen.width, 60), "Cute Survivors", title);
-            GUI.Label(new Rect(0, 86, Screen.width, 28), "骷髅地牢 · 坚持 10 分钟，打败骷髅王", subtitle);
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.07f, 0.04f, 0.1f, 0.78f));
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.7f));
+
+            // 标题：大号描边字，轻轻上下浮动
+            float bob = Mathf.Sin(Time.unscaledTime * 1.6f) * 4f;
+            UiKit.BeginPop(new Vector2(W / 2f, 80), UiKit.EaseOutBack((Time.unscaledTime - openedAt) / 0.45f));
+            UiKit.Text(new Rect(0, 34 + bob, W, 90), "Cute Survivors", title, UiKit.Gold, 5f);
+            UiKit.EndPop();
+            UiKit.Text(new Rect(0, 124, W, 30), "骷髅墓地 · 坚持 10 分钟，打败骷髅王", subtitle, new Color(1f, 1f, 1f, 0.8f), 2f);
 
             var save = SaveManager.Instance;
             int coinCount = save != null ? save.Data.coins : 0;
-            GUI.Label(new Rect(Screen.width - 240, 20, 220, 32), $"金币 {coinCount}", coins);
+            Rect wallet = new Rect(W - 230, 26, 200, 50);
+            UiKit.Panel(wallet, UiKit.Plum, 18f);
+            UiKit.Circle(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), UiKit.Gold);
+            UiKit.Text(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), "金", glyph, Color.white, 2f);
+            UiKit.Text(new Rect(wallet.x + 50, wallet.y, wallet.width - 64, wallet.height), coinCount.ToString(), coins, UiKit.Gold, 2.5f);
 
             switch (panel)
             {
@@ -98,58 +112,87 @@ namespace CuteSurvivors
             var um = UpgradeManager.Instance;
             if (um == null || um.Content == null) return;
             List<CharacterData> characters = um.Content.characters;
+            float W = UiKit.W;
 
-            float cardW = 250, cardH = 370, gap = 24;
+            float cardW = 320, cardH = 520, gap = 36;
             float totalW = characters.Count * cardW + Mathf.Max(0, characters.Count - 1) * gap;
-            float x0 = (Screen.width - totalW) / 2f;
-            float y0 = 140;
+            float x0 = (W - totalW) / 2f;
+            float y0 = 180;
+            float t = Time.unscaledTime - openedAt;
 
             for (int i = 0; i < characters.Count; i++)
             {
                 CharacterData c = characters[i];
                 bool unlocked = save == null || save.IsUnlocked(c);
                 Rect card = new Rect(x0 + i * (cardW + gap), y0, cardW, cardH);
+                float appear = UiKit.EaseOutBack((t - 0.15f - i * 0.08f) / 0.35f);
+                if (appear <= 0.01f) continue;
+                bool hover = unlocked && card.Contains(Event.current.mousePosition);
+                Rect shown = new Rect(card.x, card.y + (hover ? -12f : 0f) + (1f - appear) * 50f, card.width, card.height);
+                Color heroColor = unlocked ? c.color : new Color(0.5f, 0.48f, 0.52f);
 
-                GUI.enabled = unlocked;
-                if (GUI.Button(card, GUIContent.none)) Pick(i);
-                GUI.enabled = true;
+                UiKit.BeginPop(shown.center, Mathf.Lerp(0.5f, hover ? 1.04f : 1f, appear));
+                if (hover) UiKit.Glow(new Rect(shown.x - 70, shown.y - 70, shown.width + 140, shown.height + 140),
+                                      new Color(heroColor.r, heroColor.g, heroColor.b, 0.5f));
+                UiKit.Panel(shown, hover ? Color.Lerp(heroColor, Color.white, 0.2f) : heroColor, 26f);
+                Rect inner = new Rect(shown.x + 10, shown.y + 96, shown.width - 20, shown.height - 106);
+                UiKit.Panel(inner, unlocked ? UiKit.Parchment : new Color(0.78f, 0.75f, 0.74f), 20f, false);
 
-                Fill(new Rect(card.x, card.y, card.width, 8), unlocked ? c.color : Color.gray);
-                Swatch(new Rect(card.x + 16, card.y + 26, 40, 40), unlocked ? c.color : Color.gray);
-                GUI.Label(new Rect(card.x + 66, card.y + 26, card.width - 74, 40), c.displayName, cardTitle);
+                // 头像压在卡片顶部
+                Rect portrait = new Rect(shown.center.x - 62, shown.y + 14, 124, 124);
+                UiKit.Circle(portrait, heroColor);
+                UiKit.Text(portrait, unlocked ? UiKit.Glyph(c.displayName) : "?", title, Color.white, 4f);
 
-                var style = unlocked ? cardText : cardTextDim;
-                float y = card.y + 80;
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 44), c.description, style);
-                y += 52;
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"特点：{c.traitText}", style);
-                y += 26;
+                float y = portrait.yMax + 6;
+                UiKit.Text(new Rect(inner.x, y, inner.width, 40), c.displayName, cardTitle, UiKit.Brown, 0f);
+                y += 44;
+                GUI.Label(new Rect(inner.x + 18, y, inner.width - 36, 50), c.description, cardText);
+                y += 58;
                 string start = c.startingWeapon != null ? c.startingWeapon.displayName : "-";
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"初始武器：{start}", style);
-                y += 26;
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 44), $"专属：{ExclusiveNames(um.Content, c)}", style);
-                y += 48;
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"技能 Q：{HeroSkills.Skill(c.id).name}", style);
-                y += 24;
-                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"大招 R：{HeroSkills.Ultimate(c.id).name}", style);
+                y = InfoRow(inner, y, "特点", c.traitText);
+                y = InfoRow(inner, y, "武器", start);
+                y = InfoRow(inner, y, "专属", ExclusiveNames(um.Content, c));
+                y = InfoRow(inner, y, "技能 Q", HeroSkills.Skill(c.id).name);
+                InfoRow(inner, y, "大招 R", HeroSkills.Ultimate(c.id).name);
 
-                string footer = unlocked ? $"按 {i + 1} 开始" : $"未解锁 · {save.UnlockProgress(c)}";
-                GUI.Label(new Rect(card.x, card.y + cardH - 34, card.width, 24), footer, unlocked ? label : cardTextDim);
+                if (unlocked)
+                {
+                    UiKit.KeyCap(new Rect(shown.center.x - 18, shown.yMax - 26, 36, 36), (i + 1).ToString(), key);
+                }
+                else
+                {
+                    Rect lockRect = new Rect(inner.x + 16, inner.yMax - 52, inner.width - 32, 40);
+                    UiKit.Panel(lockRect, UiKit.Plum, 14f, false);
+                    UiKit.Text(lockRect, $"未解锁 · {save.UnlockProgress(c)}", small, Color.white, 1.5f);
+                }
+                UiKit.EndPop();
+
+                if (unlocked && appear > 0.9f && GUI.Button(card, GUIContent.none, GUIStyle.none)) Pick(i);
             }
 
-            float by = y0 + cardH + 30;
-            float bw = 160, bh = 40;
-            float bx = Screen.width / 2f - (bw * 3 + 20 * 2) / 2f;
-            if (GUI.Button(new Rect(bx, by, bw, bh), "强化（U）", button)) panel = Panel.Shop;
-            if (GUI.Button(new Rect(bx + bw + 20, by, bw, bh), "设置（S）", button)) panel = Panel.Settings;
-            if (GUI.Button(new Rect(bx + (bw + 20) * 2, by, bw, bh), "退出（Esc）", button)) Quit();
+            float by = y0 + cardH + 40;
+            float bw = 210, bh = 60;
+            float bx = W / 2f - (bw * 3 + 24 * 2) / 2f;
+            if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Gold, button)) panel = Panel.Shop;
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", new Color(0.45f, 0.62f, 1f), button)) panel = Panel.Settings;
+            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", new Color(0.55f, 0.5f, 0.6f), button)) Quit();
 
             if (save != null)
             {
                 int best = Mathf.FloorToInt(save.Data.bestTime);
-                GUI.Label(new Rect(0, by + bh + 16, Screen.width, 24),
-                    $"最长存活 {best / 60:00}:{best % 60:00}    通关 {save.Data.wins} 次    累计击杀 {save.Data.totalKills}", subtitle);
+                UiKit.Text(new Rect(0, by + bh + 24, W, 28),
+                    $"最长存活 {best / 60:00}:{best % 60:00}     通关 {save.Data.wins} 次     累计击杀 {save.Data.totalKills}",
+                    subtitle, new Color(1f, 1f, 1f, 0.75f), 2f);
             }
+        }
+
+        float InfoRow(Rect inner, float y, string name, string value)
+        {
+            Rect tag = new Rect(inner.x + 16, y + 2, 70, 26);
+            UiKit.Panel(tag, new Color(0.85f, 0.72f, 0.55f), 10f, false);
+            UiKit.Text(tag, name, small, Color.white, 1.5f);
+            GUI.Label(new Rect(tag.xMax + 10, y, inner.xMax - tag.xMax - 26, 30), value, label);
+            return y + 34;
         }
 
         static string ExclusiveNames(ContentDatabase content, CharacterData character)
@@ -164,36 +207,38 @@ namespace CuteSurvivors
 
         void DrawShop(SaveManager save)
         {
-            GUI.Label(new Rect(0, 130, Screen.width, 32), "局外强化（永久生效，每局开始时加上）", subtitle);
+            float W = UiKit.W;
+            Rect ribbon = new Rect(W / 2f - 220, 170, 440, 66);
+            UiKit.Panel(ribbon, UiKit.Gold, 22f);
+            UiKit.Text(ribbon, "局外强化", cardTitle, Color.white, 2.5f);
+            UiKit.Text(new Rect(0, ribbon.yMax + 8, W, 26), "永久生效，每局开始时加上", subtitle, new Color(1f, 1f, 1f, 0.75f), 2f);
             if (save == null) return;
 
-            float w = Mathf.Min(620, Screen.width - 40), rowH = 56;
-            float x = (Screen.width - w) / 2f, y = 175;
+            float w = Mathf.Min(760, W - 40), rowH = 72;
+            float x = (W - w) / 2f, y = ribbon.yMax + 50;
             foreach (var m in MetaUpgrades.All)
             {
                 int level = save.GetMetaLevel(m.id);
-                Rect row = new Rect(x, y, w, rowH - 8);
-                Fill(row, new Color(1f, 1f, 1f, 0.06f));
+                Rect row = new Rect(x, y, w, rowH - 10);
+                UiKit.Panel(row, UiKit.Plum, 16f);
 
-                GUI.Label(new Rect(row.x + 14, row.y + 2, 160, 24), m.displayName, label);
-                GUI.Label(new Rect(row.x + 14, row.y + 24, 200, 22), $"当前：{m.Describe(level)}", small);
+                UiKit.Text(new Rect(row.x + 22, row.y + 4, 220, 30), m.displayName, button, Color.white, 2f);
+                UiKit.Text(new Rect(row.x + 22, row.y + 32, 260, 24), $"当前：{m.Describe(level)}", small, new Color(1f, 1f, 1f, 0.7f), 0f);
 
-                // 等级小方块
                 for (int i = 0; i < m.maxLevel; i++)
-                    Fill(new Rect(row.x + 220 + i * 22, row.y + 16, 16, 16),
-                         i < level ? new Color(1f, 0.8f, 0.3f) : new Color(1f, 1f, 1f, 0.15f));
+                    UiKit.Circle(new Rect(row.x + 270 + i * 26, row.y + 20, 22, 22),
+                                 i < level ? UiKit.Gold : new Color(0.3f, 0.25f, 0.36f), false);
 
                 bool maxed = level >= m.maxLevel;
                 int cost = m.CostForNext(level);
-                GUI.enabled = !maxed && save.Data.coins >= cost;
-                string text = maxed ? "已满级" : $"升级  {cost} 金币";
-                if (GUI.Button(new Rect(row.xMax - 170, row.y + 6, 156, 34), text, button) && save.TryBuyMeta(m))
+                string text = maxed ? "已满级" : $"升级 · {cost} 金币";
+                if (UiKit.Button(new Rect(row.xMax - 200, row.y + 9, 184, 44), text, UiKit.Green, small,
+                                 !maxed && save.Data.coins >= cost) && save.TryBuyMeta(m))
                     Sfx.Chest();
-                GUI.enabled = true;
                 y += rowH;
             }
 
-            if (GUI.Button(new Rect(Screen.width / 2f - 80, y + 16, 160, 40), "返回（Esc）", button))
+            if (UiKit.Button(new Rect(W / 2f - 110, y + 20, 220, 58), "返回  Esc", new Color(0.55f, 0.5f, 0.6f), button))
                 panel = Panel.Characters;
         }
 
@@ -201,29 +246,33 @@ namespace CuteSurvivors
 
         void DrawSettings(SaveManager save)
         {
-            GUI.Label(new Rect(0, 130, Screen.width, 32), "设置", subtitle);
+            float W = UiKit.W;
+            Rect box = new Rect(W / 2f - 280, 200, 560, 340);
+            UiKit.Panel(box, UiKit.Plum, 28f);
+            Rect ribbon = new Rect(box.center.x - 120, box.y - 32, 240, 64);
+            UiKit.Panel(ribbon, new Color(0.45f, 0.62f, 1f), 22f);
+            UiKit.Text(ribbon, "设置", cardTitle, Color.white, 2.5f);
             if (save == null) return;
 
-            float w = 420, x = (Screen.width - w) / 2f, y = 190;
-            GUI.Label(new Rect(x, y, 120, 30), "音量", label);
-            float volume = GUI.HorizontalSlider(new Rect(x + 120, y + 10, 220, 20), save.Data.volume, 0f, 1f);
-            GUI.Label(new Rect(x + 350, y, 70, 30), $"{volume * 100f:0}%", label);
+            float x = box.x + 50, w = box.width - 100, y = box.y + 60;
+            UiKit.Text(new Rect(x, y, w, 30), $"音量  {save.Data.volume * 100f:0}%", button, Color.white, 2f);
+            float volume = UiKit.Slider(new Rect(x + 10, y + 40, w - 20, 40), save.Data.volume, UiKit.Gold);
             if (!Mathf.Approximately(volume, save.Data.volume))
             {
                 save.Data.volume = volume;
                 Sfx.SetVolume(volume);
             }
 
-            y += 50;
-            bool fullscreen = GUI.Toggle(new Rect(x, y, 300, 30), save.Data.fullscreen, "  全屏（打包后的游戏里生效）");
-            if (fullscreen != save.Data.fullscreen)
+            y += 110;
+            string fs = save.Data.fullscreen ? "全屏：开" : "全屏：关";
+            if (UiKit.Button(new Rect(x, y, w, 54), fs, save.Data.fullscreen ? UiKit.Green : new Color(0.55f, 0.5f, 0.6f), button))
             {
-                save.Data.fullscreen = fullscreen;
-                Screen.fullScreen = fullscreen;
+                save.Data.fullscreen = !save.Data.fullscreen;
+                Screen.fullScreen = save.Data.fullscreen;
             }
+            UiKit.Text(new Rect(x, y + 60, w, 24), "（打包后的游戏里生效）", small, new Color(1f, 1f, 1f, 0.6f), 0f);
 
-            y += 60;
-            if (GUI.Button(new Rect(Screen.width / 2f - 80, y, 160, 40), "保存并返回（Esc）", button))
+            if (UiKit.Button(new Rect(box.center.x - 130, box.yMax - 30, 260, 60), "保存并返回  Esc", UiKit.Green, button))
             {
                 save.Save();
                 panel = Panel.Characters;
@@ -232,42 +281,20 @@ namespace CuteSurvivors
 
         // ---------------- 工具 ----------------
 
-        static void Fill(Rect rect, Color color)
-        {
-            Color old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
-            GUI.color = old;
-        }
-
-        static void Swatch(Rect rect, Color color)
-        {
-            Fill(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), new Color(0f, 0f, 0f, 0.8f));
-            Fill(rect, color);
-        }
-
         void EnsureStyles()
         {
             if (stylesReady) return;
             stylesReady = true;
-            title = Make(48, TextAnchor.MiddleCenter, FontStyle.Bold, new Color(1f, 0.9f, 0.55f));
-            subtitle = Make(18, TextAnchor.MiddleCenter, FontStyle.Normal, new Color(1f, 1f, 1f, 0.8f));
-            label = Make(18, TextAnchor.MiddleCenter, FontStyle.Bold, Color.white);
-            small = Make(15, TextAnchor.MiddleLeft, FontStyle.Normal, new Color(1f, 1f, 1f, 0.75f));
-            cardTitle = Make(26, TextAnchor.MiddleLeft, FontStyle.Bold, Color.white);
-            cardText = Make(15, TextAnchor.UpperLeft, FontStyle.Normal, Color.white);
-            cardText.wordWrap = true;
-            cardTextDim = Make(15, TextAnchor.UpperLeft, FontStyle.Normal, new Color(1f, 1f, 1f, 0.45f));
-            cardTextDim.wordWrap = true;
-            coins = Make(22, TextAnchor.MiddleRight, FontStyle.Bold, new Color(1f, 0.85f, 0.3f));
-            button = new GUIStyle(GUI.skin.button) { fontSize = 17 };
-        }
-
-        static GUIStyle Make(int size, TextAnchor anchor, FontStyle fontStyle, Color color)
-        {
-            var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = fontStyle };
-            style.normal.textColor = color;
-            return style;
+            title = UiKit.Style(72, TextAnchor.MiddleCenter, UiKit.Gold);
+            subtitle = UiKit.Style(21, TextAnchor.MiddleCenter, Color.white);
+            label = UiKit.Style(18, TextAnchor.MiddleLeft, UiKit.Brown);
+            small = UiKit.Style(16, TextAnchor.MiddleCenter, Color.white);
+            cardTitle = UiKit.Style(32, TextAnchor.MiddleCenter, UiKit.Brown);
+            cardText = UiKit.Style(17, TextAnchor.UpperCenter, UiKit.Brown, false, true);
+            glyph = UiKit.Style(26, TextAnchor.MiddleCenter, Color.white);
+            coins = UiKit.Style(28, TextAnchor.MiddleRight, UiKit.Gold);
+            button = UiKit.Style(22, TextAnchor.MiddleCenter, Color.white);
+            key = UiKit.Style(18, TextAnchor.MiddleCenter, UiKit.Ink);
         }
     }
 }

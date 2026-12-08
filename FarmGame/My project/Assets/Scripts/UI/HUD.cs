@@ -1,30 +1,51 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace CuteSurvivors
 {
     /// <summary>
-    /// 原型阶段的界面（用 Unity 的 IMGUI 直接画，不用搭 Canvas）：
-    /// 顶部经验条和等级、计时、生命、击杀、武器和被动列表、升级三选一面板、失败面板。
-    /// 阶段 4 会换成正式的 UGUI 界面。
+    /// 局内界面（IMGUI 画，风格见 UiKit：粗描边、糖果色、描边文字，配合 KayKit 卡通模型）。
+    /// 布局参考同类热门游戏（Vampire Survivors / Megabonk / Ravenswatch / Halls of Torment）：
+    ///   顶部：等级徽章 + 经验条，中间计时，Boss 血条
+    ///   左上：武器、被动、道具图标格
+    ///   右上：小地图（PoiManager 画）+ 击杀 / 魂火 / 诅咒
+    ///   左下：头像 + 大血条（掉血有残影）+ 暴击/幸运
+    ///   下方中间：冲刺 / 技能 / 大招，转圈冷却
+    ///   主角脚下一条小血条
+    ///   升级三选一卡片、暂停、结算
     /// </summary>
     public class HUD : MonoBehaviour
     {
-        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast, rightSmall, smallRight;
+        GUIStyle tiny, small, smallCenter, smallRight, normal, normalCenter, normalRight, big, huge, timer,
+                 cardTitle, cardText, cardBadge, glyph, glyphBig, button, key, toastStyle;
         bool stylesReady;
 
         static string toastText;
-        static float toastUntil;
+        static float toastUntil, toastStart;
         const float ToastSeconds = 2.5f;
+
+        static float hurtUntil;
+        const float HurtFlashSeconds = 0.25f;
+
+        float hpGhost = 1f;                 // 血条残影
+        GameManager.State lastState;
+        float stateSince;                   // 进入当前界面状态的时间（弹出动画用）
+        string tooltip;                     // 鼠标悬停的图标说明
 
         /// <summary>在屏幕上方中间短暂显示一句提示，如「宝箱：挥砍 Lv 2 → 3」。</summary>
         public static void Toast(string message)
         {
             toastText = message;
+            toastStart = Time.unscaledTime;
             toastUntil = Time.unscaledTime + ToastSeconds;
         }
 
+        /// <summary>主角受伤时屏幕四周闪一下红。</summary>
+        public static void FlashHurt() => hurtUntil = Time.unscaledTime + HurtFlashSeconds;
+
         void OnEnable() => GameManager.Restarted += ClearToast;
         void OnDisable() => GameManager.Restarted -= ClearToast;
+
         static void ClearToast()
         {
             toastUntil = 0f;
@@ -36,22 +57,45 @@ namespace CuteSurvivors
             var gm = GameManager.Instance;
             if (gm == null) return;
             EnsureStyles();
-            DrawToastOnly(gm);
-            if (gm.Current == GameManager.State.CharacterSelect) return; // 主菜单由 MainMenu 画
+            UiKit.Begin();
 
+            if (gm.Current != lastState)
+            {
+                lastState = gm.Current;
+                stateSince = Time.unscaledTime;
+            }
+
+            if (gm.Current == GameManager.State.CharacterSelect)
+            {
+                GUI.depth = -20; // 主菜单上也要能看到「解锁新角色」之类的提示
+                DrawToast();
+                return;
+            }
+
+            tooltip = null;
+            DrawHurtFlash();
+            DrawWorldHealth(gm);
             DrawTopBar(gm);
             DrawBossBar();
-            DrawStatus(gm);
             DrawInventory();
+            DrawCounters();
+            DrawPlayerPanel(gm);
             DrawSkillBar(gm);
             DrawToast();
-            DrawHurtFlash();
+            DrawTooltip();
 
             if (gm.Current == GameManager.State.LevelUp) DrawLevelUp();
             else if (gm.Current == GameManager.State.Paused) DrawPause(gm);
-            else if (gm.Current == GameManager.State.GameOver) DrawResult(gm, "你倒下了！");
-            else if (gm.Current == GameManager.State.Victory) DrawResult(gm, "胜利！");
+            else if (gm.Current == GameManager.State.GameOver) DrawResult(gm, false);
+            else if (gm.Current == GameManager.State.Victory) DrawResult(gm, true);
         }
+
+        float W => UiKit.W;
+        float H => UiKit.H;
+
+        // ==================================================================
+        // 顶部：等级 + 经验条 + 计时 + Boss
+        // ==================================================================
 
         void DrawTopBar(GameManager gm)
         {
@@ -59,14 +103,21 @@ namespace CuteSurvivors
             float progress = exp != null ? exp.Progress : 0f;
             int level = exp != null ? exp.Level : 1;
 
-            Rect bar = new Rect(0, 0, Screen.width, 22);
-            Fill(bar, new Color(0f, 0f, 0f, 0.6f));
-            Fill(new Rect(0, 0, Screen.width * progress, 22), new Color(0.35f, 0.75f, 1f));
-            GUI.Label(new Rect(Screen.width - 120, 0, 110, 22), $"Lv {level}", label);
+            // 经验条（左边被等级徽章压住一点，像挂在徽章上）
+            float barX = 52f, barRight = W - 14f;
+            UiKit.Bar(new Rect(barX, 16, barRight - barX, 26), progress, UiKit.Xp);
 
+            Rect badge = new Rect(10, 6, 68, 68);
+            UiKit.Circle(badge, new Color(0.35f, 0.75f, 1f));
+            UiKit.Text(new Rect(badge.x, badge.y + 9, badge.width, 18), "等级", tiny, Color.white, 1.5f);
+            UiKit.Text(new Rect(badge.x, badge.y + 24, badge.width, 36), level.ToString(), big, Color.white, 2.5f);
+
+            // 计时
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
-            GUI.Label(new Rect(0, 24, Screen.width, 32), $"{minutes:00}:{seconds:00}", title);
+            Rect pill = new Rect(W / 2f - 92, 50, 184, 60);
+            UiKit.Panel(pill, UiKit.Plum, 22f);
+            UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.96f, 0.86f), 3f);
         }
 
         void DrawBossBar()
@@ -74,254 +125,191 @@ namespace CuteSurvivors
             var boss = EnemyManager.Instance != null ? EnemyManager.Instance.Boss : null;
             if (boss == null || !boss.IsAlive) return;
 
-            float width = Screen.width * 0.4f;
-            Rect back = new Rect((Screen.width - width) / 2f, 58, width, 20);
-            Fill(back, new Color(0f, 0f, 0f, 0.7f));
-            Fill(new Rect(back.x, back.y, back.width * Mathf.Clamp01(boss.Health / boss.MaxHealth), back.height),
-                 new Color(0.7f, 0.25f, 0.85f));
-            GUI.Label(new Rect(back.x, back.y - 1, back.width, 22), boss.Data.displayName, labelCenter);
+            float width = Mathf.Min(680f, W * 0.45f);
+            Rect bar = new Rect((W - width) / 2f, 126, width, 34);
+            UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth), new Color(0.78f, 0.32f, 0.95f));
+            // 两边的骷髅角标
+            UiKit.Circle(new Rect(bar.x - 26, bar.y - 9, 52, 52), new Color(0.85f, 0.82f, 0.78f));
+            UiKit.Text(new Rect(bar.x - 26, bar.y - 9, 52, 52), "王", normalCenter, UiKit.Ink, 0f);
+            UiKit.Text(new Rect(bar.x, bar.y, bar.width, bar.height), boss.Data.displayName, normalCenter, Color.white, 2f);
         }
 
-        static float hurtUntil;
-        const float HurtFlashSeconds = 0.25f;
-
-        /// <summary>主角受伤时屏幕四周闪一下红。</summary>
-        public static void FlashHurt() => hurtUntil = Time.unscaledTime + HurtFlashSeconds;
-
-        void DrawHurtFlash()
-        {
-            float left = hurtUntil - Time.unscaledTime;
-            if (left <= 0f) return;
-            if (Event.current.type != EventType.Repaint) return;
-            float k = left / HurtFlashSeconds;
-            Color old = GUI.color;
-            GUI.color = new Color(0.85f, 0.05f, 0.08f, 0.55f * k * k);
-            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), HurtVignette, ScaleMode.StretchToFill, true);
-            GUI.color = old;
-        }
-
-        static Texture2D hurtVignette;
-
-        /// <summary>中间透明、四周渐变发红的软边贴图，受伤时整屏铺一张。</summary>
-        static Texture2D HurtVignette
-        {
-            get
-            {
-                if (hurtVignette != null) return hurtVignette;
-                const int size = 64;
-                hurtVignette = new Texture2D(size, size, TextureFormat.RGBA32, false)
-                {
-                    wrapMode = TextureWrapMode.Clamp,
-                    filterMode = FilterMode.Bilinear,
-                    hideFlags = HideFlags.HideAndDontSave
-                };
-                var pixels = new Color[size * size];
-                for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                {
-                    float u = (x + 0.5f) / size * 2f - 1f;
-                    float v = (y + 0.5f) / size * 2f - 1f;
-                    // 方圆之间的距离，让四角和四边都能红起来
-                    float d = Mathf.Pow(Mathf.Pow(Mathf.Abs(u), 4f) + Mathf.Pow(Mathf.Abs(v), 4f), 0.25f);
-                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.05f, d));
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
-                }
-                hurtVignette.SetPixels(pixels);
-                hurtVignette.Apply();
-                return hurtVignette;
-            }
-        }
-
-        void DrawToast()
-        {
-            if (string.IsNullOrEmpty(toastText) || Time.unscaledTime >= toastUntil) return;
-            float alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.5f);
-            Rect rect = new Rect(0, Screen.height * 0.22f, Screen.width, 40);
-            Color old = GUI.color;
-            GUI.color = new Color(1f, 1f, 1f, alpha);
-            GUI.Label(new Rect(rect.x + 2, rect.y + 2, rect.width, rect.height), $"<color=black>{toastText}</color>", toast);
-            GUI.Label(rect, toastText, toast);
-            GUI.color = old;
-        }
-
-        void DrawStatus(GameManager gm)
-        {
-            var hp = gm.PlayerHealth;
-            float current = hp != null ? hp.Current : 0f;
-            float max = hp != null ? hp.maxHealth : 1f;
-
-            // 左侧一列：生命条、击杀，下面是武器和被动（窗口很窄时也不和中间的计时重叠）。
-            Rect back = new Rect(20, 62, 220, 18);
-            Fill(back, new Color(0f, 0f, 0f, 0.6f));
-            Fill(new Rect(back.x, back.y, back.width * Mathf.Clamp01(current / max), back.height), new Color(0.9f, 0.3f, 0.3f));
-            GUI.Label(new Rect(back.x + 6, back.y - 2, back.width, 22), $"{current:0} / {max:0}", small);
-
-            int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
-            string curse = RunWallet.Curse > 0 ? $"   <color=#C070FF>诅咒 ×{RunWallet.Curse}</color>" : "";
-            GUI.Label(new Rect(20, 84, 320, 24), $"击杀 {kills}   <color=#70F0FF>魂火 {RunWallet.Souls}</color>{curse}", small);
-        }
+        // ==================================================================
+        // 左上：武器 / 被动 / 道具 图标格
+        // ==================================================================
 
         void DrawInventory()
         {
             var um = UpgradeManager.Instance;
             if (um == null) return;
 
-            float y = 112;
+            float x0 = 16f, y = 90f;
+            float x = x0;
+
+            // 武器：大格子
             foreach (var w in um.Weapons)
             {
                 if (w == null || w.Data == null) continue;
-                Swatch(new Rect(20, y + 4, 12, 12), w.Data.color);
-                GUI.Label(new Rect(38, y, 260, 22), $"{w.Data.displayName}  Lv {w.Level}", small);
-                y += 22;
+                Slot(new Rect(x, y, 58, 58), w.Data.color, w.Data.displayName, $"{w.Level}",
+                     $"{w.Data.displayName}  Lv {w.Level}/{w.Data.MaxLevel}", w.Level >= w.Data.MaxLevel);
+                x += 64f;
             }
 
-            if (um.Stats == null) return;
-            y += 6;
-            foreach (var p in um.Stats.Passives)
+            // 被动：小一号
+            if (um.Stats != null && um.Stats.Passives.Count > 0)
             {
-                Swatch(new Rect(20, y + 4, 12, 12), p.color);
-                GUI.Label(new Rect(38, y, 260, 22), $"{p.displayName}  Lv {um.Stats.GetLevel(p)}", small);
-                y += 22;
+                y += 66f;
+                x = x0;
+                foreach (var p in um.Stats.Passives)
+                {
+                    int lv = um.Stats.GetLevel(p);
+                    Slot(new Rect(x, y, 46, 46), p.color, p.displayName, $"{lv}",
+                         $"{p.displayName}  Lv {lv}/{p.maxLevel}\n{p.description}", lv >= p.maxLevel);
+                    x += 52f;
+                }
             }
 
-            // 道具（宝箱里拿到，可无限叠加）
+            // 道具：圆形，右下角写层数，一行最多 8 个
             var items = PlayerItems.Current;
             if (items != null && items.Owned.Count > 0)
             {
-                y += 6;
+                y += 54f;
+                x = x0;
+                int col = 0;
                 foreach (var item in items.Owned)
                 {
-                    Swatch(new Rect(20, y + 4, 12, 12), item.color);
-                    GUI.Label(new Rect(38, y, 260, 22), $"{item.name}  ×{items.Stacks(item)}", small);
-                    y += 22;
+                    Rect r = new Rect(x, y, 40, 40);
+                    UiKit.Circle(r, item.color);
+                    UiKit.Text(r, UiKit.Glyph(item.name), glyph, Color.white, 1.5f);
+                    UiKit.Text(new Rect(r.x + 18, r.y + 24, 26, 18), $"×{items.Stacks(item)}", tiny, UiKit.Gold, 1.5f);
+                    if (r.Contains(Event.current.mousePosition))
+                        tooltip = $"{item.name}  ×{items.Stacks(item)}\n每层：{item.perStack}";
+                    x += 44f;
+                    if (++col % 8 == 0) { x = x0; y += 44f; }
                 }
             }
-
-            y += 6;
-            GUI.Label(new Rect(20, y, 300, 22),
-                $"暴击 {um.Stats.CritChance * 100f:0}%  ×{um.Stats.CritMultiplier:0.#}   幸运 {um.Stats.Luck * 100f:0}%", small);
         }
 
-        void DrawLevelUp()
+        /// <summary>方形图标格：深色底 + 彩色圆形图标 + 名字首字 + 右下角等级。满级金边。</summary>
+        void Slot(Rect r, Color color, string name, string level, string tip, bool maxed)
         {
-            var um = UpgradeManager.Instance;
-            if (um == null) return;
-
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
-            GUI.Label(new Rect(0, Screen.height * 0.18f, Screen.width, 50), "升级！选择一项强化", big);
-
-            var choices = um.Choices;
-            float cardW = 240, cardH = 260, gap = 24;
-            float totalW = choices.Count * cardW + (choices.Count - 1) * gap;
-            float x = (Screen.width - totalW) / 2f;
-            float y = Screen.height * 0.18f + 70;
-
-            for (int i = 0; i < choices.Count; i++)
-            {
-                var option = choices[i];
-                Rect card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
-
-                // 稀有度边框：越稀有边框越粗、越亮，传说还会呼吸闪烁
-                int thick = 2 + (int)option.rarity * 2;
-                Color frame = option.RarityColor;
-                if (option.rarity == UpgradeOption.Rarity.Legendary)
-                    frame = Color.Lerp(frame, Color.white, 0.35f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f));
-                Fill(new Rect(card.x - thick, card.y - thick, card.width + thick * 2, card.height + thick * 2), frame);
-
-                if (GUI.Button(card, GUIContent.none))
-                {
-                    um.Choose(i);
-                    break; // 选项列表已经变了，这一帧不再往下画
-                }
-                Fill(new Rect(card.x, card.y, card.width, 8), option.Color);
-                Color oldColor = cardBadge.normal.textColor;
-                cardBadge.normal.textColor = option.RarityColor;
-                GUI.Label(new Rect(card.x + 16, card.y + 4, card.width - 32, 22), option.RarityName, cardBadge);
-                cardBadge.normal.textColor = oldColor;
-                Swatch(new Rect(card.x + 16, card.y + 26, 36, 36), option.Color);
-                GUI.Label(new Rect(card.x + 62, card.y + 24, card.width - 70, 40), option.Title, cardTitle);
-                GUI.Label(new Rect(card.x + 16, card.y + 70, card.width - 32, 24), option.Badge, cardBadge);
-                GUI.Label(new Rect(card.x + 16, card.y + 100, card.width - 32, 120), option.Description, cardText);
-                GUI.Label(new Rect(card.x, card.y + cardH - 32, card.width, 24), $"按 {i + 1}", labelCenter);
-            }
-
-            Rect reroll = new Rect(Screen.width / 2f - 110, y + cardH + 24, 220, 40);
-            GUI.enabled = um.RerollsLeft > 0;
-            if (GUI.Button(reroll, $"重抽（R）  剩余 {um.RerollsLeft} 次")) um.Reroll();
-            GUI.enabled = true;
+            UiKit.Panel(r, maxed ? UiKit.Gold : UiKit.PlumLight, 12f);
+            Rect icon = new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12);
+            UiKit.Circle(icon, color, false);
+            UiKit.Text(icon, UiKit.Glyph(name), r.width > 50 ? glyphBig : glyph, Color.white, 2f);
+            Rect lv = new Rect(r.xMax - 22, r.yMax - 20, 26, 22);
+            UiKit.Panel(lv, maxed ? UiKit.Gold : UiKit.Ink, 8f, false);
+            UiKit.Text(lv, maxed ? "满" : level, tiny, maxed ? UiKit.Ink : Color.white, 0f);
+            if (r.Contains(Event.current.mousePosition)) tooltip = tip;
         }
 
-        void DrawResult(GameManager gm, string headline)
+        void DrawTooltip()
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
-            var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
+            if (string.IsNullOrEmpty(tooltip)) return;
+            Vector2 m = Event.current.mousePosition;
+            var size = small.CalcSize(new GUIContent(tooltip));
+            float w = Mathf.Min(360f, size.x + 28f);
+            float h = small.CalcHeight(new GUIContent(tooltip), w - 28f) + 20f;
+            Rect r = new Rect(m.x + 18, m.y + 14, w, h);
+            if (r.xMax > W - 8) r.x = m.x - w - 10;
+            if (r.yMax > H - 8) r.y = H - 8 - h;
+            UiKit.Panel(r, UiKit.Plum, 12f);
+            var old = small.wordWrap;
+            small.wordWrap = true;
+            UiKit.Text(new Rect(r.x + 14, r.y + 10, r.width - 28, r.height - 20), tooltip, small, Color.white, 1.5f);
+            small.wordWrap = old;
+        }
+
+        // ==================================================================
+        // 右上（小地图下面）：击杀 / 魂火 / 诅咒
+        // ==================================================================
+
+        void DrawCounters()
+        {
             int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
-            int minutes = (int)(gm.ElapsedTime / 60f);
-            int seconds = (int)(gm.ElapsedTime % 60f);
-
-            float y = Screen.height / 2f - 90;
-            GUI.Label(new Rect(0, y, Screen.width, 50), headline, big);
-            GUI.Label(new Rect(0, y + 60, Screen.width, 30),
-                $"存活 {minutes:00}:{seconds:00}    击杀 {kills}    等级 {(exp != null ? exp.Level : 1)}", labelCenter);
-            int earned = SaveManager.Instance != null ? SaveManager.Instance.LastRunCoins : 0;
-            GUI.Label(new Rect(0, y + 100, Screen.width, 30), $"获得金币 +{earned}", toast);
-
-            // 伤害统计：每个武器/技能/道具打了多少、占多少比例
-            float ty = y + 140;
-            var top = DamageStats.Top(6);
-            if (top.Count > 0 && DamageStats.Total > 0f)
-            {
-                float tw = 420, tx = Screen.width / 2f - tw / 2f;
-                GUI.Label(new Rect(tx, ty, tw, 24), $"伤害统计   总计 {DamageStats.Format(DamageStats.Total)}", small);
-                ty += 26;
-                foreach (var e in top)
-                {
-                    float share = e.damage / DamageStats.Total;
-                    Fill(new Rect(tx, ty + 3, tw, 18), new Color(0f, 0f, 0f, 0.4f));
-                    Fill(new Rect(tx, ty + 3, tw * share, 18), new Color(1f, 0.75f, 0.3f, 0.55f));
-                    GUI.Label(new Rect(tx + 6, ty, tw - 12, 24), e.source, small);
-                    GUI.Label(new Rect(tx + 6, ty, tw - 12, 24), $"{DamageStats.Format(e.damage)}  {share * 100f:0}%", smallRight);
-                    ty += 24;
-                }
-            }
-
-            float bw = 200, bh = 40, bx = Screen.width / 2f - bw - 10, by = Mathf.Max(y + 150, ty + 12);
-            if (GUI.Button(new Rect(bx, by, bw, bh), "再来一局（R）")) gm.Restart(false);
-            if (GUI.Button(new Rect(bx + bw + 20, by, bw, bh), "回到主菜单（C）")) gm.Restart(true);
+            float w = 190f, x = W - w - 14f, y = PoiManager.MinimapBottom + 10f;
+            Counter(new Rect(x, y, w, 38), new Color(0.92f, 0.9f, 0.85f), "骷", "击杀", kills.ToString());
+            Counter(new Rect(x, y + 44, w, 38), UiKit.Soul, "魂", "魂火", RunWallet.Souls.ToString());
+            if (RunWallet.Curse > 0)
+                Counter(new Rect(x, y + 88, w, 38), UiKit.Curse, "咒", "诅咒", $"×{RunWallet.Curse}");
         }
 
-        void DrawPause(GameManager gm)
+        void Counter(Rect r, Color color, string icon, string name, string value)
         {
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.55f));
-            float y = Screen.height / 2f - 90;
-            GUI.Label(new Rect(0, y, Screen.width, 50), "暂停", big);
-
-            float bw = 220, bh = 40, bx = Screen.width / 2f - bw / 2f;
-            if (GUI.Button(new Rect(bx, y + 70, bw, bh), "继续（Esc）")) gm.Resume();
-            if (GUI.Button(new Rect(bx, y + 120, bw, bh), "回到主菜单（这一局不结算）")) gm.Restart(true);
-
-            var save = SaveManager.Instance;
-            if (save == null) return;
-            GUI.Label(new Rect(bx - 40, y + 180, 70, 24), "音量", labelCenter);
-            float volume = GUI.HorizontalSlider(new Rect(bx + 40, y + 188, bw - 40, 20), save.Data.volume, 0f, 1f);
-            if (!Mathf.Approximately(volume, save.Data.volume))
-            {
-                save.Data.volume = volume;
-                Sfx.SetVolume(volume);
-            }
+            UiKit.Panel(r, UiKit.Plum, 14f);
+            Rect ic = new Rect(r.x - 6, r.y - 4, 46, 46);
+            UiKit.Circle(ic, color);
+            UiKit.Text(ic, icon, glyph, UiKit.Ink, 0f);
+            UiKit.Text(new Rect(r.x + 46, r.y, 70, r.height), name, small, new Color(1f, 1f, 1f, 0.7f), 0f);
+            UiKit.Text(new Rect(r.x, r.y, r.width - 14, r.height), $"<b>{value}</b>",
+                       normalRight, color, 2f);
         }
 
-        /// <summary>主菜单上也要能看到「解锁新角色」之类的提示。</summary>
-        void DrawToastOnly(GameManager gm)
+        // ==================================================================
+        // 左下：头像 + 血条
+        // ==================================================================
+
+        void DrawPlayerPanel(GameManager gm)
         {
-            if (gm.Current == GameManager.State.CharacterSelect)
+            var hp = gm.PlayerHealth;
+            float current = hp != null ? hp.Current : 0f;
+            float max = hp != null && hp.maxHealth > 0f ? hp.maxHealth : 1f;
+            float ratio = Mathf.Clamp01(current / max);
+            // 残影：先停一下，再慢慢追上
+            hpGhost = ratio > hpGhost ? ratio : Mathf.MoveTowards(hpGhost, ratio, Time.unscaledDeltaTime * 0.6f);
+
+            var stats = PlayerStats.Current;
+            var character = stats != null ? stats.Character : null;
+            Color heroColor = character != null ? character.color : new Color(0.4f, 0.6f, 1f);
+            string heroName = character != null ? character.displayName : "英雄";
+
+            float y = H - 132f;
+            Rect plate = new Rect(70, y + 22, 400, 92);
+            UiKit.Panel(plate, UiKit.Plum, 20f);
+
+            // 血条
+            bool low = ratio < 0.3f;
+            Color hpColor = low ? Color.Lerp(UiKit.Hp, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 10f)) : UiKit.Hp;
+            Rect bar = new Rect(plate.x + 66, plate.y + 14, plate.width - 82, 34);
+            UiKit.Bar(bar, ratio, hpColor, hpGhost);
+            UiKit.Text(bar, $"{current:0} / {max:0}", normalCenter, Color.white, 2f);
+
+            // 暴击 / 幸运 小字
+            if (stats != null)
             {
-                GUI.depth = -20;
-                DrawToast();
+                UiKit.Text(new Rect(plate.x + 70, plate.y + 54, 320, 28),
+                    $"<color=#FFC84A>暴击 {stats.CritChance * 100f:0}%</color>  ×{stats.CritMultiplier:0.#}     " +
+                    $"<color=#7CE07A>幸运 {stats.Luck * 100f:0}%</color>", small, Color.white, 1.5f);
             }
+
+            // 头像压在面板左边
+            Rect portrait = new Rect(16, y, 116, 116);
+            UiKit.Circle(portrait, heroColor);
+            UiKit.Text(portrait, UiKit.Glyph(heroName), huge, Color.white, 3f);
+            if (hp != null && ratio <= 0.001f)
+                UiKit.Circle(portrait, new Color(0f, 0f, 0f, 0.6f), false);
         }
 
-        /// <summary>屏幕下方中间：冲刺、技能、大招三个格子，带冷却/充能进度。</summary>
+        /// <summary>主角脚下的小血条（视线一直在角色身上，不用看角落）。</summary>
+        void DrawWorldHealth(GameManager gm)
+        {
+            if (gm.Player == null || gm.PlayerHealth == null) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            Vector3 s = cam.WorldToScreenPoint(gm.Player.position - Vector3.up * 0.2f);
+            if (s.z < 0f) return;
+            float k = UiKit.Scale;
+            Vector2 p = new Vector2(s.x / k, (Screen.height - s.y) / k);
+            float ratio = Mathf.Clamp01(gm.PlayerHealth.Current / Mathf.Max(1f, gm.PlayerHealth.maxHealth));
+            Rect r = new Rect(p.x - 34, p.y + 14, 68, 14);
+            UiKit.Flat(r, UiKit.Ink, 7f);
+            UiKit.Flat(new Rect(r.x + 3, r.y + 3, Mathf.Max(8f, (r.width - 6) * ratio), r.height - 6), UiKit.Hp, 4f);
+        }
+
+        // ==================================================================
+        // 下方中间：技能栏
+        // ==================================================================
+
         void DrawSkillBar(GameManager gm)
         {
             if (gm.Player == null) return;
@@ -332,76 +320,313 @@ namespace CuteSurvivors
             var skill = HeroSkills.Skill(skills.HeroId);
             var ult = HeroSkills.Ultimate(skills.HeroId);
 
-            const float w = 120f, h = 64f, gap = 12f;
-            float x = Screen.width / 2f - (w * 3 + gap * 2) / 2f;
-            float y = Screen.height - h - 18f;
-
-            SkillSlot(new Rect(x, y, w, h), "空格", "冲刺", new Color(0.75f, 0.9f, 1f), controller.DashCooldown01, false);
-            SkillSlot(new Rect(x + w + gap, y, w, h), "Q", skill.name, skill.color, skills.SkillCooldown01, false);
-            SkillSlot(new Rect(x + (w + gap) * 2, y, w, h), "R", ult.name, ult.color, 1f - skills.UltimateCharge01, true);
+            float cx = W / 2f, baseY = H - 30f;
+            SkillSlot(new Vector2(cx - 140, baseY), 84, "空格", "冲刺", new Color(0.62f, 0.86f, 1f),
+                      controller.DashCooldown01, controller.DashCooldown01 * controller.dashCooldown, false);
+            SkillSlot(new Vector2(cx, baseY), 100, "Q", skill.name, skill.color,
+                      skills.SkillCooldown01, skills.SkillCooldownSeconds, false);
+            SkillSlot(new Vector2(cx + 150, baseY), 112, "R", ult.name, ult.color,
+                      1f - skills.UltimateCharge01, 0f, true);
         }
 
-        void SkillSlot(Rect rect, string key, string name, Color color, float remaining, bool isCharge)
+        /// <summary>圆形技能格：bottomCenter 是格子底边中点。</summary>
+        void SkillSlot(Vector2 bottomCenter, float size, string keyName, string name, Color color,
+                       float remaining, float seconds, bool isCharge)
         {
             bool ready = remaining <= 0.001f;
-            Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4),
-                 ready ? new Color(color.r, color.g, color.b, 0.9f) : new Color(0f, 0f, 0f, 0.8f));
-            Fill(rect, new Color(0.08f, 0.07f, 0.1f, 0.85f));
+            Rect r = new Rect(bottomCenter.x - size / 2f, bottomCenter.y - size - 22f, size, size);
 
-            // 冷却/充能：从下往上填满
-            float filled = 1f - remaining;
-            Fill(new Rect(rect.x, rect.yMax - rect.height * filled, rect.width, rect.height * filled),
-                 new Color(color.r, color.g, color.b, ready ? 0.45f : 0.22f));
+            if (ready)
+            {
+                float pulse = 0.55f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
+                UiKit.Glow(new Rect(r.x - size * 0.35f, r.y - size * 0.35f, size * 1.7f, size * 1.7f),
+                           new Color(color.r, color.g, color.b, pulse * (isCharge ? 1f : 0.6f)));
+            }
 
-            GUI.Label(new Rect(rect.x + 8, rect.y + 4, rect.width - 16, 22), key, cardBadge);
-            GUI.Label(new Rect(rect.x + 8, rect.y + 28, rect.width - 16, 30), name, label);
-            if (isCharge && !ready)
-                GUI.Label(new Rect(rect.x, rect.y + 4, rect.width - 8, 22), $"{Mathf.RoundToInt(filled * 100f)}%", rightSmall);
+            UiKit.Circle(r, ready ? color : Color.Lerp(color, UiKit.Plum, 0.55f));
+            UiKit.Text(new Rect(r.x - 10, r.y, r.width + 20, r.height), name,
+                       size > 100 ? normalCenter : smallCenter, Color.white, 2f);
+
+            // 冷却 / 充能：扇形暗影
+            UiKit.Pie(r, remaining, new Color(0.06f, 0.03f, 0.09f, 0.62f));
+            if (!ready)
+            {
+                string text = isCharge ? $"{Mathf.RoundToInt((1f - remaining) * 100f)}%" : seconds > 0.05f ? $"{seconds:0.0}" : "";
+                UiKit.Text(new Rect(r.x, r.y + r.height * 0.55f, r.width, r.height * 0.4f), text, normalCenter, Color.white, 2f);
+            }
+            UiKit.Ring(r);
+
+            // 键帽
+            float kw = Mathf.Max(34f, key.CalcSize(new GUIContent(keyName)).x + 18f);
+            UiKit.KeyCap(new Rect(r.center.x - kw / 2f, r.yMax - 12f, kw, 30), keyName, key);
         }
 
-        static void Fill(Rect rect, Color color)
+        // ==================================================================
+        // 提示 / 受伤
+        // ==================================================================
+
+        void DrawToast()
         {
+            if (string.IsNullOrEmpty(toastText) || Time.unscaledTime >= toastUntil) return;
+            float alpha = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.4f);
+            float pop = UiKit.EaseOutBack((Time.unscaledTime - toastStart) / 0.25f);
+            float width = Mathf.Min(W - 80f, toastStyle.CalcSize(new GUIContent(toastText)).x + 70f);
+            Rect r = new Rect(W / 2f - width / 2f, H * 0.2f, width, 58);
+
             Color old = GUI.color;
-            GUI.color = color;
-            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            UiKit.BeginPop(r.center, Mathf.Lerp(0.6f, 1f, pop));
+            UiKit.Panel(r, UiKit.Plum, 24f);
+            UiKit.Text(r, toastText, toastStyle, 2.5f);
+            UiKit.EndPop();
             GUI.color = old;
         }
 
-        static void Swatch(Rect rect, Color color)
+        void DrawHurtFlash()
         {
-            Fill(new Rect(rect.x - 1, rect.y - 1, rect.width + 2, rect.height + 2), new Color(0f, 0f, 0f, 0.8f));
-            Fill(rect, color);
+            float left = hurtUntil - Time.unscaledTime;
+            if (left <= 0f) return;
+            float k = left / HurtFlashSeconds;
+            UiKit.Vignette(new Color(0.85f, 0.05f, 0.08f, 0.55f * k * k));
         }
+
+        // ==================================================================
+        // 升级三选一
+        // ==================================================================
+
+        void DrawLevelUp()
+        {
+            var um = UpgradeManager.Instance;
+            if (um == null) return;
+            float t = Time.unscaledTime - stateSince;
+
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.62f * UiKit.EaseOut(t / 0.2f)));
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.6f));
+
+            // 标题彩带
+            var exp = GameManager.Instance.Player != null ? GameManager.Instance.Player.GetComponent<PlayerExperience>() : null;
+            float titlePop = UiKit.EaseOutBack(t / 0.3f);
+            Rect ribbon = new Rect(W / 2f - 230, H * 0.12f, 460, 76);
+            UiKit.BeginPop(ribbon.center, titlePop);
+            UiKit.Panel(ribbon, UiKit.Gold, 26f);
+            UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), "等级提升！", huge, Color.white, 3f);
+            UiKit.EndPop();
+            if (exp != null)
+                UiKit.Text(new Rect(0, ribbon.yMax + 10, W, 30), $"Lv {exp.Level}   选择一项强化", normalCenter,
+                           new Color(1f, 1f, 1f, 0.85f), 2f);
+
+            var choices = um.Choices;
+            float cardW = 300f, cardH = 430f, gap = 34f;
+            float totalW = choices.Count * cardW + (choices.Count - 1) * gap;
+            float x = (W - totalW) / 2f;
+            float y = ribbon.yMax + 60f;
+
+            for (int i = 0; i < choices.Count; i++)
+            {
+                Rect card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
+                // 依次弹出
+                float appear = UiKit.EaseOutBack((t - 0.1f - i * 0.07f) / 0.32f);
+                if (appear <= 0.01f) continue;
+                bool hover = card.Contains(Event.current.mousePosition);
+                float lift = hover ? -12f : 0f;
+                Rect shown = new Rect(card.x, card.y + lift + (1f - appear) * 60f, card.width, card.height);
+
+                UiKit.BeginPop(shown.center, Mathf.Lerp(0.5f, hover ? 1.04f : 1f, appear));
+                DrawCard(shown, choices[i], i, hover);
+                UiKit.EndPop();
+
+                if (appear > 0.9f && GUI.Button(card, GUIContent.none, GUIStyle.none))
+                {
+                    um.Choose(i);
+                    break; // 选项列表已经变了，这一帧不再往下画
+                }
+            }
+
+            Rect reroll = new Rect(W / 2f - 140, y + cardH + 34, 280, 56);
+            if (UiKit.Button(reroll, $"重抽  R   剩余 {um.RerollsLeft}", new Color(0.4f, 0.62f, 0.95f), button, um.RerollsLeft > 0))
+                um.Reroll();
+        }
+
+        void DrawCard(Rect card, UpgradeOption option, int index, bool hover)
+        {
+            Color rarity = option.RarityColor;
+            int tier = (int)option.rarity;
+
+            // 史诗和传说背后有光
+            if (tier >= 2)
+            {
+                float pulse = tier == 3 ? 0.65f + 0.3f * Mathf.Sin(Time.unscaledTime * 4f) : 0.45f;
+                UiKit.Glow(new Rect(card.x - 90, card.y - 90, card.width + 180, card.height + 180),
+                           new Color(rarity.r, rarity.g, rarity.b, pulse));
+            }
+
+            // 外框是稀有度颜色，里面是羊皮纸
+            UiKit.Panel(card, hover ? Color.Lerp(rarity, Color.white, 0.25f) : rarity, 24f);
+            Rect inner = new Rect(card.x + 10, card.y + 46, card.width - 20, card.height - 56);
+            UiKit.Panel(inner, UiKit.Parchment, 18f, false);
+
+            // 顶部稀有度名
+            UiKit.Text(new Rect(card.x, card.y + 6, card.width, 36), option.RarityName, normalCenter, Color.white, 2f);
+            if (tier == 3) Sparkles(card, rarity);
+
+            // 图标
+            Rect icon = new Rect(card.center.x - 52, inner.y + 18, 104, 104);
+            UiKit.Circle(icon, option.Color);
+            UiKit.Text(icon, UiKit.Glyph(option.Title), huge, Color.white, 3f);
+
+            // 「新！」或等级变化
+            string badge = option.Badge;
+            if (!string.IsNullOrEmpty(badge))
+            {
+                float bw = cardBadge.CalcSize(new GUIContent(badge)).x + 26f;
+                Rect chip = new Rect(card.center.x - bw / 2f, icon.yMax - 10, bw, 30);
+                UiKit.Panel(chip, option.IsNew ? UiKit.Green : UiKit.Gold, 12f, false);
+                UiKit.Text(chip, badge, cardBadge, Color.white, 1.5f);
+            }
+
+            UiKit.Text(new Rect(inner.x + 12, icon.yMax + 26, inner.width - 24, 40), option.Title, cardTitle, UiKit.Brown, 0f);
+            GUI.Label(new Rect(inner.x + 20, icon.yMax + 70, inner.width - 40, 140), option.Description, cardText);
+
+            // 底部按键提示
+            UiKit.KeyCap(new Rect(card.center.x - 18, card.yMax - 26, 36, 34), (index + 1).ToString(), key);
+        }
+
+        void Sparkles(Rect card, Color color)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                float t = Time.unscaledTime * 0.6f + i * 0.37f;
+                float f = t - Mathf.Floor(t);
+                float px = card.x + Mathf.Repeat(i * 97.3f, card.width);
+                float py = card.yMax - f * (card.height + 40f);
+                float s = 18f * Mathf.Sin(f * Mathf.PI);
+                UiKit.Glow(new Rect(px - s, py - s, s * 2f, s * 2f), new Color(1f, 1f, 0.85f, 0.9f));
+            }
+        }
+
+        // ==================================================================
+        // 暂停
+        // ==================================================================
+
+        void DrawPause(GameManager gm)
+        {
+            float t = Time.unscaledTime - stateSince;
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.6f));
+
+            Rect panel = new Rect(W / 2f - 240, H / 2f - 210, 480, 400);
+            UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.25f));
+            UiKit.Panel(panel, UiKit.Plum, 28f);
+            Rect ribbon = new Rect(panel.center.x - 130, panel.y - 32, 260, 66);
+            UiKit.Panel(ribbon, new Color(0.45f, 0.65f, 1f), 22f);
+            UiKit.Text(ribbon, "暂停", huge, Color.white, 3f);
+
+            float bx = panel.x + 60, bw = panel.width - 120;
+            if (UiKit.Button(new Rect(bx, panel.y + 70, bw, 60), "继续  Esc", UiKit.Green, button)) gm.Resume();
+            if (UiKit.Button(new Rect(bx, panel.y + 150, bw, 60), "回到主菜单（不结算）", new Color(0.95f, 0.45f, 0.45f), button))
+                gm.Restart(true);
+
+            var save = SaveManager.Instance;
+            if (save != null)
+            {
+                UiKit.Text(new Rect(bx, panel.y + 240, bw, 30), $"音量  {save.Data.volume * 100f:0}%", normal, Color.white, 2f);
+                float volume = UiKit.Slider(new Rect(bx + 10, panel.y + 280, bw - 20, 40), save.Data.volume, UiKit.Gold);
+                if (!Mathf.Approximately(volume, save.Data.volume))
+                {
+                    save.Data.volume = volume;
+                    Sfx.SetVolume(volume);
+                }
+            }
+            UiKit.EndPop();
+        }
+
+        // ==================================================================
+        // 结算
+        // ==================================================================
+
+        void DrawResult(GameManager gm, bool victory)
+        {
+            float t = Time.unscaledTime - stateSince;
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0.02f, 0.08f, 0.7f * UiKit.EaseOut(t / 0.4f)));
+
+            var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
+            int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
+            int minutes = (int)(gm.ElapsedTime / 60f);
+            int seconds = (int)(gm.ElapsedTime % 60f);
+            int earned = SaveManager.Instance != null ? SaveManager.Instance.LastRunCoins : 0;
+            var top = DamageStats.Top(6);
+
+            float pw = 660f, ph = 250f + top.Count * 34f + 90f;
+            Rect panel = new Rect(W / 2f - pw / 2f, Mathf.Max(90f, H / 2f - ph / 2f), pw, ph);
+            UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.35f));
+            UiKit.Panel(panel, UiKit.Plum, 28f);
+
+            Rect ribbon = new Rect(panel.center.x - 170, panel.y - 38, 340, 76);
+            UiKit.Panel(ribbon, victory ? UiKit.Gold : new Color(0.9f, 0.35f, 0.4f), 26f);
+            UiKit.Text(ribbon, victory ? "胜利！" : "你倒下了", huge, Color.white, 3f);
+
+            // 四个数据块
+            string[] names = { "存活", "击杀", "等级", "金币" };
+            string[] values = { $"{minutes:00}:{seconds:00}", kills.ToString(), (exp != null ? exp.Level : 1).ToString(), $"+{earned}" };
+            Color[] colors = { UiKit.Xp, new Color(0.92f, 0.9f, 0.85f), UiKit.Green, UiKit.Gold };
+            float tw = (pw - 60f - 3 * 14f) / 4f;
+            for (int i = 0; i < 4; i++)
+            {
+                Rect tile = new Rect(panel.x + 30 + i * (tw + 14f), panel.y + 56, tw, 96);
+                UiKit.Panel(tile, UiKit.PlumLight, 16f, false);
+                UiKit.Text(new Rect(tile.x, tile.y + 10, tile.width, 24), names[i], smallCenter, new Color(1f, 1f, 1f, 0.7f), 0f);
+                UiKit.Text(new Rect(tile.x, tile.y + 38, tile.width, 46), values[i], big, colors[i], 2.5f);
+            }
+
+            // 伤害统计
+            float ty = panel.y + 172;
+            if (top.Count > 0 && DamageStats.Total > 0f)
+            {
+                UiKit.Text(new Rect(panel.x + 30, ty, pw - 60, 30),
+                    $"伤害统计   总计 {DamageStats.Format(DamageStats.Total)}", normal, Color.white, 2f);
+                ty += 40;
+                foreach (var e in top)
+                {
+                    float share = e.damage / DamageStats.Total;
+                    Rect row = new Rect(panel.x + 30, ty, pw - 60, 28);
+                    UiKit.Bar(row, share, new Color(1f, 0.68f, 0.3f));
+                    UiKit.Text(new Rect(row.x + 16, row.y, row.width - 32, row.height), e.source, small, Color.white, 1.5f);
+                    UiKit.Text(new Rect(row.x + 16, row.y, row.width - 32, row.height),
+                        $"{DamageStats.Format(e.damage)}  {share * 100f:0}%",
+                        smallRight, Color.white, 1.5f);
+                    ty += 34;
+                }
+            }
+
+            float bw = 250f, by = panel.yMax - 84f;
+            if (UiKit.Button(new Rect(panel.center.x - bw - 12, by, bw, 60), "再来一局  R", UiKit.Green, button)) gm.Restart(false);
+            if (UiKit.Button(new Rect(panel.center.x + 12, by, bw, 60), "主菜单  C", new Color(0.45f, 0.62f, 1f), button)) gm.Restart(true);
+            UiKit.EndPop();
+        }
+
+        // ==================================================================
 
         void EnsureStyles()
         {
             if (stylesReady) return;
             stylesReady = true;
-
-            label = Make(20, TextAnchor.MiddleLeft, FontStyle.Bold);
-            labelCenter = Make(18, TextAnchor.MiddleCenter, FontStyle.Normal);
-            small = Make(16, TextAnchor.MiddleLeft, FontStyle.Normal);
-            small.richText = true;
-            title = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
-            big = Make(40, TextAnchor.MiddleCenter, FontStyle.Bold);
-            cardTitle = Make(24, TextAnchor.MiddleLeft, FontStyle.Bold);
-            cardBadge = Make(16, TextAnchor.MiddleLeft, FontStyle.Bold);
-            cardBadge.normal.textColor = new Color(1f, 0.85f, 0.35f);
-            cardText = Make(17, TextAnchor.UpperLeft, FontStyle.Normal);
-            cardText.wordWrap = true;
-            cardText.richText = true;
-            rightSmall = Make(15, TextAnchor.MiddleRight, FontStyle.Bold);
-            smallRight = Make(16, TextAnchor.MiddleRight, FontStyle.Normal);
-            toast = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
-            toast.richText = true;
-            toast.normal.textColor = new Color(1f, 0.92f, 0.5f);
-        }
-
-        static GUIStyle Make(int size, TextAnchor anchor, FontStyle fontStyle)
-        {
-            var style = new GUIStyle(GUI.skin.label) { fontSize = size, alignment = anchor, fontStyle = fontStyle };
-            style.normal.textColor = Color.white;
-            return style;
+            tiny = UiKit.Style(14, TextAnchor.MiddleCenter, Color.white);
+            small = UiKit.Style(17, TextAnchor.MiddleLeft, Color.white);
+            smallCenter = UiKit.Style(17, TextAnchor.MiddleCenter, Color.white);
+            smallRight = UiKit.Style(17, TextAnchor.MiddleRight, Color.white);
+            normal = UiKit.Style(21, TextAnchor.MiddleLeft, Color.white);
+            normalRight = UiKit.Style(24, TextAnchor.MiddleRight, Color.white);
+            normalCenter = UiKit.Style(21, TextAnchor.MiddleCenter, Color.white);
+            big = UiKit.Style(32, TextAnchor.MiddleCenter, Color.white);
+            huge = UiKit.Style(42, TextAnchor.MiddleCenter, Color.white);
+            timer = UiKit.Style(40, TextAnchor.MiddleCenter, Color.white);
+            glyph = UiKit.Style(20, TextAnchor.MiddleCenter, Color.white);
+            glyphBig = UiKit.Style(26, TextAnchor.MiddleCenter, Color.white);
+            cardTitle = UiKit.Style(30, TextAnchor.MiddleCenter, UiKit.Brown);
+            cardText = UiKit.Style(19, TextAnchor.UpperCenter, UiKit.Brown, false, true);
+            cardBadge = UiKit.Style(17, TextAnchor.MiddleCenter, Color.white);
+            button = UiKit.Style(24, TextAnchor.MiddleCenter, Color.white);
+            key = UiKit.Style(18, TextAnchor.MiddleCenter, UiKit.Ink);
+            toastStyle = UiKit.Style(28, TextAnchor.MiddleCenter, new Color(1f, 0.92f, 0.55f));
         }
     }
 }

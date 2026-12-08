@@ -26,6 +26,7 @@ namespace CuteSurvivors
         public int ultimateKills = 70;
 
         public float SkillCooldown01 => skillCooldownTotal > 0f ? Mathf.Clamp01(skillCooldownLeft / skillCooldownTotal) : 0f;
+        public float SkillCooldownSeconds => Mathf.Max(0f, skillCooldownLeft);
         public float UltimateCharge01 => Mathf.Clamp01((float)ultimateCharge / Mathf.Max(1, ultimateKills));
         public string HeroId => stats != null && stats.Character != null ? stats.Character.id : "mage";
 

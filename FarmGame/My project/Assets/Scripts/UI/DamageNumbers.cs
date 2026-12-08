@@ -120,6 +120,7 @@ namespace CuteSurvivors
                 alignment = TextAnchor.MiddleCenter,
             };
             style.normal.textColor = color;
+            if (UiKit.Font != null) style.font = UiKit.Font; // 和界面用同一套字体
             return style;
         }
     }
