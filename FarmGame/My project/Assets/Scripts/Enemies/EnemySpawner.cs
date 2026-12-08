@@ -8,6 +8,9 @@ namespace CuteSurvivors
     /// </summary>
     public class EnemySpawner : MonoBehaviour
     {
+        [Tooltip("普通刷怪里，有多大比例直接在主角身边从地里钻出来（其余仍在屏幕外刷出）")]
+        [Range(0f, 1f)] public float emergeInViewChance = 0.3f;
+
         public WaveTable Waves { get; private set; }
 
         float[] accumulators = new float[0];
@@ -57,7 +60,9 @@ namespace CuteSurvivors
                         accumulators[i] = 0f;
                         break;
                     }
-                    if (ScreenEdges.RandomOffscreenPoint(Waves.offscreenMargin, out Vector3 p))
+                    if (Random.value < emergeInViewChance && NearPlayerPoint(gm.Player.position, 7f, 13f, out Vector3 near))
+                        SpawnNormal(entry.enemy, near, minutes, false);
+                    else if (ScreenEdges.RandomOffscreenPoint(Waves.offscreenMargin, out Vector3 p))
                         SpawnNormal(entry.enemy, p, minutes, false);
                 }
             }
@@ -74,7 +79,9 @@ namespace CuteSurvivors
             if (!bossSpawned && Waves.eliteEnemy != null && minutes >= nextEliteMinute)
             {
                 nextEliteMinute += Mathf.Max(0.1f, Waves.eliteIntervalMinutes);
-                if (ScreenEdges.RandomOffscreenPoint(Waves.offscreenMargin, out Vector3 p))
+                // 精英在主角附近破土而出，看得见、有压迫感
+                if (NearPlayerPoint(gm.Player.position, 9f, 12f, out Vector3 p) ||
+                    ScreenEdges.RandomOffscreenPoint(Waves.offscreenMargin, out p))
                 {
                     SpawnNormal(Waves.eliteEnemy, p, minutes, true);
                     HUD.Toast("精英出现了！打败它会掉宝箱");
@@ -85,12 +92,27 @@ namespace CuteSurvivors
             if (!bossSpawned && Waves.boss != null && minutes >= Waves.bossMinute)
             {
                 bossSpawned = true;
-                if (!ScreenEdges.PointOnEdge(ScreenEdges.Side.Top, 0.5f, Waves.offscreenMargin, out Vector3 p))
-                    p = gm.Player.position + Vector3.forward * 20f;
+                // Boss 在主角前方不远处从地下钻出来
+                Vector3 p = gm.Player.position + Vector3.forward * 11f;
+                p.x = Mathf.Clamp(p.x, -90f, 90f);
+                p.z = Mathf.Clamp(p.z, -90f, 90f);
                 EnemyData b = Waves.boss;
                 enemies.Spawn(b, p, b.health, b.moveSpeed, b.contactDamage, b.experience);
                 HUD.Toast($"{b.displayName} 出现了！打败它就胜利");
             }
+        }
+
+        /// <summary>主角周围 min~max 米的一个点（在场地内）。</summary>
+        static bool NearPlayerPoint(Vector3 player, float min, float max, out Vector3 point)
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                Vector2 d = Random.insideUnitCircle.normalized * Random.Range(min, max);
+                point = player + new Vector3(d.x, 0f, d.y);
+                if (Mathf.Abs(point.x) < 90f && Mathf.Abs(point.z) < 90f) return true;
+            }
+            point = Vector3.zero;
+            return false;
         }
 
         void SpawnNormal(EnemyData data, Vector3 position, float minutes, bool elite)

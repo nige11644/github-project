@@ -397,6 +397,14 @@ namespace CuteSurvivors.EditorTools
             AddState(sm, "Idle", Clip(clips, missing, "Skeletons_Idle", "Idle_A"));
             sm.defaultState = walk;
 
+            // 从地里爬出来：生成时直接 Play 这个状态，播完自动转走路
+            var spawn = AddState(sm, "Spawn", Clip(clips, missing, "Skeletons_Spawn_Ground", "Skeletons_Awaken_Standing"));
+            spawn.speed = 1.8f;
+            var spawnDone = spawn.AddTransition(walk);
+            spawnDone.hasExitTime = true;
+            spawnDone.exitTime = 0.9f;
+            spawnDone.duration = 0.12f;
+
             Link(walk, cast, 0.05f).AddCondition(AnimatorConditionMode.If, 0f, "Cast");
             var castBack = cast.AddTransition(walk);
             castBack.hasExitTime = true;

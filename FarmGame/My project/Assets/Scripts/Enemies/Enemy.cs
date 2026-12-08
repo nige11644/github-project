@@ -54,6 +54,13 @@ namespace CuteSurvivors
         // 受击时模型一缩一弹
         Transform visual;
         Vector3 visualScale;
+        Vector3 visualPosition;
+
+        // 从地里钻出来
+        static readonly int SpawnHash = Animator.StringToHash("Spawn");
+        float emergeStart, emergeTime, emergeDepth;
+        /// <summary>正在从地里钻出来：不能移动、不能攻击。</summary>
+        public bool IsEmerging => Time.time < emergeStart + emergeTime;
         float punchUntil;
         const float PunchTime = 0.12f;
 
@@ -65,6 +72,7 @@ namespace CuteSurvivors
             {
                 visual = transform.GetChild(0);
                 visualScale = visual.localScale;
+                visualPosition = visual.localPosition;
             }
             animator = GetComponentInChildren<Animator>();
             if (animator != null)
@@ -85,6 +93,40 @@ namespace CuteSurvivors
         }
 
         // ---------- 动画（有 KayKit 模型时才有效） ----------
+
+        /// <summary>
+        /// 从地里钻出来：模型从地下升上来，有爬出动作就播爬出动作；泥土飞溅、扬尘、地上留一个坑。
+        /// 精英和 Boss 钻得更慢、动静更大。
+        /// </summary>
+        internal void Emerge()
+        {
+            emergeStart = Time.time;
+            emergeTime = IsBoss ? 1.6f : IsElite ? 1.1f : 0.8f;
+            bool hasClip = animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, SpawnHash);
+            float height = Mathf.Max(1.2f, Radius * 3.2f);
+            emergeDepth = hasClip ? height * 0.25f : height; // 爬出动作本身就从低处起身，只需再沉一点
+
+            if (hasClip)
+            {
+                animator.Play(SpawnHash, 0, 0f);
+                animator.SetBool(DashHash, false);
+            }
+            else
+            {
+                PlayWalk();
+            }
+            if (visual != null) visual.localPosition = visualPosition + Vector3.down * emergeDepth;
+
+            Vector3 at = transform.position;
+            float size = Mathf.Max(0.8f, Radius * 2.2f);
+            Color dirt = new Color(0.42f, 0.34f, 0.28f);
+            Vfx.Debris(at, dirt, IsBoss ? 30 : IsElite ? 14 : 6, IsBoss ? 6f : 3.5f);
+            Vfx.Smoke(at, IsBoss ? 10 : IsElite ? 5 : 2, new Color(0.45f, 0.4f, 0.36f, 0.5f), size * 0.6f);
+            Vfx.Scorch(at, size, new Color(0.08f, 0.06f, 0.05f, 0.75f), 4f);
+            Sfx.Emerge();
+            if (IsBoss) CameraFollow.Shake(0.5f, 0.6f);
+            else if (IsElite) CameraFollow.Shake(0.15f, 0.25f);
+        }
 
         internal void PlayWalk()
         {
@@ -190,6 +232,14 @@ namespace CuteSurvivors
         internal void Tick()
         {
             if (flashUntil > 0f && Time.time >= flashUntil) SetFlash(false);
+
+            if (visual != null && emergeDepth > 0f)
+            {
+                float t = Mathf.Clamp01((Time.time - emergeStart) / Mathf.Max(0.01f, emergeTime));
+                float eased = 1f - (1f - t) * (1f - t);
+                visual.localPosition = visualPosition + Vector3.down * emergeDepth * (1f - eased);
+                if (t >= 1f) { emergeDepth = 0f; visual.localPosition = visualPosition; }
+            }
 
             if (visual != null && punchUntil > 0f)
             {

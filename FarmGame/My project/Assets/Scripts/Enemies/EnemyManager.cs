@@ -61,8 +61,8 @@ namespace CuteSurvivors
             enemy.listIndex = active.Count;
             active.Add(enemy);
 
-            enemy.PlayWalk();
             if (enemy.IsBoss) Boss = enemy;
+            enemy.Emerge();
             return enemy;
         }
 
@@ -200,6 +200,14 @@ namespace CuteSurvivors
                 toPlayer.y = 0f;
                 float distance = toPlayer.magnitude;
                 Vector3 chase = distance > 0.01f ? toPlayer / distance : Vector3.zero;
+
+                // 还在从地里钻出来：原地不动、不攻击，只转向主角
+                if (e.IsEmerging)
+                {
+                    if (chase != Vector3.zero) t.rotation = Quaternion.LookRotation(chase);
+                    e.Tick();
+                    continue;
+                }
 
                 Vector3 move = Behave(e, chase, distance, pos, dt, now);
                 if (e.slowUntil > now) move *= e.slowFactor;

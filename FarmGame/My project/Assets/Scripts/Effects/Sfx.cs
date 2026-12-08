@@ -22,7 +22,8 @@ namespace CuteSurvivors
         int nextSource;
         AudioClip hitClip, deathClip, pickupClip, levelUpClip, hurtClip, chestClip;
         AudioClip dashClip, skillClip, ultimateClip, boomClip;
-        float lastBoom;
+        float lastBoom, lastEmerge;
+        AudioClip emergeClip;
         float lastHit, lastDeath, lastPickup;
         int pickupCombo;
 
@@ -88,6 +89,20 @@ namespace CuteSurvivors
             });
         }
 
+        void BuildEmergeClip()
+        {
+            var noise = new System.Random(99);
+            float lp = 0f;
+            emergeClip = Make("Emerge", 0.35f, t =>
+            {
+                float n = (float)noise.NextDouble() * 2f - 1f;
+                lp += (n - lp) * 0.25f;
+                float crackle = noise.NextDouble() < 0.04 ? n * 0.6f : 0f;
+                return (lp * 0.9f + crackle + Mathf.Sin(2f * Mathf.PI * Glide(90f, 50f, t, 0.35f)) * 0.4f)
+                       * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.35f));
+            });
+        }
+
         void OnDestroy()
         {
             if (instance == this) instance = null;
@@ -132,6 +147,15 @@ namespace CuteSurvivors
         public static void Dash() => instance?.Play(instance.dashClip, 0.6f, UnityEngine.Random.Range(0.95f, 1.1f));
         public static void Skill() => instance?.Play(instance.skillClip, 0.6f, 1f);
         public static void Ultimate() => instance?.Play(instance.ultimateClip, 0.8f, 1f);
+
+        /// <summary>骷髅破土而出：低沉的土石声。同时冒出很多只时节流。</summary>
+        public static void Emerge()
+        {
+            if (instance == null || Time.unscaledTime - instance.lastEmerge < 0.12f) return;
+            instance.lastEmerge = Time.unscaledTime;
+            if (instance.emergeClip == null) instance.BuildEmergeClip();
+            instance.Play(instance.emergeClip, 0.35f, UnityEngine.Random.Range(0.85f, 1.15f));
+        }
 
         public static void Boom()
         {
