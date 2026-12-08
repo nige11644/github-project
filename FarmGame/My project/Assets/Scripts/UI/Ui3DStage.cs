@@ -404,7 +404,8 @@ namespace CuteSurvivors
             var animator = model.GetComponentInChildren<Animator>();
             if (animator != null)
             {
-                if (library.heroController != null) animator.runtimeAnimatorController = library.heroController;
+                var controller = library.HeroControllerFor(entry);
+                if (controller != null) animator.runtimeAnimatorController = controller;
                 animator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.applyRootMotion = false;

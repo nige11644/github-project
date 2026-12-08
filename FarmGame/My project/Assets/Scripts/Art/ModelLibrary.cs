@@ -22,6 +22,8 @@ namespace CuteSurvivors
             public float scale = 1f;
             [Tooltip("模型朝向修正（度）。如果角色倒着走，改成 180")]
             public float yaw;
+            [Tooltip("这个角色专用的动画控制器（如游侠用拿弓的待机）；为空就用通用的")]
+            public RuntimeAnimatorController controller;
         }
 
         [Header("角色")]
@@ -65,6 +67,10 @@ namespace CuteSurvivors
         static bool looked;
 
         /// <summary>从 Resources 读取模型库，没有就返回 null（继续用几何体）。</summary>
+        /// <summary>角色该用的动画控制器：有专用的用专用的，否则用通用勇者控制器。</summary>
+        public RuntimeAnimatorController HeroControllerFor(Entry entry) =>
+            entry != null && entry.controller != null ? entry.controller : heroController;
+
         public static ModelLibrary Load()
         {
             if (!looked || cached == null)

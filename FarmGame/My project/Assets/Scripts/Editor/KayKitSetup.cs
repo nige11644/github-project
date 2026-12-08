@@ -27,7 +27,8 @@ namespace CuteSurvivors.EditorTools
         static readonly string[] LoopingClips =
         {
             "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B",
-            "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle",
+            "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle", "Ranged_Bow_Idle",
+            "Ranged_Bow_Aiming_Idle",
         };
 
         [MenuItem("CuteSurvivors/设置 KayKit 模型和动画")]
@@ -74,8 +75,11 @@ namespace CuteSurvivors.EditorTools
                              "Adventurers/Accessories/sword_1handed.fbx", "Adventurers/Accessories/shield_round.fbx");
                 AddCharacter(library, "hero_mage", "Adventurers/Mage.fbx", hero, worldScale, 1f,
                              "Adventurers/Accessories/staff.fbx", null);
+                // 游侠：待机换成拿弓的待机（通用待机会把弓横着垂在身前，看起来拿反了）
+                var ranger = BuildOverride($"{Generated}/HeroRanger.overrideController", hero, clips,
+                                           "Idle_A", "Ranged_Bow_Idle", "Ranged_Bow_Aiming_Idle");
                 AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f,
-                             null, "Adventurers/Accessories/bow_withString.fbx");
+                             null, "Adventurers/Accessories/bow_withString.fbx", ranger);
 
                 AddCharacter(library, "skeleton_minion", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 0.9f,
                              "Skeletons/Accessories/Skeleton_Blade.fbx", null);
@@ -469,8 +473,35 @@ namespace CuteSurvivors.EditorTools
 
         // ---------------- 角色预制体 ----------------
 
+        /// <summary>基于通用控制器做一个替换了某个动作的版本（其余状态、参数完全一样）。</summary>
+        static AnimatorOverrideController BuildOverride(string path, AnimatorController baseController,
+                                                        Dictionary<string, AnimationClip> clips, string from, params string[] to)
+        {
+            if (baseController == null || !clips.TryGetValue(from, out var original)) return null;
+            AnimationClip replacement = null;
+            foreach (var name in to)
+                if (clips.TryGetValue(name, out replacement)) break;
+            if (replacement == null)
+            {
+                Debug.LogWarning($"[KayKit 设置] 没找到动作 {string.Join(" / ", to)}，{path} 不生成");
+                return null;
+            }
+
+            var overrides = AssetDatabase.LoadAssetAtPath<AnimatorOverrideController>(path);
+            if (overrides == null)
+            {
+                overrides = new AnimatorOverrideController(baseController);
+                AssetDatabase.CreateAsset(overrides, path);
+            }
+            else overrides.runtimeAnimatorController = baseController;
+            overrides[original] = replacement;
+            EditorUtility.SetDirty(overrides);
+            return overrides;
+        }
+
         static void AddCharacter(ModelLibrary library, string id, string modelPath, AnimatorController controller,
-                                 float worldScale, float relativeScale, string rightHand, string leftHand)
+                                 float worldScale, float relativeScale, string rightHand, string leftHand,
+                                 RuntimeAnimatorController ownController = null)
         {
             var model = AssetDatabase.LoadAssetAtPath<GameObject>($"{Art}/{modelPath}");
             if (model == null)
@@ -488,7 +519,7 @@ namespace CuteSurvivors.EditorTools
 
             var animator = instance.GetComponent<Animator>();
             if (animator == null) animator = instance.AddComponent<Animator>();
-            animator.runtimeAnimatorController = controller;
+            animator.runtimeAnimatorController = ownController != null ? ownController : controller;
             animator.applyRootMotion = false;
             animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
 
@@ -502,6 +533,7 @@ namespace CuteSurvivors.EditorTools
                 prefab = prefab,
                 scale = worldScale * relativeScale,
                 yaw = 0f,
+                controller = ownController,
             });
         }
 

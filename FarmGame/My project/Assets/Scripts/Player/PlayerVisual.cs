@@ -93,8 +93,9 @@ namespace CuteSurvivors
                 model.name = "Model";
                 model.transform.localPosition = new Vector3(0f, -1f, 0f);
                 animator = model.GetComponentInChildren<Animator>();
-                if (animator != null && library.heroController != null)
-                    animator.runtimeAnimatorController = library.heroController;
+                var heroController = library.HeroControllerFor(entry);
+                if (animator != null && heroController != null)
+                    animator.runtimeAnimatorController = heroController;
                 parameters.Clear();
                 hasActionSpeed = false;
                 LoadParameters();
