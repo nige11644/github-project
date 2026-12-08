@@ -9,8 +9,8 @@ namespace CuteSurvivors
     /// 1. 地面：一整块无缝地面，用代码画出泥土的深浅斑块和石板路，不用一格一格的方砖（方砖的倒角会显出网格）。
     /// 2. 路网：中央广场 → 四条弯弯的主路通向四面的拱门，再加一圈环路把它们连起来。路两侧按固定间距立灯柱。
     /// 3. 分区：路网把地图切成「内圈 4 块 + 外圈 4 块」，每块指定一种主题区——
-    ///    整齐的墓园（成排墓碑 + 矮栅栏围起来）、陵墓（朝向广场、左右对称的灯）、
-    ///    南瓜田（成行种植）、林地（成团的树）。同一块区里用同一种墓碑，看起来有秩序而不是杂乱。
+    ///    荒坟地（松散成团、歪斜残破的墓碑，没有围栏）、陵墓（朝向广场、左右对称的灯）、
+    ///    南瓜田（成行种植）、林地（成团的树）。墓碑大致同向但各有偏差，有的歪斜、有的半陷进土里，全图还零星散着孤坟。
     /// 4. 边框：地图四周一圈密林，把围栏藏在树后，画面边缘有纵深；中央广场和路面保持空旷，方便战斗。
     /// 5. 小物件只出现在建筑和路边附近（成组出现），不在空地上满地乱撒。
     /// </summary>
@@ -50,6 +50,7 @@ namespace CuteSurvivors
             BuildRoadDetails();
             BuildPlaza();
             BuildDistricts();
+            ScatterLoneGraves(70);
             BuildTreeBorder(gateAlong);
 
             StaticBatchingUtility.Combine(root.gameObject);
@@ -366,75 +367,81 @@ namespace CuteSurvivors
             }
         }
 
-        /// <summary>整齐的墓园：几块长方形墓地，每块成排同款墓碑，四周矮栅栏，朝路的一面开门，门口一对灯。</summary>
+        /// <summary>
+        /// 荒坟地：几团松散的墓碑群，没有围栏。墓碑大致朝同一个方向但各有偏差，
+        /// 有的歪斜、有的半陷进土里、有的已经碎了，周围零星的蜡烛、骨头和枯树——像被遗弃多年的坟场。
+        /// </summary>
         static void GraveGarden(Vector3 focus, Quaternion facing, float rMin, float rMax, float aFrom, float aTo)
         {
-            int plots = Random.Range(2, 4);
-            for (int p = 0; p < plots; p++)
+            int clusters = Random.Range(3, 6);
+            for (int k = 0; k < clusters; k++)
             {
-                int rows = Random.Range(2, 4), cols = Random.Range(4, 7);
-                const float dx = 2.4f, dz = 3.1f;
-                float w = cols * dx + 1.5f, h = rows * dz + 1.5f;
-                float radius = Mathf.Sqrt(w * w + h * h) * 0.5f;
+                float radius = Random.Range(3.5f, 6f);
                 if (!FindSpot(rMin, rMax, aFrom, aTo, radius, out Vector3 center)) continue;
 
-                // 朝向最近的路口方向（对齐到 90°，保持横平竖直）
-                Vector3 toCenter = -center.normalized;
-                float yaw = Mathf.Round(Mathf.Atan2(toCenter.x, toCenter.z) * Mathf.Rad2Deg / 90f) * 90f;
-                Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
-
-                string[] types = { "grave_A", "grave_B", "gravestone", "gravemarker_A" };
-                string main = types[Random.Range(0, types.Length)];
-                string alt = types[Random.Range(0, types.Length)];
-                for (int r = 0; r < rows; r++)
+                float baseYaw = Random.Range(0f, 360f); // 这一团大致的朝向
+                int count = Random.Range(4, 10);
+                var placed = new List<Vector3>();
+                for (int i = 0; i < count * 3 && placed.Count < count; i++)
                 {
-                    string rowType = r % 2 == 0 ? main : alt;
-                    for (int c = 0; c < cols; c++)
-                    {
-                        Vector3 local = new Vector3((c - (cols - 1) * 0.5f) * dx, 0f, (r - (rows - 1) * 0.5f) * dz);
-                        string type = Random.value < 0.08f ? "grave_A_destroyed" : rowType;
-                        Put(type, center, rot, local, Random.Range(-2f, 2f));
-                        if (Random.value < 0.1f)
-                            Put(Pick("candle", "candle_melted", "pumpkin_orange_small"), center, rot, local + new Vector3(0.8f, 0f, -0.7f), Random.Range(0f, 360f));
-                    }
+                    Vector2 o = Random.insideUnitCircle * radius;
+                    Vector3 p = center + new Vector3(o.x, 0f, o.y);
+                    bool tooClose = false;
+                    foreach (var q in placed)
+                        if (Vector3.Distance(p, q) < 1.8f) { tooClose = true; break; }
+                    if (tooClose) continue;
+                    placed.Add(p);
+                    PutGrave(p, baseYaw + Random.Range(-25f, 25f));
                 }
-                Enclosure(center, rot, w, h);
+
+                // 一点生活痕迹：蜡烛头、骨头、小南瓜、枯树，数量少、随机
+                int extras = Random.Range(1, 4);
+                for (int i = 0; i < extras; i++)
+                {
+                    Vector2 o = Random.insideUnitCircle * (radius + 1f);
+                    Put(Pick("candle_melted", "candle", "bone_A", "bone_B", "skull", "pumpkin_orange_small", "pumpkin_yellow_small"),
+                        center + new Vector3(o.x, 0f, o.y), Quaternion.identity, Vector3.zero, Random.Range(0f, 360f));
+                }
+                if (Random.value < 0.5f)
+                {
+                    Vector2 o = Random.insideUnitCircle.normalized * (radius + 1.5f);
+                    Put(Pick("tree_dead_medium", "tree_dead_small", "tree_dead_large"), center + new Vector3(o.x, 0f, o.y),
+                        Quaternion.identity, Vector3.zero, Random.Range(0f, 360f));
+                }
+                if (Random.value < 0.3f)
+                    Atmosphere.AddTorchLight(root, center + Vector3.up * 1.2f, new Color(1f, 0.75f, 0.45f), 6f, 1.1f, false);
                 Occupy(center, radius);
             }
         }
 
-        /// <summary>矮栅栏围成长方形，前面（-Z）中间开门，门口两盏立灯，四角立柱。</summary>
-        static void Enclosure(Vector3 center, Quaternion rot, float w, float h)
+        /// <summary>
+        /// 放一块墓碑：随机款式；40% 歪斜（最多 12°），一部分半陷进土里，偶尔是碎掉的。
+        /// </summary>
+        static void PutGrave(Vector3 position, float yaw)
         {
-            GameObject seg = Part("fence_seperate");
-            if (seg == null) return;
-            float segLen = Measure(seg).size.x;
-            for (int side = 0; side < 4; side++)
+            string type = Random.value < 0.12f ? "grave_A_destroyed"
+                        : Pick("grave_A", "grave_B", "gravestone", "gravestone", "gravemarker_A", "gravemarker_B");
+            GameObject prefab = Part(type);
+            if (prefab == null) return;
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f);
+            if (Random.value < 0.4f)
             {
-                bool alongX = side % 2 == 0;
-                float length = alongX ? w : h;
-                int n = Mathf.Max(1, Mathf.RoundToInt(length / segLen));
-                float step = length / n;
-                for (int i = 0; i < n; i++)
-                {
-                    float t = -length * 0.5f + step * (i + 0.5f);
-                    bool front = side == 0;
-                    if (front && n >= 2 && Mathf.Abs(t) < step * 0.6f) continue; // 门口
-                    Vector3 local = side == 0 ? new Vector3(t, 0f, -h * 0.5f)
-                                  : side == 2 ? new Vector3(t, 0f, h * 0.5f)
-                                  : side == 1 ? new Vector3(w * 0.5f, 0f, t)
-                                  : new Vector3(-w * 0.5f, 0f, t);
-                    Quaternion r = rot * Quaternion.Euler(0f, alongX ? 0f : 90f, 0f);
-                    PlaceCentered(Random.value < 0.12f ? Part("fence_seperate_broken") ?? seg : seg, center + rot * local, r, step / segLen);
-                }
+                Vector3 axis = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.right;
+                rot = Quaternion.AngleAxis(Random.Range(4f, 12f), axis) * rot;
             }
-            foreach (var corner in new[] { new Vector3(-1, 0, -1), new Vector3(1, 0, -1), new Vector3(-1, 0, 1), new Vector3(1, 0, 1) })
-                PlaceCentered(Part("fence_pillar"), center + rot * Vector3.Scale(corner, new Vector3(w * 0.5f, 0f, h * 0.5f)), rot, 0.6f);
-            for (int s = -1; s <= 1; s += 2)
+            position.y = -Random.Range(0f, 0.18f); // 半陷进土里
+            Place(prefab, position, rot);
+        }
+
+        /// <summary>全图零散的孤坟：在没有东西、不在路上的空地上，稀稀落落地立着。</summary>
+        static void ScatterLoneGraves(int count)
+        {
+            for (int i = 0; i < count; i++)
             {
-                Vector3 at = center + rot * new Vector3(s * 1.6f, 0f, -h * 0.5f - 0.8f);
-                PlaceCentered(Part("lantern_standing"), at, rot);
-                Atmosphere.AddTorchLight(root, at + Vector3.up * 1.1f, LanternColor, 6f, 1.3f, false);
+                if (!FindSpot(PlazaRadius + 5f, edge - 12f, 0f, 360f, 0.8f, out Vector3 p)) continue;
+                if (Random.value < 0.75f) PutGrave(p, Random.Range(0f, 360f));
+                else Put(Pick("tree_dead_small", "tree_dead_medium", "bone_C", "skull", "candle_melted"), p, Quaternion.identity, Vector3.zero, Random.Range(0f, 360f));
+                Occupy(p, 1f);
             }
         }
 
@@ -449,8 +456,11 @@ namespace CuteSurvivors
                 Put("pillar", center, rot, new Vector3(s * 3.6f, 0f, 3.4f), 0f);
                 Put("lantern_standing", center, rot, new Vector3(s * 2f, 0f, 4.6f), 0f);
                 Atmosphere.AddTorchLight(root, center + rot * new Vector3(s * 2f, 1.2f, 4.6f), LanternColor, 6f, 1.6f, false);
-                for (int i = 0; i < 3; i++)
-                    Put("gravestone", center, rot, new Vector3(s * (5.6f + i * 1.8f), 0f, 1.5f), 0f);
+                for (int i = 0; i < Random.Range(2, 5); i++)
+                {
+                    Vector3 local = new Vector3(s * Random.Range(5f, 8.5f), 0f, Random.Range(-2f, 3.5f));
+                    PutGrave(center + rot * local, rot.eulerAngles.y + Random.Range(-30f, 30f));
+                }
                 Put(Pick("tree_pine_orange_large", "tree_pine_yellow_large"), center, rot, new Vector3(s * 4.5f, 0f, -4.5f), Random.Range(0f, 360f));
             }
             Put("plaque_candles", center, rot, new Vector3(0f, 0f, 6.2f), 0f);
