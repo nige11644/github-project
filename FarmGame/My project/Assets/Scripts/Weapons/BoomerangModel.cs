@@ -35,6 +35,15 @@ namespace CuteSurvivors
         public static void EquipHero(GameObject model, string heroId)
         {
             if (model == null || heroId != "ranger") return;
+
+            // 旧版设置会给游侠挂一把弓，这里直接拿掉（不用重跑设置菜单也生效）
+            foreach (var t in model.GetComponentsInChildren<Transform>(true))
+                if (t != model.transform && t.name.ToLowerInvariant().StartsWith("bow"))  // 注意不能用 Contains：骨骼 elbow 里也有 bow
+                {
+                    t.gameObject.SetActive(false);
+                    Object.Destroy(t.gameObject);
+                }
+
             Transform slot = FindDeep(model.transform, "handslot.r");
             if (slot == null || slot.Find("Boomerang") != null) return;
 
