@@ -387,6 +387,7 @@ namespace CuteSurvivors
             holder.localPosition = feet;
             var model = ModelLibrary.Spawn(entry, holder);
             model.transform.localRotation = Quaternion.Euler(0f, entry.yaw + 180f, 0f); // 面朝镜头
+            BoomerangModel.EquipHero(model, heroId);
             SetLayer(model.transform);
 
             // 按包围盒缩放到想要的高度，脚踩在 feet

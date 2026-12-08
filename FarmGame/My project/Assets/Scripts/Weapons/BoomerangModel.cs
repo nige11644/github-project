@@ -1,0 +1,143 @@
+using UnityEngine;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 回旋镖模型（KayKit 没有回旋镖，这里用代码生成一个弯弯的扁镖）。
+    /// 扔出去的回旋镖和游侠手里拿的是同一个模型。
+    /// 网格平放在 XZ 平面、厚度沿 Y，中心在原点（扔出去时绕 Y 轴转）。
+    /// </summary>
+    public static class BoomerangModel
+    {
+        public static readonly Color Wood = new Color(1f, 0.7f, 0.3f);
+        const float Span = 0.9f; // 两个尖之间的距离（网格单位）
+
+        static Mesh mesh;
+
+        public static Mesh Mesh
+        {
+            get
+            {
+                if (mesh == null) mesh = Build();
+                return mesh;
+            }
+        }
+
+        /// <summary>造一个回旋镖物体（带颜色材质，不投影子）。</summary>
+        public static GameObject Create(Transform parent, Color color, string name = "Boomerang")
+        {
+            var go = Prims.Create(PrimitiveType.Cube, color, Vector3.one, parent, name, false);
+            go.GetComponent<MeshFilter>().sharedMesh = Mesh;
+            return go;
+        }
+
+        /// <summary>游侠：右手握一个回旋镖。模型刚生成、还没缩放时调用。</summary>
+        public static void EquipHero(GameObject model, string heroId)
+        {
+            if (model == null || heroId != "ranger") return;
+            Transform slot = FindDeep(model.transform, "handslot.r");
+            if (slot == null || slot.Find("Boomerang") != null) return;
+
+            // 按角色身高定大小：两尖之间约为身高的 0.28
+            float height = 1.8f;
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length > 0)
+            {
+                Bounds b = renderers[0].bounds;
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
+                height = Mathf.Max(0.1f, b.size.y);
+            }
+            float worldScale = height * 0.28f / Span;
+
+            var go = Create(slot, Wood);
+            // 握住一只臂的末端，镖身沿手的 +Y 方向伸出去（和 KayKit 的刀剑一样）
+            go.transform.localRotation = Quaternion.Euler(0f, 0f, 90f) * Quaternion.Euler(0f, 90f, 0f);
+            go.transform.localScale = Vector3.one * worldScale / Mathf.Max(0.0001f, slot.lossyScale.x);
+            go.transform.localPosition = go.transform.localRotation * new Vector3(0.38f, 0f, 0.1f) * go.transform.localScale.x;
+        }
+
+        static Transform FindDeep(Transform parent, string name)
+        {
+            if (parent.name == name) return parent;
+            foreach (Transform child in parent)
+            {
+                var found = FindDeep(child, name);
+                if (found != null) return found;
+            }
+            return null;
+        }
+
+        /// <summary>沿一条弯曲的中线挤出：中间宽、两头收成圆尖，上下两面 + 两条侧边 + 两个尖头。</summary>
+        static Mesh Build()
+        {
+            const int n = 24;
+            const float thickness = 0.045f;
+            Vector3 tipA = new Vector3(-Span * 0.5f, 0f, -0.16f);
+            Vector3 control = new Vector3(0f, 0f, 0.42f);
+            Vector3 tipB = new Vector3(Span * 0.5f, 0f, -0.16f);
+
+            var center = new Vector3[n];
+            var side = new Vector3[n];
+            var width = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (n - 1f);
+                float u = 1f - t;
+                center[i] = u * u * tipA + 2f * u * t * control + t * t * tipB - new Vector3(0f, 0f, 0.08f);
+                Vector3 tangent = (2f * u * (control - tipA) + 2f * t * (tipB - control)).normalized;
+                side[i] = new Vector3(-tangent.z, 0f, tangent.x);
+                float k = Mathf.Abs(t * 2f - 1f);                 // 0 在拐角，1 在尖上
+                width[i] = 0.15f * Mathf.Sqrt(Mathf.Max(0.04f, 1f - k * k * k * k)); // 两头收圆
+            }
+
+            var verts = new System.Collections.Generic.List<Vector3>();
+            var tris = new System.Collections.Generic.List<int>();
+
+            // 每条面带都做正反两份（各用各的顶点），不管绕序对不对两面都看得见、法线也正确
+            void Strip(System.Func<int, Vector3> a, System.Func<int, Vector3> b, bool unused)
+            {
+                for (int copy = 0; copy < 2; copy++)
+                {
+                    int start = verts.Count;
+                    for (int i = 0; i < n; i++) { verts.Add(a(i)); verts.Add(b(i)); }
+                    for (int i = 0; i < n - 1; i++)
+                    {
+                        int p = start + i * 2, q = p + 2;
+                        if (copy == 0) tris.AddRange(new[] { p, q, p + 1, p + 1, q, q + 1 });
+                        else tris.AddRange(new[] { p, p + 1, q, p + 1, q + 1, q });
+                    }
+                }
+            }
+
+            Vector3 Up(float h) => new Vector3(0f, h, 0f);
+            float half = thickness * 0.5f;
+            // 上面中间稍微鼓起一点，有木头削出来的感觉
+            Strip(i => center[i] + side[i] * width[i] * 0.5f + Up(half), i => center[i] - side[i] * width[i] * 0.5f + Up(half), false);
+            Strip(i => center[i] + side[i] * width[i] * 0.5f - Up(half), i => center[i] - side[i] * width[i] * 0.5f - Up(half), true);
+            Strip(i => center[i] + side[i] * width[i] * 0.5f + Up(half), i => center[i] + side[i] * width[i] * 0.5f - Up(half), true);
+            Strip(i => center[i] - side[i] * width[i] * 0.5f + Up(half), i => center[i] - side[i] * width[i] * 0.5f - Up(half), false);
+
+            // 两个尖头的封口
+            foreach (int i in new[] { 0, n - 1 })
+            {
+                for (int copy = 0; copy < 2; copy++)
+                {
+                    int s = verts.Count;
+                    verts.Add(center[i] + side[i] * width[i] * 0.5f + Up(half));
+                    verts.Add(center[i] - side[i] * width[i] * 0.5f + Up(half));
+                    verts.Add(center[i] - side[i] * width[i] * 0.5f - Up(half));
+                    verts.Add(center[i] + side[i] * width[i] * 0.5f - Up(half));
+                    if (copy == 0) tris.AddRange(new[] { s, s + 1, s + 2, s, s + 2, s + 3 });
+                    else tris.AddRange(new[] { s, s + 2, s + 1, s, s + 3, s + 2 });
+                }
+            }
+
+            var m = new Mesh { name = "Boomerang" };
+            m.SetVertices(verts);
+            m.SetTriangles(tris, 0);
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            return m;
+        }
+    }
+}

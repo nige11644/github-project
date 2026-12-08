@@ -75,11 +75,8 @@ namespace CuteSurvivors.EditorTools
                              "Adventurers/Accessories/sword_1handed.fbx", "Adventurers/Accessories/shield_round.fbx");
                 AddCharacter(library, "hero_mage", "Adventurers/Mage.fbx", hero, worldScale, 1f,
                              "Adventurers/Accessories/staff.fbx", null);
-                // 游侠：待机换成拿弓的待机（通用待机会把弓横着垂在身前，看起来拿反了）
-                var ranger = BuildOverride($"{Generated}/HeroRanger.overrideController", hero, clips,
-                                           "Idle_A", "Ranged_Bow_Idle", "Ranged_Bow_Aiming_Idle");
-                AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f,
-                             null, "Adventurers/Accessories/bow_withString.fbx", ranger);
+                // 游侠的武器是回旋镖：不挂弓，右手的回旋镖由 BoomerangModel.EquipHero 在运行时挂上
+                AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f, null, null);
 
                 AddCharacter(library, "skeleton_minion", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 0.9f,
                              "Skeletons/Accessories/Skeleton_Blade.fbx", null);
@@ -551,6 +548,37 @@ namespace CuteSurvivors.EditorTools
             instance.transform.SetParent(slot, false);
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
+
+            // 弓：KayKit 的弓挂到手上后弓弦朝外、弓背朝里（拿反了），绕弓身的长轴转半圈
+            if (itemPath.ToLowerInvariant().Contains("bow"))
+            {
+                Vector3 axis = LongestAxis(instance.transform);
+                instance.transform.localRotation = Quaternion.AngleAxis(180f, axis);
+            }
+        }
+
+        /// <summary>物体网格在它自己局部坐标里最长的那根轴。</summary>
+        static Vector3 LongestAxis(Transform root)
+        {
+            bool any = false;
+            var bounds = new Bounds();
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>())
+            {
+                if (filter.sharedMesh == null) continue;
+                Matrix4x4 toRoot = root.worldToLocalMatrix * filter.transform.localToWorldMatrix;
+                Bounds b = filter.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents,
+                        new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    Vector3 p = toRoot.MultiplyPoint3x4(corner);
+                    if (!any) { bounds = new Bounds(p, Vector3.zero); any = true; }
+                    else bounds.Encapsulate(p);
+                }
+            }
+            Vector3 size = bounds.size;
+            if (size.x >= size.y && size.x >= size.z) return Vector3.right;
+            return size.y >= size.z ? Vector3.up : Vector3.forward;
         }
 
         static Transform FindDeep(Transform parent, string name)

@@ -120,15 +120,11 @@ namespace CuteSurvivors
 
         Transform CreateModel()
         {
-            // 两根短棍拼成 V 字形。
+            // 和游侠手里拿的是同一个弯镖模型
             var root = new GameObject("Boomerang").transform;
             root.SetParent(container, false);
-            var a = Prims.Create(PrimitiveType.Cube, Data.color, new Vector3(0.7f, 0.1f, 0.18f), root, "ArmA", false);
-            a.transform.localPosition = new Vector3(0.2f, 0f, 0.12f);
-            a.transform.localRotation = Quaternion.Euler(0f, 35f, 0f);
-            var b = Prims.Create(PrimitiveType.Cube, Data.color, new Vector3(0.7f, 0.1f, 0.18f), root, "ArmB", false);
-            b.transform.localPosition = new Vector3(-0.2f, 0f, 0.12f);
-            b.transform.localRotation = Quaternion.Euler(0f, -35f, 0f);
+            var model = BoomerangModel.Create(root, Data.color, "Model");
+            model.transform.localScale = Vector3.one * 1.2f;
             Vfx.AddTrail(root.gameObject, Data.color, 0.35f, 0.2f);
             return root;
         }
