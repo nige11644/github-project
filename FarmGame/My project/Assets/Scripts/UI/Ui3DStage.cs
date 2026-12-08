@@ -307,15 +307,16 @@ namespace CuteSurvivors
                 Solid(card.root, "Stage", RoundedBox(w - 24f, winH, 18f, 10f, 4f, s),
                       P(0, (winTop + winBottom) * 0.5f, front - 3f), Color.Lerp(UiKit.Plum, spec.frame, 0.25f) * 0.9f);
                 // 舞台地面
-                Solid(card.root, "Floor", RoundedBox(w - 70f, 34f, 17f, 14f, 5f, s),
-                      P(0, winBottom + 26f, front - 16f), Color.Lerp(spec.frame, Color.black, 0.35f));
+                // 舞台地面：在英雄脚后面，不挡住脚
+                Solid(card.root, "Floor", RoundedBox(w - 70f, 34f, 17f, 10f, 4f, s),
+                      P(0, winBottom + 26f, front - 9f), Color.Lerp(spec.frame, Color.black, 0.35f));
 
                 float paperTop = winBottom - 10f, paperBottom = bottom + 14f;
                 Solid(card.root, "Paper", RoundedBox(w - 24f, paperTop - paperBottom, 18f, 8f, 4f, s),
                       P(0, (paperTop + paperBottom) * 0.5f, front - 4f), paper);
                 float z = front - 10f;
 
-                if (spec.locked || string.IsNullOrEmpty(spec.heroId) || !SpawnHero(card, spec.heroId, P(0, winBottom + 34f, front - 24f), 215f * s))
+                if (spec.locked || string.IsNullOrEmpty(spec.heroId) || !SpawnHero(card, spec.heroId, P(0, winBottom + 30f, front - 75f), 215f * s))
                     Label(card.root, "?", P(0, (winTop + winBottom) * 0.5f, front - 8f), 110f, Color.white, TextAnchor.MiddleCenter, true, true);
 
                 float y = paperTop - 26f;

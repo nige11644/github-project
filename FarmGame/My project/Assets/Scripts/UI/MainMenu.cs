@@ -163,7 +163,7 @@ namespace CuteSurvivors
 
         static readonly Dictionary<string, string> HeroTriggers = new Dictionary<string, string>
         {
-            { "knight", "Leap" }, { "mage", "Nova" }, { "ranger", "ShootUp" }
+            { "knight", "Spin" }, { "mage", "Nova" }, { "ranger", "ShootUp" }
         };
 
         List<Ui3DStage.CardSpec> CharacterSpecs(ContentDatabase content, List<CharacterData> characters, SaveManager save)
