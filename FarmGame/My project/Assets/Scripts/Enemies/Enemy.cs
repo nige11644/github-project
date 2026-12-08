@@ -103,8 +103,9 @@ namespace CuteSurvivors
             emergeStart = Time.time;
             emergeTime = IsBoss ? 1.6f : IsElite ? 1.1f : 0.8f;
             bool hasClip = animator != null && animator.runtimeAnimatorController != null && animator.HasState(0, SpawnHash);
+            // 爬出动作本身就是从地上爬起来，不再额外下沉；没有爬出动作时只沉半个身子（冒出来的效果）
             float height = Mathf.Max(1.2f, Radius * 3.2f);
-            emergeDepth = hasClip ? height * 0.25f : height; // 爬出动作本身就从低处起身，只需再沉一点
+            emergeDepth = hasClip ? 0f : height * 0.45f;
 
             if (hasClip)
             {

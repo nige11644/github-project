@@ -9,7 +9,7 @@ namespace CuteSurvivors
     /// </summary>
     public class GameManager : MonoBehaviour
     {
-        public enum State { CharacterSelect, Playing, Paused, LevelUp, GameOver, Victory }
+        public enum State { CharacterSelect, Playing, Paused, LevelUp, GameOver, Victory, Shop }
 
         public static GameManager Instance { get; private set; }
 
@@ -103,6 +103,21 @@ namespace CuteSurvivors
         public void ExitLevelUp()
         {
             if (Current != State.LevelUp) return;
+            Current = State.Playing;
+            Time.timeScale = 1f;
+        }
+
+        /// <summary>打开商店、祭坛等选择界面时暂停游戏。</summary>
+        public void EnterShop()
+        {
+            if (Current != State.Playing) return;
+            Current = State.Shop;
+            Time.timeScale = 0f;
+        }
+
+        public void ExitShop()
+        {
+            if (Current != State.Shop) return;
             Current = State.Playing;
             Time.timeScale = 1f;
         }

@@ -33,11 +33,15 @@ namespace CuteSurvivors
         [Tooltip("走到多近算捡到道具")]
         public float itemPickupDistance = 1.1f;
 
+        [Header("魂火（局内货币）")]
+        [Range(0f, 1f)] public float soulChance = 0.1f;
+        public Color soulColor = new Color(0.45f, 0.95f, 1f);
+
         class Gem
         {
             public Transform transform;
             public int value;
-            public int tier;
+            public int tier;          // 0/1/2 经验宝石，3 魂火
             public bool attracted;
             public float speed;
         }
@@ -52,7 +56,7 @@ namespace CuteSurvivors
         readonly List<Gem> gems = new List<Gem>();
         readonly List<Item> items = new List<Item>();
         // 按大小分三档各自复用：0 小、1 中、2 大。
-        readonly Stack<Transform>[] idleGems = { new Stack<Transform>(), new Stack<Transform>(), new Stack<Transform>() };
+        readonly Stack<Transform>[] idleGems = { new Stack<Transform>(), new Stack<Transform>(), new Stack<Transform>(), new Stack<Transform>() };
         Transform container;
 
         void Awake()
@@ -75,7 +79,25 @@ namespace CuteSurvivors
         void OnEnemyKilled(Enemy enemy)
         {
             Vector3 position = enemy.transform.position;
-            if (enemy.Experience > 0) SpawnGem(position, enemy.Experience);
+            if (enemy.Experience > 0)
+            {
+                // 诅咒和离中心的距离会增加经验
+                float bonus = RunWallet.RewardMultiplier * RunWallet.DistanceFactor(position);
+                SpawnGem(position, Mathf.Max(1, Mathf.RoundToInt(enemy.Experience * bonus)));
+            }
+
+            // 魂火：普通怪小概率掉 1 个，精英掉一堆，Boss 掉很多
+            int souls = enemy.IsBoss ? 40 : enemy.IsElite ? 8 : (Random.value < soulChance ? 1 : 0);
+            if (souls > 0)
+            {
+                souls = Mathf.Max(1, Mathf.RoundToInt(souls * RunWallet.RewardMultiplier));
+                for (int i = 0; i < Mathf.Min(souls, 12); i++)
+                {
+                    Vector2 o = Random.insideUnitCircle * (souls > 1 ? 1.2f : 0f);
+                    int value = souls / Mathf.Min(souls, 12) + (i < souls % Mathf.Min(souls, 12) ? 1 : 0);
+                    SpawnSoul(position + new Vector3(o.x, 0f, o.y), value);
+                }
+            }
 
             if (enemy.IsBoss) return;
             if (enemy.IsElite)
@@ -106,6 +128,15 @@ namespace CuteSurvivors
             gems.Add(new Gem { transform = t, value = value, tier = tier, attracted = false, speed = startSpeed });
         }
 
+        /// <summary>掉一团魂火，和经验宝石一样会被吸过来。</summary>
+        public void SpawnSoul(Vector3 position, int value)
+        {
+            Transform t = TakeGemModel(3);
+            position.y = 0.45f;
+            t.position = position;
+            gems.Add(new Gem { transform = t, value = value, tier = 3, attracted = false, speed = startSpeed });
+        }
+
         Transform TakeGemModel(int tier)
         {
             if (idleGems[tier].Count > 0)
@@ -113,6 +144,23 @@ namespace CuteSurvivors
                 Transform reused = idleGems[tier].Pop();
                 reused.gameObject.SetActive(true);
                 return reused;
+            }
+
+            if (tier == 3)
+            {
+                // 魂火：一团发光的青色小火苗
+                var soul = new GameObject("Soul").transform;
+                soul.SetParent(container, false);
+                var core = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                Destroy(core.GetComponent<Collider>());
+                core.transform.SetParent(soul, false);
+                core.transform.localScale = new Vector3(0.28f, 0.38f, 0.28f);
+                var r = core.GetComponent<Renderer>();
+                r.sharedMaterial = Vfx.SolidMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Vfx.Tint(r, soulColor);
+                Vfx.AddTrail(soul.gameObject, soulColor, 0.2f, 0.25f);
+                return soul;
             }
 
             Color color = tier == 2 ? largeGemColor : tier == 1 ? mediumGemColor : smallGemColor;
@@ -260,7 +308,8 @@ namespace CuteSurvivors
                 {
                     if (distSqr <= collectDistance * collectDistance)
                     {
-                        if (experience != null) experience.Add(g.value);
+                        if (g.tier == 3) RunWallet.AddSouls(g.value);
+                        else if (experience != null) experience.Add(g.value);
                         Sfx.Pickup();
                         RecycleGem(i);
                         continue;

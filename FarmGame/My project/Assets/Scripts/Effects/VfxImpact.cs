@@ -322,6 +322,25 @@ namespace CuteSurvivors
 
         // ---------------- 场景用 ----------------
 
+        /// <summary>
+        /// 一直留在地上的发光圆圈（地图地点的范围圈、读条填充）。ring 为 true 用圆环贴图，否则用柔光圆斑。
+        /// 返回渲染器，可以用 Vfx.Tint 改颜色、改 transform.localScale 改大小。
+        /// </summary>
+        public static Renderer CreateGroundDecal(Transform parent, float radius, Color color, bool ring)
+        {
+            Init();
+            var go = new GameObject(ring ? "AreaRing" : "AreaFill");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, ring ? 0.07f : 0.06f, 0f);
+            go.transform.localScale = Vector3.one * radius * 2f;
+            go.AddComponent<MeshFilter>().sharedMesh = FlatQuad;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = ring ? ringMaterial : dotMaterial;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            Tint(r, color);
+            return r;
+        }
+
         /// <summary>地面贴花用的平面网格（1×1，躺平）。</summary>
         public static Mesh FlatQuad
         {

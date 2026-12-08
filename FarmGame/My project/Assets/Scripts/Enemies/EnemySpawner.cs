@@ -115,15 +115,25 @@ namespace CuteSurvivors
             return false;
         }
 
-        void SpawnNormal(EnemyData data, Vector3 position, float minutes, bool elite)
+        /// <summary>给地图地点（精英营地等）用：按当前时间和难度生成一只怪，返回它。</summary>
+        public Enemy SpawnAt(EnemyData data, Vector3 position, bool elite)
+        {
+            var gm = GameManager.Instance;
+            float minutes = gm != null ? gm.ElapsedTime / 60f : 0f;
+            return SpawnNormal(data, position, minutes, elite);
+        }
+
+        Enemy SpawnNormal(EnemyData data, Vector3 position, float minutes, bool elite)
         {
             float growth = 1f + Waves.healthGrowthPerMinute * minutes;
-            float health = data.health * growth * (elite ? Waves.eliteHealthMultiplier : 1f);
+            // 离中心越远、诅咒越多，怪越强
+            float harder = RunWallet.DistanceFactor(position) * RunWallet.EnemyMultiplier;
+            float health = data.health * growth * harder * (elite ? Waves.eliteHealthMultiplier : 1f);
             float speed = data.moveSpeed * (elite ? Waves.eliteSpeedMultiplier : 1f);
-            float damage = data.contactDamage * (elite ? Waves.eliteDamageMultiplier : 1f);
+            float damage = data.contactDamage * RunWallet.EnemyMultiplier * (elite ? Waves.eliteDamageMultiplier : 1f);
             int experience = elite ? Waves.eliteExperience : data.experience;
             float scale = elite ? Waves.eliteScale : 1f;
-            EnemyManager.Instance.Spawn(data, position, health, speed, damage, experience, elite, scale);
+            return EnemyManager.Instance.Spawn(data, position, health, speed, damage, experience, elite, scale);
         }
 
         void FireEvent(WaveEvent e, Vector3 center, float minutes)

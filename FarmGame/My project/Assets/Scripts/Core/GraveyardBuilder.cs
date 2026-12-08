@@ -56,6 +56,18 @@ namespace CuteSurvivors
             StaticBatchingUtility.Combine(root.gameObject);
         }
 
+        /// <summary>墓地已经搭好（地图地点要在它的空地上摆放）。</summary>
+        public static bool IsBuilt => root != null && edge > 0f;
+
+        /// <summary>给地图地点找一块空地（不在路上、不和已有东西重叠），找到后占住它。</summary>
+        public static bool TryFindSpot(float rMin, float rMax, float radius, out Vector3 spot)
+        {
+            spot = Vector3.zero;
+            if (!IsBuilt || !FindSpot(rMin, rMax, 0f, 360f, radius, out spot)) return false;
+            Occupy(spot, radius);
+            return true;
+        }
+
         static GameObject Part(string name) =>
             name != null && parts.TryGetValue(name, out var go) ? go : null;
 

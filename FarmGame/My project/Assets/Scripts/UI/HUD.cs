@@ -126,7 +126,8 @@ namespace CuteSurvivors
             GUI.Label(new Rect(back.x + 6, back.y - 2, back.width, 22), $"{current:0} / {max:0}", small);
 
             int kills = EnemyManager.Instance != null ? EnemyManager.Instance.Kills : 0;
-            GUI.Label(new Rect(20, 84, 220, 24), $"击杀 {kills}", small);
+            string curse = RunWallet.Curse > 0 ? $"   <color=#C070FF>诅咒 ×{RunWallet.Curse}</color>" : "";
+            GUI.Label(new Rect(20, 84, 320, 24), $"击杀 {kills}   <color=#70F0FF>魂火 {RunWallet.Souls}</color>{curse}", small);
         }
 
         void DrawInventory()
@@ -349,6 +350,7 @@ namespace CuteSurvivors
             label = Make(20, TextAnchor.MiddleLeft, FontStyle.Bold);
             labelCenter = Make(18, TextAnchor.MiddleCenter, FontStyle.Normal);
             small = Make(16, TextAnchor.MiddleLeft, FontStyle.Normal);
+            small.richText = true;
             title = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
             big = Make(40, TextAnchor.MiddleCenter, FontStyle.Bold);
             cardTitle = Make(24, TextAnchor.MiddleLeft, FontStyle.Bold);
