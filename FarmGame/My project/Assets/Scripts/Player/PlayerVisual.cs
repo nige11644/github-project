@@ -28,6 +28,11 @@ namespace CuteSurvivors
         public const string Summon = "Summon";
         public const string ShootUp = "ShootUp";
 
+        [Tooltip("技能和攻击动作的整体快慢，1 = 默认。觉得动作跟不上特效就调大，可以边玩边调")]
+        [Range(0.5f, 3f)] public float actionSpeed = 1f;
+        static readonly int ActionSpeedHash = Animator.StringToHash("ActionSpeed");
+        bool hasActionSpeed;
+
         float skillUntil;
         readonly System.Collections.Generic.HashSet<string> parameters = new System.Collections.Generic.HashSet<string>();
         bool warnedMissing;
@@ -46,6 +51,7 @@ namespace CuteSurvivors
         void Start()
         {
             animator = GetComponentInChildren<Animator>();
+            LoadParameters();
             controller = GetComponent<PlayerController>();
             health = GetComponent<PlayerHealth>();
             if (health != null)
@@ -85,6 +91,8 @@ namespace CuteSurvivors
                 if (animator != null && library.heroController != null)
                     animator.runtimeAnimatorController = library.heroController;
                 parameters.Clear();
+                hasActionSpeed = false;
+                LoadParameters();
             }
             else
             {
@@ -100,6 +108,7 @@ namespace CuteSurvivors
         {
             if (animator == null || dead || controller == null) return;
             animator.SetFloat(SpeedHash, controller.MoveDirection.magnitude);
+            if (hasActionSpeed) animator.SetFloat(ActionSpeedHash, actionSpeed);
 
             // 攻击层只在出手的那一小段时间生效，其余时间权重为 0，完全不影响跑和待机。
             if (animator.runtimeAnimatorController == null) return;
@@ -117,7 +126,10 @@ namespace CuteSurvivors
             if (animator == null || dead || Time.time < nextAttackTime || Time.time < skillUntil) return;
             if (animator.layerCount < 2) return; // 旧的动画控制器没有攻击层，重新运行一次 KayKit 设置菜单即可
             nextAttackTime = Time.time + AttackInterval;
-            attackEndTime = Time.time + 0.5f;
+            attackEndTime = Time.time + 0.45f;
+            // 出手瞬间直接满权重（以前要 0.12 秒淡入，动作会慢半拍），结束时再淡出
+            attackWeight = 1f;
+            animator.SetLayerWeight(1, 1f);
             animator.SetTrigger(trigger);
         }
 
@@ -134,10 +146,16 @@ namespace CuteSurvivors
             animator.SetTrigger(trigger);
         }
 
+        void LoadParameters()
+        {
+            if (parameters.Count > 0 || animator == null || animator.runtimeAnimatorController == null) return;
+            foreach (var p in animator.parameters) parameters.Add(p.name);
+            hasActionSpeed = parameters.Contains("ActionSpeed");
+        }
+
         bool HasParameter(string name)
         {
-            if (parameters.Count == 0 && animator.runtimeAnimatorController != null)
-                foreach (var p in animator.parameters) parameters.Add(p.name);
+            LoadParameters();
             if (parameters.Contains(name)) return true;
             if (!warnedMissing)
             {

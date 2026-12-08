@@ -195,6 +195,13 @@ namespace CuteSurvivors.EditorTools
             controller.AddParameter("Speed", AnimatorControllerParameterType.Float);
             controller.AddParameter("Hit", AnimatorControllerParameterType.Trigger);
             controller.AddParameter("Die", AnimatorControllerParameterType.Trigger);
+            // 动作整体快慢倍率（PlayerVisual.actionSpeed 实时设置，可在 Inspector 里边玩边调）
+            controller.AddParameter(new AnimatorControllerParameter
+            {
+                name = ActionSpeed,
+                type = AnimatorControllerParameterType.Float,
+                defaultFloat = 1f,
+            });
             var sm = controller.layers[0].stateMachine;
 
             var idle = AddState(sm, "Idle", Clip(clips, missing, "Idle_A"));
@@ -221,13 +228,13 @@ namespace CuteSurvivors.EditorTools
             toDie.canTransitionToSelf = false;
 
             // 技能动作：全身动作，放在基础层，播完回待机（再由 Speed 切回跑步）。
-            AddSkill(controller, sm, idle, "Dash", Clip(clips, missing, "Dodge_Forward", "Running_A"), 2.2f);
-            AddSkill(controller, sm, idle, "Backstep", Clip(clips, missing, "Dodge_Backward", "Dodge_Forward"), 2f);
-            AddSkill(controller, sm, idle, "Spin", Clip(clips, missing, "Melee_2H_Attack_Spinning", "Melee_2H_Attack_Spin"), 1.3f);
-            AddSkill(controller, sm, idle, "Leap", Clip(clips, missing, "Melee_1H_Attack_Jump_Chop", "Melee_2H_Attack_Chop"), 1.4f);
-            AddSkill(controller, sm, idle, "Nova", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 1.3f);
-            AddSkill(controller, sm, idle, "Summon", Clip(clips, missing, "Ranged_Magic_Summon", "Ranged_Magic_Spellcasting"), 1f);
-            AddSkill(controller, sm, idle, "ShootUp", Clip(clips, missing, "Ranged_Bow_Release_Up", "Ranged_Bow_Draw_Up"), 1.2f);
+            AddSkill(controller, sm, idle, "Dash", Clip(clips, missing, "Dodge_Forward", "Running_A"), 2.8f, 0.1f);
+            AddSkill(controller, sm, idle, "Backstep", Clip(clips, missing, "Dodge_Backward", "Dodge_Forward"), 2.6f, 0.1f);
+            AddSkill(controller, sm, idle, "Spin", Clip(clips, missing, "Melee_2H_Attack_Spinning", "Melee_2H_Attack_Spin"), 2f, 0.15f);
+            AddSkill(controller, sm, idle, "Leap", Clip(clips, missing, "Melee_1H_Attack_Jump_Chop", "Melee_2H_Attack_Chop"), 1.8f, 0.2f);
+            AddSkill(controller, sm, idle, "Nova", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 2f, 0.25f);
+            AddSkill(controller, sm, idle, "Summon", Clip(clips, missing, "Ranged_Magic_Summon", "Ranged_Magic_Spellcasting"), 1.6f, 0.2f);
+            AddSkill(controller, sm, idle, "ShootUp", Clip(clips, missing, "Ranged_Bow_Release_Up", "Ranged_Bow_Draw_Up"), 1.8f, 0.3f);
 
             AddAttackLayer(controller, clips, missing);
             return controller;
@@ -242,10 +249,10 @@ namespace CuteSurvivors.EditorTools
             // 平时权重 0，出手时由 PlayerVisual 拉到 1 再淡出
             var (sm, empty) = NewAttackLayer(controller, $"{Art}/Adventurers/Mage.fbx", "HeroUpperBody", 0f);
 
-            AddAttack(controller, sm, empty, "Slash", Clip(clips, missing, "Melee_1H_Attack_Slice_Horizontal", "Melee_1H_Attack_Chop"), 1.6f);
-            AddAttack(controller, sm, empty, "Shoot", Clip(clips, missing, "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"), 1.4f);
-            AddAttack(controller, sm, empty, "Raise", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 1.4f);
-            AddAttack(controller, sm, empty, "Throw", Clip(clips, missing, "Throw", "Melee_1H_Attack_Chop"), 1.5f);
+            AddAttack(controller, sm, empty, "Slash", Clip(clips, missing, "Melee_1H_Attack_Slice_Horizontal", "Melee_1H_Attack_Chop"), 2.4f, 0.3f, true);
+            AddAttack(controller, sm, empty, "Shoot", Clip(clips, missing, "Ranged_Magic_Shoot", "Ranged_Magic_Spellcasting"), 2.2f, 0.3f, true);
+            AddAttack(controller, sm, empty, "Raise", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 2.2f, 0.3f, true);
+            AddAttack(controller, sm, empty, "Throw", Clip(clips, missing, "Throw", "Melee_1H_Attack_Chop"), 2.2f, 0.3f, true);
         }
 
         /// <summary>建一个只管上半身的攻击层，返回它的状态机和「空」状态。</summary>
@@ -269,43 +276,55 @@ namespace CuteSurvivors.EditorTools
             return (sm, empty);
         }
 
+        const string ActionSpeed = "ActionSpeed";
+
+        /// <param name="offset">从动作的哪里开始播（0~1）。跳过开头的蓄力，按键瞬间就是出手，不会「慢半拍」。</param>
         static void AddSkill(AnimatorController controller, AnimatorStateMachine sm, AnimatorState idle,
-                             string trigger, AnimationClip clip, float speed)
+                             string trigger, AnimationClip clip, float speed, float offset)
         {
             controller.AddParameter(trigger, AnimatorControllerParameterType.Trigger);
             var state = sm.AddState(trigger);
             state.motion = clip;
             state.speed = speed;
+            state.speedParameterActive = true;
+            state.speedParameter = ActionSpeed;
 
             var to = sm.AddAnyStateTransition(state);
             to.AddCondition(AnimatorConditionMode.If, 0f, trigger);
-            to.duration = 0.05f;
+            to.duration = 0f;          // 瞬间切过去，不做过渡
+            to.offset = offset;
             to.canTransitionToSelf = true;
 
             var back = state.AddTransition(idle);
             back.hasExitTime = true;
-            back.exitTime = 0.85f;
-            back.duration = 0.12f;
+            back.exitTime = 0.75f;
+            back.duration = 0.1f;
         }
 
         static void AddAttack(AnimatorController controller, AnimatorStateMachine sm, AnimatorState empty,
-                              string trigger, AnimationClip clip, float speed)
+                              string trigger, AnimationClip clip, float speed, float offset, bool useActionSpeed)
         {
             controller.AddParameter(trigger, AnimatorControllerParameterType.Trigger);
             var state = sm.AddState(trigger);
             state.motion = clip;
             state.speed = speed;
             state.writeDefaultValues = false;
+            if (useActionSpeed)
+            {
+                state.speedParameterActive = true;
+                state.speedParameter = ActionSpeed;
+            }
 
             var to = sm.AddAnyStateTransition(state);
             to.AddCondition(AnimatorConditionMode.If, 0f, trigger);
-            to.duration = 0.05f;
+            to.duration = offset > 0f ? 0f : 0.05f;
+            to.offset = offset;
             to.canTransitionToSelf = true;
 
             var back = state.AddTransition(empty);
             back.hasExitTime = true;
             back.exitTime = 0.8f;
-            back.duration = 0.15f;
+            back.duration = 0.12f;
         }
 
         /// <summary>
@@ -366,8 +385,8 @@ namespace CuteSurvivors.EditorTools
 
             // 攻击层：贴近主角时挥一下（普通骷髅单手砍，骷髅王双手重劈），腿照样走。
             var (attackSm, empty) = NewAttackLayer(controller, $"{Art}/Skeletons/Skeleton_Minion.fbx", "SkeletonUpperBody", 1f);
-            AddAttack(controller, attackSm, empty, "Attack", Clip(clips, missing, "Melee_1H_Attack_Chop", "Melee_1H_Attack_Slice_Diagonal"), 1.3f);
-            AddAttack(controller, attackSm, empty, "Smash", Clip(clips, missing, "Melee_2H_Attack_Chop", "Melee_1H_Attack_Chop"), 1.1f);
+            AddAttack(controller, attackSm, empty, "Attack", Clip(clips, missing, "Melee_1H_Attack_Chop", "Melee_1H_Attack_Slice_Diagonal"), 1.3f, 0f, false);
+            AddAttack(controller, attackSm, empty, "Smash", Clip(clips, missing, "Melee_2H_Attack_Chop", "Melee_1H_Attack_Chop"), 1.1f, 0f, false);
 
             return controller;
         }
