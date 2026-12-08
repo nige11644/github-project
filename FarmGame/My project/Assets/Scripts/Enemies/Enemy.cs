@@ -44,10 +44,28 @@ namespace CuteSurvivors
         static readonly int SmashHash = Animator.StringToHash("Smash");
         float nextAttackTime;
 
+        // 减速
+        internal float slowUntil;
+        internal float slowFactor = 1f;
+        bool slowedTintApplied;
+        bool savedHasTint;
+        Color savedTint;
+
+        // 受击时模型一缩一弹
+        Transform visual;
+        Vector3 visualScale;
+        float punchUntil;
+        const float PunchTime = 0.12f;
+
         void Awake()
         {
             renderers = GetComponentsInChildren<Renderer>();
             block = new MaterialPropertyBlock();
+            if (transform.childCount > 0)
+            {
+                visual = transform.GetChild(0);
+                visualScale = visual.localScale;
+            }
             animator = GetComponentInChildren<Animator>();
             if (animator != null)
             {
@@ -89,6 +107,28 @@ namespace CuteSurvivors
             animator.SetTrigger(IsBoss ? SmashHash : AttackHash);
         }
 
+        /// <summary>减速到 factor 倍速度，持续 seconds 秒。会冒冰蓝色的光点。</summary>
+        public void Slow(float factor, float seconds)
+        {
+            slowFactor = Mathf.Clamp(factor, 0.1f, 1f);
+            slowUntil = Mathf.Max(slowUntil, Time.time + seconds);
+            if (!slowedTintApplied)
+            {
+                // 记住原来的颜色（精英是金色），减速结束后还原。
+                savedHasTint = hasTint;
+                savedTint = tint;
+                slowedTintApplied = true;
+                SetTint(new Color(0.6f, 0.85f, 1f));
+            }
+        }
+
+        void RestoreTintAfterSlow()
+        {
+            if (!slowedTintApplied) return;
+            slowedTintApplied = false;
+            SetTint(savedHasTint ? savedTint : (Color?)null);
+        }
+
         internal void SetDashing(bool dashing)
         {
             if (animator != null) animator.SetBool(DashHash, dashing);
@@ -107,6 +147,11 @@ namespace CuteSurvivors
             knockback = Vector3.zero;
             actionTimer = data != null && data.behavior == EnemyBehavior.Boss ? data.dashInterval : Random.Range(0.5f, 1.5f);
             dashUntil = 0f;
+            RestoreTintAfterSlow();
+            slowUntil = 0f;
+            slowFactor = 1f;
+            punchUntil = 0f;
+            if (visual != null) visual.localScale = visualScale;
             SetFlash(false);
         }
 
@@ -118,6 +163,7 @@ namespace CuteSurvivors
 
             Health -= amount;
             SetFlash(true);
+            punchUntil = Time.time + PunchTime;
             DamageNumbers.Add(transform.position, amount);
             Vfx.HitSpark(transform.position + Vector3.up * Mathf.Max(0.6f, Radius * 1.4f));
             Sfx.Hit();
@@ -141,6 +187,22 @@ namespace CuteSurvivors
         internal void Tick()
         {
             if (flashUntil > 0f && Time.time >= flashUntil) SetFlash(false);
+
+            if (visual != null && punchUntil > 0f)
+            {
+                float t = 1f - Mathf.Clamp01((punchUntil - Time.time) / PunchTime);
+                // 先压扁变宽，再弹回原样
+                float squash = Mathf.Sin(t * Mathf.PI) * 0.22f;
+                visual.localScale = Vector3.Scale(visualScale, new Vector3(1f + squash, 1f - squash, 1f + squash));
+                if (t >= 1f) { punchUntil = 0f; visual.localScale = visualScale; }
+            }
+
+            if (slowUntil > 0f && Time.time >= slowUntil)
+            {
+                slowUntil = 0f;
+                slowFactor = 1f;
+                RestoreTintAfterSlow();
+            }
         }
 
         void SetFlash(bool on)

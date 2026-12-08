@@ -9,7 +9,7 @@ namespace CuteSurvivors
     /// </summary>
     public class HUD : MonoBehaviour
     {
-        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast;
+        GUIStyle label, labelCenter, small, title, cardTitle, cardBadge, cardText, big, toast, rightSmall;
         bool stylesReady;
 
         static string toastText;
@@ -43,6 +43,7 @@ namespace CuteSurvivors
             DrawBossBar();
             DrawStatus(gm);
             DrawInventory();
+            DrawSkillBar(gm);
             DrawToast();
             DrawHurtFlash();
 
@@ -241,6 +242,44 @@ namespace CuteSurvivors
             }
         }
 
+        /// <summary>屏幕下方中间：冲刺、技能、大招三个格子，带冷却/充能进度。</summary>
+        void DrawSkillBar(GameManager gm)
+        {
+            if (gm.Player == null) return;
+            var controller = gm.Player.GetComponent<PlayerController>();
+            var skills = gm.Player.GetComponent<HeroSkills>();
+            if (controller == null || skills == null) return;
+
+            var skill = HeroSkills.Skill(skills.HeroId);
+            var ult = HeroSkills.Ultimate(skills.HeroId);
+
+            const float w = 120f, h = 64f, gap = 12f;
+            float x = Screen.width / 2f - (w * 3 + gap * 2) / 2f;
+            float y = Screen.height - h - 18f;
+
+            SkillSlot(new Rect(x, y, w, h), "空格", "冲刺", new Color(0.75f, 0.9f, 1f), controller.DashCooldown01, false);
+            SkillSlot(new Rect(x + w + gap, y, w, h), "Q", skill.name, skill.color, skills.SkillCooldown01, false);
+            SkillSlot(new Rect(x + (w + gap) * 2, y, w, h), "R", ult.name, ult.color, 1f - skills.UltimateCharge01, true);
+        }
+
+        void SkillSlot(Rect rect, string key, string name, Color color, float remaining, bool isCharge)
+        {
+            bool ready = remaining <= 0.001f;
+            Fill(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4),
+                 ready ? new Color(color.r, color.g, color.b, 0.9f) : new Color(0f, 0f, 0f, 0.8f));
+            Fill(rect, new Color(0.08f, 0.07f, 0.1f, 0.85f));
+
+            // 冷却/充能：从下往上填满
+            float filled = 1f - remaining;
+            Fill(new Rect(rect.x, rect.yMax - rect.height * filled, rect.width, rect.height * filled),
+                 new Color(color.r, color.g, color.b, ready ? 0.45f : 0.22f));
+
+            GUI.Label(new Rect(rect.x + 8, rect.y + 4, rect.width - 16, 22), key, cardBadge);
+            GUI.Label(new Rect(rect.x + 8, rect.y + 28, rect.width - 16, 30), name, label);
+            if (isCharge && !ready)
+                GUI.Label(new Rect(rect.x, rect.y + 4, rect.width - 8, 22), $"{Mathf.RoundToInt(filled * 100f)}%", rightSmall);
+        }
+
         static void Fill(Rect rect, Color color)
         {
             Color old = GUI.color;
@@ -270,6 +309,7 @@ namespace CuteSurvivors
             cardBadge.normal.textColor = new Color(1f, 0.85f, 0.35f);
             cardText = Make(17, TextAnchor.UpperLeft, FontStyle.Normal);
             cardText.wordWrap = true;
+            rightSmall = Make(15, TextAnchor.MiddleRight, FontStyle.Bold);
             toast = Make(26, TextAnchor.MiddleCenter, FontStyle.Bold);
             toast.richText = true;
             toast.normal.textColor = new Color(1f, 0.92f, 0.5f);

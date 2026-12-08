@@ -23,6 +23,11 @@ namespace CuteSurvivors
         public bool IsDead => Current <= 0f;
 
         float invulnerableUntil;
+        float graceUntil;
+
+        /// <summary>闪避无敌：这段时间不受伤害，但不闪烁（冲刺、技能用）。</summary>
+        public void GrantGrace(float seconds) => graceUntil = Mathf.Max(graceUntil, Time.time + seconds);
+        public bool InGrace => Time.time < graceUntil;
         PlayerStats stats;
         Renderer[] renderers;
         MaterialPropertyBlock block;
@@ -43,7 +48,7 @@ namespace CuteSurvivors
 
         public void TakeDamage(float amount)
         {
-            if (IsDead || Time.time < invulnerableUntil) return;
+            if (IsDead || Time.time < invulnerableUntil || Time.time < graceUntil) return;
 
             if (stats == null) stats = GetComponent<PlayerStats>();
             float armor = stats != null ? stats.Armor : 0f;
@@ -53,6 +58,7 @@ namespace CuteSurvivors
             invulnerableUntil = Time.time + invulnerableTime;
 
             CameraFollow.Shake(0.25f, 0.18f);
+            HitStop.Do(0.06f);
             HUD.FlashHurt();
             Sfx.Hurt();
             if (IsDead) Died?.Invoke();
@@ -104,6 +110,7 @@ namespace CuteSurvivors
         {
             Current = maxHealth;
             invulnerableUntil = 0f;
+            graceUntil = 0f;
         }
     }
 }

@@ -293,9 +293,26 @@ namespace CuteSurvivors
             }
             line.startColor = Color.white;
             line.endColor = color;
+            line.widthMultiplier = 0.35f;
             fx.Show(0.12f);
 
             Burst(target + Vector3.up * 0.2f, color, 14, 6f, 0.25f, 0.35f, true);
+        }
+
+        /// <summary>一道直线光束（箭雨落下的箭影等），很快消失。</summary>
+        public static void Streak(Vector3 from, Vector3 to, Color color, float width)
+        {
+            Init();
+            if (lines == null) lines = new EffectPool(CreateLineObject);
+            TimedHide fx = lines.Get();
+            var line = fx.GetComponent<LineRenderer>();
+            line.positionCount = 2;
+            line.SetPosition(0, from);
+            line.SetPosition(1, to);
+            line.startColor = new Color(color.r, color.g, color.b, 0f);
+            line.endColor = Color.white;
+            line.widthMultiplier = width;
+            fx.Show(0.1f);
         }
 
         static GameObject CreateLineObject()

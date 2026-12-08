@@ -122,6 +122,7 @@ namespace CuteSurvivors
             player.AddComponent<PlayerHealth>();
             player.AddComponent<PlayerExperience>();
             player.AddComponent<PlayerVisual>();
+            player.AddComponent<HeroSkills>();
             return player.transform;
         }
 

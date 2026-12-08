@@ -107,6 +107,13 @@ namespace CuteSurvivors
             animator.SetTrigger(trigger);
         }
 
+        /// <summary>技能用：不受攻击间隔限制，立刻播放。</summary>
+        public void ForceAttack(string trigger)
+        {
+            nextAttackTime = 0f;
+            PlayAttack(trigger);
+        }
+
         void OnDamaged()
         {
             if (animator != null && !dead) animator.SetTrigger(HitHash);

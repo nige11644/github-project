@@ -64,6 +64,11 @@ namespace CuteSurvivors
             Vector3 center = enemy.transform.position + Vector3.up * size * 0.5f;
             Puff(center, size * 0.7f);
             Vfx.Burst(center, new Color(0.95f, 0.92f, 0.85f), enemy.IsElite || enemy.IsBoss ? 30 : 8, 5f, 0.22f, 0.45f, true);
+            if (enemy.IsElite || enemy.IsBoss)
+            {
+                HitStop.Do(enemy.IsBoss ? 0.15f : 0.07f);
+                CameraFollow.Shake(enemy.IsBoss ? 0.5f : 0.2f, 0.2f);
+            }
             Sfx.Death();
         }
 

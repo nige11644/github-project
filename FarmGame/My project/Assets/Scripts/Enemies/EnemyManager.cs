@@ -202,6 +202,7 @@ namespace CuteSurvivors
                 Vector3 chase = distance > 0.01f ? toPlayer / distance : Vector3.zero;
 
                 Vector3 move = Behave(e, chase, distance, pos, dt, now);
+                if (e.slowUntil > now) move *= e.slowFactor;
                 Vector3 velocity = move + Separation(e, pos) + e.knockback;
                 e.knockback = Vector3.Lerp(e.knockback, Vector3.zero, knockbackDamping * dt);
 

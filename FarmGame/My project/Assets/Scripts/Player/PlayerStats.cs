@@ -43,7 +43,10 @@ namespace CuteSurvivors
             characterBonus[(int)StatType.Cooldown] = character.cooldownBonus;
         }
 
-        public float DamageMultiplier => 1f + Total(StatType.Damage);
+        /// <summary>技能带来的临时伤害加成（如骑士大招后 +50%）。</summary>
+        public float TempDamageBonus { get; set; }
+
+        public float DamageMultiplier => 1f + Total(StatType.Damage) + TempDamageBonus;
         public float MoveSpeedMultiplier => 1f + Total(StatType.MoveSpeed);
         public float PickupRadius => basePickupRadius * (1f + Total(StatType.PickupRadius));
         public float CooldownMultiplier => Mathf.Max(minCooldownMultiplier, 1f - Total(StatType.Cooldown));

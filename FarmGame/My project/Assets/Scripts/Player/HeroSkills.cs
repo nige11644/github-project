@@ -1,0 +1,543 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace CuteSurvivors
+{
+    /// <summary>
+    /// 英雄的主动技（Q / 手柄 X）和大招（R / 手柄 Y）。每个英雄一套：
+    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：后跳齐射 / 箭雨。
+    /// 大招靠击杀充能。伤害随主角伤害加成和等级成长。
+    /// </summary>
+    public class HeroSkills : MonoBehaviour
+    {
+        public struct SkillInfo
+        {
+            public string name;
+            public string description;
+            public float cooldown;
+            public Color color;
+        }
+
+        [Tooltip("大招需要的击杀数")]
+        public int ultimateKills = 70;
+
+        public float SkillCooldown01 => skillCooldownTotal > 0f ? Mathf.Clamp01(skillCooldownLeft / skillCooldownTotal) : 0f;
+        public float UltimateCharge01 => Mathf.Clamp01((float)ultimateCharge / Mathf.Max(1, ultimateKills));
+        public string HeroId => stats != null && stats.Character != null ? stats.Character.id : "mage";
+
+        PlayerStats stats;
+        PlayerController controller;
+        PlayerHealth health;
+        PlayerExperience experience;
+        PlayerVisual visual;
+
+        float skillCooldownLeft, skillCooldownTotal;
+        int ultimateCharge;
+
+        // 进行中的效果
+        readonly List<Enemy> hits = new List<Enemy>();
+        readonly List<Pending> pending = new List<Pending>();
+        readonly List<Action> due = new List<Action>();
+        readonly List<Bolt> bolts = new List<Bolt>();
+        readonly Stack<Transform> idleBolts = new Stack<Transform>();
+        Transform effects;
+        float buffUntil, nextBuffSpark;
+        ArrowRain rain;
+
+        delegate void Action();
+
+        struct Pending
+        {
+            public float at;
+            public Action action;
+        }
+
+        class Bolt
+        {
+            public Transform view;
+            public Vector3 position, direction;
+            public float speed, travelled, range, damage;
+            public int pierceLeft;
+            public readonly HashSet<Enemy> hit = new HashSet<Enemy>();
+        }
+
+        class ArrowRain
+        {
+            public Vector3 center;
+            public float radius, endsAt, nextTick, nextRing, damage;
+        }
+
+        // ---------------- 技能说明（主菜单和界面用） ----------------
+
+        public static SkillInfo Skill(string heroId)
+        {
+            switch (heroId)
+            {
+                case "knight": return new SkillInfo { name = "旋风斩", description = "原地连转三圈，横扫身边的敌人", cooldown = 7f, color = new Color(1f, 0.85f, 0.45f) };
+                case "ranger": return new SkillInfo { name = "后跳齐射", description = "向后跃开，同时向前射出一排穿透箭", cooldown = 6f, color = new Color(0.55f, 1f, 0.5f) };
+                default: return new SkillInfo { name = "冰霜新星", description = "冻结爆发，伤害并减速周围的敌人", cooldown = 8f, color = new Color(0.55f, 0.85f, 1f) };
+            }
+        }
+
+        public static SkillInfo Ultimate(string heroId)
+        {
+            switch (heroId)
+            {
+                case "knight": return new SkillInfo { name = "圣盾冲击", description = "跃起砸地震飞一大片，之后 6 秒伤害 +50%", color = new Color(1f, 0.8f, 0.3f) };
+                case "ranger": return new SkillInfo { name = "箭雨", description = "在敌人最多的地方降下 4 秒箭雨", color = new Color(0.6f, 1f, 0.45f) };
+                default: return new SkillInfo { name = "陨石雨", description = "3 秒内砸下十几颗陨石", color = new Color(1f, 0.5f, 0.2f) };
+            }
+        }
+
+        // ---------------- 生命周期 ----------------
+
+        void Awake()
+        {
+            stats = GetComponent<PlayerStats>();
+            controller = GetComponent<PlayerController>();
+            health = GetComponent<PlayerHealth>();
+            experience = GetComponent<PlayerExperience>();
+            visual = GetComponent<PlayerVisual>();
+            effects = new GameObject("HeroSkillEffects").transform;
+        }
+
+        void OnEnable()
+        {
+            GameManager.Restarted += OnRestarted;
+            EnemyManager.EnemyKilled += OnEnemyKilled;
+        }
+
+        void OnDisable()
+        {
+            GameManager.Restarted -= OnRestarted;
+            EnemyManager.EnemyKilled -= OnEnemyKilled;
+        }
+
+        void OnEnemyKilled(Enemy enemy)
+        {
+            if (ultimateCharge < ultimateKills) ultimateCharge++;
+        }
+
+        void OnRestarted()
+        {
+            skillCooldownLeft = 0f;
+            ultimateCharge = 0;
+            buffUntil = 0f;
+            stats.TempDamageBonus = 0f;
+            pending.Clear();
+            rain = null;
+            foreach (var b in bolts) ReleaseBolt(b);
+            bolts.Clear();
+        }
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (gm == null || !gm.IsPlaying) return;
+
+            if (skillCooldownLeft > 0f) skillCooldownLeft -= Time.deltaTime;
+
+            if (SkillPressed() && skillCooldownLeft <= 0f) CastSkill();
+            if (UltimatePressed() && ultimateCharge >= ultimateKills) CastUltimate();
+
+            RunPending();
+            UpdateBolts();
+            UpdateRain();
+            UpdateBuff();
+        }
+
+        static bool SkillPressed()
+        {
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            return (k != null && k.qKey.wasPressedThisFrame) || (g != null && g.buttonWest.wasPressedThisFrame);
+        }
+
+        static bool UltimatePressed()
+        {
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            return (k != null && k.rKey.wasPressedThisFrame) || (g != null && g.buttonNorth.wasPressedThisFrame);
+        }
+
+        /// <summary>技能伤害 = 基础值 × 主角伤害加成 × 等级成长（每级 +8%）。</summary>
+        float Power(float baseDamage)
+        {
+            int level = experience != null ? experience.Level : 1;
+            float multiplier = stats != null ? stats.DamageMultiplier : 1f;
+            return baseDamage * multiplier * (1f + 0.08f * (level - 1));
+        }
+
+        // ---------------- 释放 ----------------
+
+        void CastSkill()
+        {
+            SkillInfo info = Skill(HeroId);
+            float cooldown = info.cooldown * (stats != null ? stats.CooldownMultiplier : 1f);
+            skillCooldownLeft = skillCooldownTotal = cooldown;
+            Sfx.Skill();
+
+            switch (HeroId)
+            {
+                case "knight": Whirlwind(info.color); break;
+                case "ranger": Volley(info.color); break;
+                default: FrostNova(info.color); break;
+            }
+        }
+
+        void CastUltimate()
+        {
+            ultimateCharge = 0;
+            SkillInfo info = Ultimate(HeroId);
+            Sfx.Ultimate();
+            HUD.Toast($"<size=34>{info.name}！</size>");
+
+            switch (HeroId)
+            {
+                case "knight": ShieldSlam(info.color); break;
+                case "ranger": StartArrowRain(info.color); break;
+                default: MeteorShower(info.color); break;
+            }
+        }
+
+        // ---------------- 骑士 ----------------
+
+        void Whirlwind(Color color)
+        {
+            health.GrantGrace(0.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                int spin = i;
+                Later(i * 0.18f, () =>
+                {
+                    Vector3 center = Center();
+                    for (int a = 0; a < 3; a++)
+                    {
+                        Vector3 dir = Quaternion.Euler(0f, spin * 40f + a * 120f, 0f) * Vector3.forward;
+                        Vfx.Arc(center, dir, 3.8f, color, 0.18f);
+                    }
+                    visual?.ForceAttack(PlayerVisual.Slash);
+                    int count = DamageArea(transform.position, 3.8f, Power(22f), 6f);
+                    if (count > 0) HitStop.Do(0.04f);
+                    CameraFollow.Shake(0.12f, 0.1f);
+                });
+            }
+        }
+
+        void ShieldSlam(Color color)
+        {
+            health.GrantGrace(1.2f);
+            visual?.ForceAttack(PlayerVisual.Raise);
+            Later(0.25f, () =>
+            {
+                Vector3 at = transform.position;
+                Vfx.Ring(at, color, 0.5f, 9f, 0.5f);
+                Vfx.Ring(at, Color.white, 0.3f, 5f, 0.3f);
+                Vfx.Burst(at + Vector3.up * 0.5f, color, 80, 10f, 0.35f, 0.8f, true);
+                DamageArea(at, 9f, Power(120f), 14f);
+                CameraFollow.Shake(0.5f, 0.35f);
+                HitStop.Do(0.12f);
+                Sfx.Boom();
+                buffUntil = Time.time + 6f;
+                stats.TempDamageBonus = 0.5f;
+            });
+        }
+
+        void UpdateBuff()
+        {
+            if (buffUntil <= 0f) return;
+            if (Time.time >= buffUntil)
+            {
+                buffUntil = 0f;
+                stats.TempDamageBonus = 0f;
+                return;
+            }
+            if (Time.time >= nextBuffSpark)
+            {
+                nextBuffSpark = Time.time + 0.15f;
+                Vfx.Burst(transform.position + Vector3.up * 0.3f, new Color(1f, 0.8f, 0.3f), 3, 3f, 0.18f, 0.6f, true);
+            }
+        }
+
+        // ---------------- 法师 ----------------
+
+        void FrostNova(Color color)
+        {
+            visual?.ForceAttack(PlayerVisual.Raise);
+            Vector3 at = transform.position;
+            Vfx.Ring(at, color, 0.5f, 6f, 0.4f);
+            Vfx.Ring(at, Color.white, 0.3f, 3.5f, 0.25f);
+            Vfx.Burst(at + Vector3.up * 0.6f, color, 50, 9f, 0.28f, 0.6f);
+            int count = DamageArea(at, 6f, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f);
+            if (count > 0) HitStop.Do(0.06f);
+            CameraFollow.Shake(0.2f, 0.15f);
+        }
+
+        void MeteorShower(Color color)
+        {
+            visual?.ForceAttack(PlayerVisual.Raise);
+            var targets = new List<Enemy>();
+            for (int i = 0; i < 14; i++)
+            {
+                float delay = 0.1f + i * 0.2f;
+                Later(delay, () =>
+                {
+                    Vector3 target = PickMeteorTarget(targets);
+                    LaunchMeteor(target, color);
+                });
+            }
+        }
+
+        Vector3 PickMeteorTarget(List<Enemy> buffer)
+        {
+            Vector3 me = transform.position;
+            if (EnemyManager.Instance != null && Random.value < 0.7f)
+            {
+                buffer.Clear();
+                EnemyManager.Instance.Query(me, 13f, buffer);
+                if (buffer.Count > 0)
+                {
+                    Vector3 p = buffer[Random.Range(0, buffer.Count)].transform.position;
+                    p.y = 0f;
+                    return p;
+                }
+            }
+            Vector2 offset = Random.insideUnitCircle * 10f;
+            return new Vector3(me.x + offset.x, 0f, me.z + offset.y);
+        }
+
+        void LaunchMeteor(Vector3 target, Color color)
+        {
+            const float fall = 0.35f;
+            Transform view = GetBoltView(color, 0.9f);
+            Vector3 from = target + new Vector3(-3f, 12f, -2f);
+            view.position = from;
+            float start = Time.time;
+
+            // 下落动画放在待办里逐帧推进
+            void Step()
+            {
+                float t = (Time.time - start) / fall;
+                if (t < 1f)
+                {
+                    view.position = Vector3.Lerp(from, target, t * t);
+                    Later(0f, Step);
+                    return;
+                }
+                view.gameObject.SetActive(false);
+                idleBolts.Push(view);
+                Vfx.Ring(target, color, 0.4f, 3.4f, 0.35f);
+                Vfx.Burst(target + Vector3.up * 0.3f, color, 30, 8f, 0.3f, 0.6f, true);
+                DamageArea(target, 3.4f, Power(85f), 9f);
+                CameraFollow.Shake(0.22f, 0.15f);
+                HitStop.Do(0.03f);
+                Sfx.Boom();
+            }
+            Later(0f, Step);
+        }
+
+        // ---------------- 游侠 ----------------
+
+        void Volley(Color color)
+        {
+            Vector3 forward = controller.FacingDirection;
+            controller.Dash(-forward, 4f, 0.16f);
+            health.GrantGrace(0.3f);
+            visual?.ForceAttack(PlayerVisual.Throw);
+            Later(0.08f, () =>
+            {
+                const int count = 7;
+                for (int i = 0; i < count; i++)
+                {
+                    float angle = -30f + 60f * i / (count - 1);
+                    FireBolt(Center(), Quaternion.Euler(0f, angle, 0f) * forward, Power(24f), 30f, 17f, 3, color);
+                }
+            });
+        }
+
+        void StartArrowRain(Color color)
+        {
+            visual?.ForceAttack(PlayerVisual.Throw);
+            Vector3 center = transform.position + controller.FacingDirection * 6f;
+            if (EnemyManager.Instance != null)
+            {
+                Enemy nearest = EnemyManager.Instance.FindNearest(transform.position, 15f);
+                if (nearest != null) center = nearest.transform.position;
+            }
+            center.y = 0f;
+            rain = new ArrowRain { center = center, radius = 5.5f, endsAt = Time.time + 4f, damage = Power(16f) };
+            rainColor = color;
+        }
+
+        Color rainColor;
+
+        void UpdateRain()
+        {
+            if (rain == null) return;
+            float now = Time.time;
+            if (now >= rain.endsAt) { rain = null; return; }
+
+            if (now >= rain.nextRing)
+            {
+                rain.nextRing = now + 0.5f;
+                Vfx.Ring(rain.center, rainColor, rain.radius, rain.radius + 0.3f, 0.5f);
+            }
+            if (now >= rain.nextTick)
+            {
+                rain.nextTick = now + 0.2f;
+                for (int i = 0; i < 6; i++)
+                {
+                    Vector2 o = Random.insideUnitCircle * rain.radius;
+                    Vector3 ground = rain.center + new Vector3(o.x, 0.05f, o.y);
+                    Vfx.Streak(ground + new Vector3(-0.8f, 7f, -0.5f), ground, rainColor, 0.12f);
+                }
+                DamageArea(rain.center, rain.radius, rain.damage, 1.5f);
+            }
+        }
+
+        // ---------------- 飞行物 ----------------
+
+        void FireBolt(Vector3 from, Vector3 direction, float damage, float speed, float range, int pierce, Color color)
+        {
+            direction.y = 0f;
+            var bolt = new Bolt
+            {
+                view = GetBoltView(color, 0.35f),
+                position = from,
+                direction = direction.normalized,
+                speed = speed,
+                range = range,
+                damage = damage,
+                pierceLeft = pierce,
+            };
+            bolt.view.position = from;
+            bolt.view.rotation = Quaternion.LookRotation(bolt.direction);
+            bolts.Add(bolt);
+        }
+
+        void UpdateBolts()
+        {
+            if (bolts.Count == 0) return;
+            float dt = Time.deltaTime;
+            for (int i = bolts.Count - 1; i >= 0; i--)
+            {
+                Bolt b = bolts[i];
+                float step = b.speed * dt;
+                b.position += b.direction * step;
+                b.travelled += step;
+                b.view.position = b.position;
+
+                bool done = b.travelled >= b.range;
+                if (!done && EnemyManager.Instance != null)
+                {
+                    hits.Clear();
+                    EnemyManager.Instance.Query(b.position, 1.5f, hits);
+                    foreach (var e in hits)
+                    {
+                        if (e == null || !e.IsAlive || b.hit.Contains(e)) continue;
+                        Vector3 d = e.transform.position - b.position;
+                        d.y = 0f;
+                        if (d.magnitude > e.Radius + 0.4f) continue;
+                        b.hit.Add(e);
+                        e.TakeDamage(b.damage, b.direction, 4f);
+                        if (--b.pierceLeft < 0) { done = true; break; }
+                    }
+                }
+                if (done)
+                {
+                    ReleaseBolt(b);
+                    bolts.RemoveAt(i);
+                }
+            }
+        }
+
+        Transform GetBoltView(Color color, float size)
+        {
+            Transform t;
+            if (idleBolts.Count > 0)
+            {
+                t = idleBolts.Pop();
+            }
+            else
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                go.name = "SkillBolt";
+                Destroy(go.GetComponent<Collider>());
+                var r = go.GetComponent<Renderer>();
+                r.sharedMaterial = Vfx.SolidMaterial;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                go.transform.SetParent(effects, false);
+                Vfx.AddTrail(go, Color.white, 0.4f, 0.2f);
+                t = go.transform;
+            }
+            t.localScale = Vector3.one * size;
+            var renderer = t.GetComponent<Renderer>();
+            Vfx.Tint(renderer, color);
+            var trail = t.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.Clear();
+                trail.startColor = color;
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
+                trail.widthMultiplier = size;
+            }
+            t.gameObject.SetActive(true);
+            return t;
+        }
+
+        void ReleaseBolt(Bolt b)
+        {
+            if (b.view == null) return;
+            b.view.gameObject.SetActive(false);
+            idleBolts.Push(b.view);
+        }
+
+        // ---------------- 工具 ----------------
+
+        Vector3 Center()
+        {
+            Vector3 p = transform.position;
+            p.y = 0.8f;
+            return p;
+        }
+
+        /// <summary>对圆形范围内的敌人造成伤害，返回命中数。可附带减速。</summary>
+        int DamageArea(Vector3 center, float radius, float damage, float push, float slow = 0f, float slowSeconds = 0f)
+        {
+            if (EnemyManager.Instance == null) return 0;
+            hits.Clear();
+            EnemyManager.Instance.Query(center, radius, hits);
+            int count = 0;
+            foreach (var e in hits)
+            {
+                if (e == null || !e.IsAlive) continue;
+                Vector3 d = e.transform.position - center;
+                d.y = 0f;
+                if (d.magnitude > radius + e.Radius) continue;
+                if (slow > 0f) e.Slow(slow, slowSeconds);
+                e.TakeDamage(damage, d, push);
+                count++;
+            }
+            return count;
+        }
+
+        void Later(float delay, Action action) =>
+            pending.Add(new Pending { at = Time.time + delay, action = action });
+
+        void RunPending()
+        {
+            if (pending.Count == 0) return;
+            float now = Time.time;
+            // 先取出到期的再执行，执行时可能会加入新的待办。
+            due.Clear();
+            for (int i = pending.Count - 1; i >= 0; i--)
+            {
+                if (pending[i].at > now) continue;
+                due.Add(pending[i].action);
+                pending.RemoveAt(i);
+            }
+            for (int i = due.Count - 1; i >= 0; i--) due[i]();
+        }
+    }
+}

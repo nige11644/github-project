@@ -21,6 +21,8 @@ namespace CuteSurvivors
         AudioSource[] sources;
         int nextSource;
         AudioClip hitClip, deathClip, pickupClip, levelUpClip, hurtClip, chestClip;
+        AudioClip dashClip, skillClip, ultimateClip, boomClip;
+        float lastBoom;
         float lastHit, lastDeath, lastPickup;
         int pickupCombo;
 
@@ -58,6 +60,32 @@ namespace CuteSurvivors
             chestClip = Make("Chest", 0.6f, t =>
                 (Mathf.Sin(2f * Mathf.PI * 1046.5f * t) + (t > 0.12f ? Mathf.Sin(2f * Mathf.PI * 1568f * t) : 0f))
                 * Mathf.Exp(-t * 6f) * 0.35f);
+
+            // 冲刺：一声短促的风声（噪声，越来越轻）。
+            float lp = 0f;
+            dashClip = Make("Dash", 0.2f, t =>
+            {
+                float n = (float)noise.NextDouble() * 2f - 1f;
+                float cutoff = Mathf.Lerp(0.6f, 0.08f, t / 0.2f);
+                lp += (n - lp) * cutoff;
+                return lp * 1.6f * Mathf.Sin(Mathf.PI * Mathf.Clamp01(t / 0.2f));
+            });
+            // 技能：上扬的能量声。
+            skillClip = Make("Skill", 0.3f, t =>
+                (Mathf.Sin(2f * Mathf.PI * Glide(300f, 900f, t, 0.3f)) * 0.5f +
+                 Mathf.Sin(2f * Mathf.PI * Glide(450f, 1350f, t, 0.3f)) * 0.2f) * Mathf.Exp(-t * 7f));
+            // 大招：低沉的号角加闪亮的和弦。
+            ultimateClip = Make("Ultimate", 0.9f, t =>
+                (Mathf.Sin(2f * Mathf.PI * 110f * t) * 0.45f + Mathf.Sin(2f * Mathf.PI * 220f * t) * 0.25f +
+                 Mathf.Sin(2f * Mathf.PI * 659.25f * t) * 0.15f * Mathf.Clamp01(t * 6f)) * Mathf.Exp(-t * 2.5f));
+            // 爆炸：低频轰鸣加噪声。
+            float lp2 = 0f;
+            boomClip = Make("Boom", 0.5f, t =>
+            {
+                float n = (float)noise.NextDouble() * 2f - 1f;
+                lp2 += (n - lp2) * 0.15f;
+                return (lp2 * 1.8f + Mathf.Sin(2f * Mathf.PI * Glide(120f, 40f, t, 0.5f)) * 0.7f) * Mathf.Exp(-t * 7f);
+            });
         }
 
         void OnDestroy()
@@ -101,6 +129,16 @@ namespace CuteSurvivors
         public static void LevelUp() => instance?.Play(instance.levelUpClip, 0.7f, 1f);
         public static void Hurt() => instance?.Play(instance.hurtClip, 0.8f, 1f);
         public static void Chest() => instance?.Play(instance.chestClip, 0.7f, 1f);
+        public static void Dash() => instance?.Play(instance.dashClip, 0.6f, UnityEngine.Random.Range(0.95f, 1.1f));
+        public static void Skill() => instance?.Play(instance.skillClip, 0.6f, 1f);
+        public static void Ultimate() => instance?.Play(instance.ultimateClip, 0.8f, 1f);
+
+        public static void Boom()
+        {
+            if (instance == null || Time.unscaledTime - instance.lastBoom < 0.08f) return;
+            instance.lastBoom = Time.unscaledTime;
+            instance.Play(instance.boomClip, 0.7f, UnityEngine.Random.Range(0.85f, 1.1f));
+        }
 
         // ---------------- 内部 ----------------
 

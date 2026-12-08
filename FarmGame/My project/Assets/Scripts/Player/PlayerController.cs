@@ -15,7 +15,15 @@ namespace CuteSurvivors
         [Tooltip("活动范围半边长，超出就挡住")]
         public float arenaHalfSize = 95f;
 
+        [Header("冲刺")]
+        public float dashDistance = 5.5f;
+        public float dashDuration = 0.18f;
+        public float dashCooldown = 1.6f;
+
         public Vector3 MoveDirection { get; private set; }
+        public bool IsDashing => dashTimeLeft > 0f;
+        /// <summary>冲刺冷却进度，0 表示可以冲刺。</summary>
+        public float DashCooldown01 => dashCooldown > 0f ? Mathf.Clamp01(dashCooldownLeft / dashCooldown) : 0f;
         /// <summary>最后一次移动的方向，没在动时也保留，供武器朝前攻击用。</summary>
         public Vector3 FacingDirection { get; private set; } = Vector3.forward;
 
@@ -23,6 +31,10 @@ namespace CuteSurvivors
         PlayerStats stats;
         Vector3 spawnPosition;
         float verticalVelocity;
+        float dashTimeLeft, dashCooldownLeft, dashSpeed;
+        Vector3 dashDirection;
+        PlayerHealth health;
+        TrailRenderer dashTrail;
 
         void Awake()
         {
@@ -46,10 +58,23 @@ namespace CuteSurvivors
             MoveDirection = direction;
             if (direction.sqrMagnitude > 0.001f) FacingDirection = direction.normalized;
 
+            if (dashCooldownLeft > 0f) dashCooldownLeft -= Time.deltaTime;
+            if (DashPressed() && dashCooldownLeft <= 0f && !IsDashing)
+            {
+                Dash(direction.sqrMagnitude > 0.001f ? direction : FacingDirection, dashDistance, dashDuration);
+                dashCooldownLeft = dashCooldown;
+            }
+
             verticalVelocity = controller.isGrounded ? -1f : verticalVelocity + Physics.gravity.y * Time.deltaTime;
             if (stats == null) stats = GetComponent<PlayerStats>();
             float speed = moveSpeed * (stats != null ? stats.MoveSpeedMultiplier : 1f);
             Vector3 motion = direction * speed;
+            if (IsDashing)
+            {
+                dashTimeLeft -= Time.deltaTime;
+                motion = dashDirection * dashSpeed;
+                if (!IsDashing && dashTrail != null) dashTrail.emitting = false;
+            }
             motion.y = verticalVelocity;
             controller.Move(motion * Time.deltaTime);
 
@@ -60,6 +85,40 @@ namespace CuteSurvivors
                 Quaternion targetRotation = Quaternion.LookRotation(direction);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, turnSpeed * Time.deltaTime);
             }
+        }
+
+        /// <summary>
+        /// 朝 direction 快速位移 distance 米，期间无敌。冲刺键和游侠的后跳都用它。
+        /// </summary>
+        public void Dash(Vector3 direction, float distance, float duration)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f) direction = FacingDirection;
+            dashDirection = direction.normalized;
+            dashTimeLeft = Mathf.Max(0.05f, duration);
+            dashSpeed = distance / dashTimeLeft;
+
+            if (health == null) health = GetComponent<PlayerHealth>();
+            if (health != null) health.GrantGrace(dashTimeLeft + 0.12f);
+
+            if (dashTrail == null)
+            {
+                dashTrail = Vfx.AddTrail(gameObject, new Color(0.75f, 0.9f, 1f), 0.9f, 0.25f);
+                dashTrail.emitting = false;
+            }
+            dashTrail.Clear();
+            dashTrail.emitting = true;
+
+            Vfx.Burst(transform.position, new Color(0.8f, 0.9f, 1f), 12, 4f, 0.2f, 0.3f);
+            Sfx.Dash();
+        }
+
+        static bool DashPressed()
+        {
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            return (k != null && (k.spaceKey.wasPressedThisFrame || k.leftShiftKey.wasPressedThisFrame)) ||
+                   (g != null && (g.buttonSouth.wasPressedThisFrame || g.rightShoulder.wasPressedThisFrame));
         }
 
         static Vector2 ReadInput()
@@ -121,6 +180,9 @@ namespace CuteSurvivors
             transform.rotation = Quaternion.identity;
             FacingDirection = Vector3.forward;
             verticalVelocity = 0f;
+            dashTimeLeft = 0f;
+            dashCooldownLeft = 0f;
+            if (dashTrail != null) { dashTrail.emitting = false; dashTrail.Clear(); }
         }
     }
 }

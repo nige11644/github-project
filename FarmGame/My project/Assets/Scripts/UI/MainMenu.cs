@@ -99,7 +99,7 @@ namespace CuteSurvivors
             if (um == null || um.Content == null) return;
             List<CharacterData> characters = um.Content.characters;
 
-            float cardW = 250, cardH = 300, gap = 24;
+            float cardW = 250, cardH = 370, gap = 24;
             float totalW = characters.Count * cardW + Mathf.Max(0, characters.Count - 1) * gap;
             float x0 = (Screen.width - totalW) / 2f;
             float y0 = 140;
@@ -128,6 +128,10 @@ namespace CuteSurvivors
                 GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"初始武器：{start}", style);
                 y += 26;
                 GUI.Label(new Rect(card.x + 16, y, card.width - 32, 44), $"专属：{ExclusiveNames(um.Content, c)}", style);
+                y += 48;
+                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"技能 Q：{HeroSkills.Skill(c.id).name}", style);
+                y += 24;
+                GUI.Label(new Rect(card.x + 16, y, card.width - 32, 22), $"大招 R：{HeroSkills.Ultimate(c.id).name}", style);
 
                 string footer = unlocked ? $"按 {i + 1} 开始" : $"未解锁 · {save.UnlockProgress(c)}";
                 GUI.Label(new Rect(card.x, card.y + cardH - 34, card.width, 24), footer, unlocked ? label : cardTextDim);
