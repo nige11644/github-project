@@ -32,7 +32,7 @@ namespace CuteSurvivors
         }
 
         /// <summary>游侠：右手握一个回旋镖。模型刚生成、还没缩放时调用。</summary>
-        public static void EquipHero(GameObject model, string heroId)
+        public static void EquipHero(GameObject model, string heroId, RuntimeAnimatorController controller = null)
         {
             if (model == null || heroId != "ranger") return;
 
@@ -60,9 +60,7 @@ namespace CuteSurvivors
 
             // 先让动画摆出待机姿势（刚生成时是 T 字姿势，手的朝向和待机时完全不同）
             var animator = model.GetComponentInChildren<Animator>();
-            var library = ModelLibrary.Load();
-            if (animator != null && library != null && library.HeroController(heroId) != null)
-                animator.runtimeAnimatorController = library.HeroController(heroId);
+            if (animator != null && controller != null) animator.runtimeAnimatorController = controller;
             if (animator != null && animator.runtimeAnimatorController != null && animator.isActiveAndEnabled)
             {
                 animator.Rebind();

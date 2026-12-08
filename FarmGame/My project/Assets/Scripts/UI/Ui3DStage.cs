@@ -387,7 +387,7 @@ namespace CuteSurvivors
             holder.localPosition = feet;
             var model = ModelLibrary.Spawn(entry, holder);
             model.transform.localRotation = Quaternion.Euler(0f, entry.yaw + 180f, 0f); // 面朝镜头
-            BoomerangModel.EquipHero(model, heroId);
+            BoomerangModel.EquipHero(model, heroId, library.ShowcaseController(heroId));
             SetLayer(model.transform);
 
             // 按包围盒缩放到想要的高度，脚踩在 feet
@@ -405,7 +405,7 @@ namespace CuteSurvivors
             var animator = model.GetComponentInChildren<Animator>();
             if (animator != null)
             {
-                var controller = library.HeroControllerFor(entry);
+                var controller = library.ShowcaseController(heroId);
                 if (controller != null) animator.runtimeAnimatorController = controller;
                 animator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;

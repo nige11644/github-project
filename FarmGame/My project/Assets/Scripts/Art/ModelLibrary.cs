@@ -45,8 +45,10 @@ namespace CuteSurvivors
         [Header("动画控制器")]
         [Tooltip("勇者用的动画控制器，运行时会再给模型套一次，防止预制体里的引用失效")]
         public RuntimeAnimatorController heroController;
-        [Tooltip("游侠的待机动作（欢呼），为空就用通用待机")]
-        public AnimationClip rangerIdle;
+        [Header("选角色卡上的展示动作（只在主菜单用，游戏里还是普通待机）")]
+        public AnimationClip knightShowcase;
+        public AnimationClip mageShowcase;
+        public AnimationClip rangerShowcase;
         public RuntimeAnimatorController skeletonController;
 
         [Header("武器模型")]
@@ -70,28 +72,31 @@ namespace CuteSurvivors
 
         /// <summary>从 Resources 读取模型库，没有就返回 null（继续用几何体）。</summary>
         /// <summary>角色该用的动画控制器：有专用的用专用的，否则用通用勇者控制器。</summary>
-        public RuntimeAnimatorController HeroControllerFor(Entry entry) =>
-            HeroController(entry != null && entry.id != null && entry.id.StartsWith("hero_") ? entry.id.Substring(5) : null);
+        public RuntimeAnimatorController HeroControllerFor(Entry entry) => heroController;
 
-        [System.NonSerialized] AnimatorOverrideController rangerController;
+        [System.NonSerialized] Dictionary<string, AnimatorOverrideController> showcase;
 
         /// <summary>
-        /// 英雄用的动画控制器。游侠在通用控制器的基础上把待机换成 rangerIdle（运行时生成，其余状态和参数不变）。
+        /// 选角色卡用的动画控制器：在通用控制器基础上把待机换成该英雄的展示动作
+        /// （骑士举盾、法师施法、游侠欢呼），其余状态和参数不变。没有展示动作就用通用的。
         /// </summary>
-        public RuntimeAnimatorController HeroController(string heroId)
+        public RuntimeAnimatorController ShowcaseController(string heroId)
         {
-            if (heroId != "ranger" || rangerIdle == null || heroController == null) return heroController;
-            if (rangerController == null)
-            {
-                rangerController = new AnimatorOverrideController(heroController) { name = "HeroRanger" };
-                var pairs = new List<KeyValuePair<AnimationClip, AnimationClip>>();
-                rangerController.GetOverrides(pairs);
-                for (int i = 0; i < pairs.Count; i++)
-                    if (pairs[i].Key != null && pairs[i].Key.name == "Idle_A")
-                        pairs[i] = new KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, rangerIdle);
-                rangerController.ApplyOverrides(pairs);
-            }
-            return rangerController;
+            AnimationClip clip = heroId == "knight" ? knightShowcase : heroId == "mage" ? mageShowcase :
+                                 heroId == "ranger" ? rangerShowcase : null;
+            if (clip == null || heroController == null) return heroController;
+            if (showcase == null) showcase = new Dictionary<string, AnimatorOverrideController>();
+            if (showcase.TryGetValue(heroId, out var cached) && cached != null) return cached;
+
+            var controller = new AnimatorOverrideController(heroController) { name = "Showcase_" + heroId };
+            var pairs = new List<KeyValuePair<AnimationClip, AnimationClip>>();
+            controller.GetOverrides(pairs);
+            for (int i = 0; i < pairs.Count; i++)
+                if (pairs[i].Key != null && pairs[i].Key.name == "Idle_A")
+                    pairs[i] = new KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, clip);
+            controller.ApplyOverrides(pairs);
+            showcase[heroId] = controller;
+            return controller;
         }
 
         public static ModelLibrary Load()

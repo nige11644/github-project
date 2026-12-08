@@ -28,7 +28,8 @@ namespace CuteSurvivors.EditorTools
         {
             "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B",
             "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle", "Ranged_Bow_Idle",
-            "Ranged_Bow_Aiming_Idle", "Cheering",
+            "Ranged_Bow_Aiming_Idle", "Cheering", "Melee_Blocking", "Ranged_Magic_Spellcasting",
+            "Ranged_Magic_Spellcasting_Long",
         };
 
         [MenuItem("CuteSurvivors/设置 KayKit 模型和动画")]
@@ -68,8 +69,10 @@ namespace CuteSurvivors.EditorTools
                 var library = LoadOrCreateLibrary();
                 library.worldScale = worldScale;
                 library.heroController = hero;
-                // 游侠的待机：欢呼
-                library.rangerIdle = Clip(clips, missing, "Cheering", "Melee_Unarmed_Idle");
+                // 选角色卡上的展示动作：骑士举盾、法师施法、游侠欢呼
+                library.knightShowcase = Clip(clips, missing, "Melee_Blocking", "Melee_2H_Idle");
+                library.mageShowcase = Clip(clips, missing, "Ranged_Magic_Spellcasting", "Ranged_Magic_Spellcasting_Long");
+                library.rangerShowcase = Clip(clips, missing, "Cheering", "Melee_Unarmed_Idle");
                 library.skeletonController = skeleton;
                 library.characters.Clear();
 
