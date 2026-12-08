@@ -16,8 +16,10 @@ namespace CuteSurvivors
 
         /// <param name="sweep">扫过的角度，普通挥砍约 150°，旋风斩 360°。</param>
         /// <param name="tilt">光带平面的倾斜角，正负决定从哪边斜劈下来；传 null 时左右交替。</param>
+        /// <param name="counterClockwise">从上往下看是否逆时针扫；传 null 时跟着倾斜方向走。</param>
         public static void Swing(Vector3 position, Vector3 direction, float radius, Color color,
-                                 float sweep = 150f, float? tilt = null, float swingTime = 0.1f)
+                                 float sweep = 150f, float? tilt = null, float swingTime = 0.1f,
+                                 bool? counterClockwise = null)
         {
             Init();
             if (swings == null) swings = new EffectPool(CreateSwingObject);
@@ -31,7 +33,7 @@ namespace CuteSurvivors
             fx.transform.position = position;
             fx.transform.rotation = Quaternion.LookRotation(direction) * Quaternion.Euler(0f, 0f, t);
             var trail = fx.GetComponent<SwingTrail>();
-            trail.Play(radius, sweep, color, swingTime, t < 0f);
+            trail.Play(radius, sweep, color, swingTime, counterClockwise ?? (t < 0f));
             fx.Show(trail.TotalTime);
         }
 
@@ -106,7 +108,8 @@ namespace CuteSurvivors
             float age = Time.time - start;
             // 刀头：先快后慢地扫过去
             float p = Mathf.Clamp01(age / swingTime);
-            float head = 1f - (1f - p) * (1f - p) * (1f - p);
+            // 整圈旋转时匀速，和身体转速一致；普通挥砍先快后慢更有力
+            float head = sweep >= 359f ? p : 1f - (1f - p) * (1f - p) * (1f - p);
             // 尾巴：挥动中拖在刀头后面约 70% 的角度；挥完后在 FadeTime 内追上刀头
             float trailLength = 0.7f;
             float fade = Mathf.Clamp01((age - swingTime) / FadeTime);

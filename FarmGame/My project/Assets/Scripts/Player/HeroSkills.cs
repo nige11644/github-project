@@ -19,6 +19,9 @@ namespace CuteSurvivors
             public Color color;
         }
 
+        [Tooltip("旋风斩刀光的旋转方向（从上往下看）。和骑士转圈动作方向不一致时，勾选/取消这一项")]
+        public bool whirlwindCounterClockwise = true;
+
         [Tooltip("大招需要的击杀数")]
         public int ultimateKills = 70;
 
@@ -203,19 +206,28 @@ namespace CuteSurvivors
 
         // ---------------- 骑士 ----------------
 
+        /// <summary>
+        /// 旋风斩：角色身体由代码带着转 3 圈（每圈 0.18 秒），刀光轨迹同方向、同速度地跟着转，
+        /// 刀头始终在剑的位置，不会出现「人往左转、光往右转」的别扭感。
+        /// </summary>
         void Whirlwind(Color color)
         {
-            health.GrantGrace(0.5f);
-            visual?.PlaySkill(PlayerVisual.Spin, 0.6f);
-            for (int i = 0; i < 3; i++)
+            const int turns = 3;
+            const float perTurn = 0.18f;
+            health.GrantGrace(turns * perTurn + 0.1f);
+            visual?.ForceAttack(PlayerVisual.Slash);
+            visual?.SpinModel(turns, turns * perTurn, whirlwindCounterClockwise);
+
+            // 刀光从「身后」起扫一整圈，刀头正好从角色面朝的方向开始
+            Vector3 startDir = -controller.FacingDirection;
+            for (int i = 0; i < turns; i++)
             {
                 int spin = i;
-                Later(i * 0.18f, () =>
+                Later(i * perTurn, () =>
                 {
                     Vector3 center = Center();
-                    // 每一圈是一道 360° 的水平挥砍轨迹，三圈倾斜角度略有不同
-                    Vector3 dir = Quaternion.Euler(0f, spin * 40f, 0f) * Vector3.forward;
-                    Vfx.Swing(center + Vector3.up * 0.2f, dir, 3.8f, color, 360f, spin * 7f - 7f, 0.16f);
+                    Vfx.Swing(center + Vector3.up * 0.2f, startDir, 3.8f, color, 360f, 6f, perTurn,
+                              whirlwindCounterClockwise);
                     int count = DamageArea(transform.position, 3.8f, Power(22f), 6f);
                     if (count > 0) HitStop.Do(0.04f);
                     CameraFollow.Shake(0.12f, 0.1f);

@@ -34,6 +34,11 @@ namespace CuteSurvivors
         bool hasActionSpeed;
 
         float skillUntil;
+
+        // 由代码驱动的整身旋转（旋风斩）
+        Transform spinModel;
+        Quaternion spinBaseRotation;
+        float spinStart, spinDuration, spinDegrees;
         readonly System.Collections.Generic.HashSet<string> parameters = new System.Collections.Generic.HashSet<string>();
         bool warnedMissing;
 
@@ -172,6 +177,33 @@ namespace CuteSurvivors
         {
             nextAttackTime = 0f;
             PlayAttack(trigger);
+        }
+
+        /// <summary>让模型原地转 turns 圈（只转模型，不影响移动和朝向）。</summary>
+        public void SpinModel(int turns, float duration, bool counterClockwise)
+        {
+            Transform model = transform.Find("Model");
+            if (model == null) return;
+            if (spinModel != null && spinDuration > 0f) spinModel.localRotation = spinBaseRotation; // 上一次没转完先复位
+            spinModel = model;
+            spinBaseRotation = model.localRotation;
+            spinStart = Time.time;
+            spinDuration = Mathf.Max(0.05f, duration);
+            // Unity 里绕 Y 轴正角度是从上往下看顺时针
+            spinDegrees = 360f * turns * (counterClockwise ? -1f : 1f);
+        }
+
+        void LateUpdate()
+        {
+            if (spinModel == null || spinDuration <= 0f) return;
+            float t = (Time.time - spinStart) / spinDuration;
+            if (t >= 1f)
+            {
+                spinModel.localRotation = spinBaseRotation;
+                spinDuration = 0f;
+                return;
+            }
+            spinModel.localRotation = spinBaseRotation * Quaternion.Euler(0f, spinDegrees * t, 0f);
         }
 
         void OnDamaged()
