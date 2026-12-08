@@ -28,6 +28,8 @@ namespace CuteSurvivors
             public Renderer ring;
             public Transform fill;
             public Light light;
+            /// <summary>用过之后要隐藏的特效（水晶、光柱、魔法阵、粒子）。</summary>
+            public readonly List<GameObject> fx = new List<GameObject>();
             // 营地
             public bool campTriggered;
             public readonly List<Enemy> campEnemies = new List<Enemy>();
@@ -160,9 +162,13 @@ namespace CuteSurvivors
             switch (poi.kind)
             {
                 case Kind.Altar:
+                    // 神龛 + 上方悬浮旋转的金色水晶 + 天上照下来的光柱 + 地上的金色魔法阵
                     Model(library, poi.root, Vector3.zero, 0f, 1.3f, "shrine_candles", "pillar_decorated");
                     Model(library, poi.root, new Vector3(-1.6f, 0f, -0.6f), 0f, 1f, "candle_triple");
                     Model(library, poi.root, new Vector3(1.6f, 0f, -0.6f), 0f, 1f, "candle_triple");
+                    poi.fx.Add(Vfx.CreateCrystal(poi.root, new Vector3(0f, 3.1f, 0f), 0.55f, new Color(1f, 0.85f, 0.4f, 0.9f)));
+                    poi.fx.Add(Vfx.CreateBeam(poi.root, 0.9f, 16f, new Color(1f, 0.85f, 0.45f, 0.12f)));
+                    poi.fx.Add(Vfx.CreateMagicCircle(poi.root, poi.radius * 0.95f, new Color(1f, 0.82f, 0.35f, 0.7f)));
                     break;
                 case Kind.Camp:
                     for (int i = 0; i < 6; i++)
@@ -174,17 +180,42 @@ namespace CuteSurvivors
                     Model(library, poi.root, new Vector3(1.5f, 0f, 1f), 30f, 1f, "ribcage", "rubble_half");
                     break;
                 case Kind.Merchant:
-                    Model(library, poi.root, new Vector3(0f, 0f, 0.4f), 0f, 1f, "table_long_tablecloth_decorated_A", "bench_decorated");
-                    Model(library, poi.root, new Vector3(-2.2f, 0f, 0.8f), 0f, 1f, "barrel_large", "pumpkin_orange");
-                    Model(library, poi.root, new Vector3(2.3f, 0f, 0.6f), 0f, 1f, "coin_stack_large", "candle_triple");
-                    Model(library, poi.root, new Vector3(1.8f, 0f, -1.2f), 0f, 1f, "lantern_standing", "torch_lit");
+                    if (FindPart(library, "building_market_green") != null)
+                    {
+                        // KayKit 中世纪市集摊位（原包是小人国比例，放大 4 倍），旁边帐篷、货箱、麻袋、木桶、旗子
+                        const float m = 4f;
+                        Model(library, poi.root, new Vector3(0f, 0f, -0.8f), 0f, m, "building_market_green");
+                        Model(library, poi.root, new Vector3(-4.6f, 0f, -1.2f), 20f, m, "tent");
+                        Model(library, poi.root, new Vector3(3.4f, 0f, 0.9f), 15f, m, "crate_open");
+                        Model(library, poi.root, new Vector3(4f, 0f, -0.9f), -10f, m, "crate_A_big");
+                        Model(library, poi.root, new Vector3(2.6f, 0f, 1.9f), 0f, m * 1.6f, "sack");
+                        Model(library, poi.root, new Vector3(-3f, 0f, 1.4f), 0f, m, "barrel");
+                        Model(library, poi.root, new Vector3(-2.2f, 0f, -3f), 0f, m, "flag_green");
+                        Model(library, poi.root, new Vector3(-4f, 0f, 2.2f), 60f, m, "wheelbarrow");
+                    }
+                    else
+                    {
+                        Model(library, poi.root, new Vector3(0f, 0f, 0.4f), 0f, 1f, "table_long_tablecloth_decorated_A", "bench_decorated");
+                        Model(library, poi.root, new Vector3(-2.2f, 0f, 0.8f), 0f, 1f, "barrel_large", "pumpkin_orange");
+                        Model(library, poi.root, new Vector3(2.3f, 0f, 0.6f), 0f, 1f, "coin_stack_large", "candle_triple");
+                    }
+                    Model(library, poi.root, new Vector3(1.8f, 0f, -2.2f), 0f, 1f, "lantern_standing", "torch_lit");
                     SpawnMerchantNpc(library, poi.root);
                     break;
                 case Kind.Statue:
+                {
+                    // 高石柱顶上一个发紫光的头骨，周围不断升起紫色光点，地上紫色魔法阵
+                    float top = library != null ? 4.4f * library.worldScale * 1.2f : 3.3f;
                     Model(library, poi.root, Vector3.zero, 0f, 1.2f, "pillar", "pillar_decorated");
-                    Model(library, poi.root, new Vector3(0f, 0f, -1.4f), 0f, 1f, "plaque_candles", "candle_triple");
-                    Model(library, poi.root, new Vector3(-1.2f, 0f, -0.4f), 0f, 1f, "skull", "rubble_half");
+                    Model(library, poi.root, new Vector3(0f, top, 0f), 0f, 2.4f, "skull");
+                    Model(library, poi.root, new Vector3(0f, 0f, 1.4f), 0f, 1f, "plaque_candles", "candle_triple");
+                    Model(library, poi.root, new Vector3(-1.2f, 0f, 0.6f), 40f, 1f, "skull", "rubble_half");
+                    Color purple = new Color(0.75f, 0.35f, 1f, 0.6f);
+                    poi.fx.Add(Vfx.CreateGlowOrb(poi.root, new Vector3(0f, top + 0.5f, 0f), 2.2f, purple));
+                    poi.fx.Add(Vfx.CreateMagicCircle(poi.root, poi.radius * 0.95f, new Color(0.7f, 0.35f, 1f, 0.75f)));
+                    poi.fx.Add(Vfx.CreateBubbles(poi.root, new Color(0.75f, 0.4f, 1f), poi.radius * 0.8f).gameObject);
                     break;
+                }
                 case Kind.Chest:
                     if (library != null && library.chest != null)
                     {
@@ -246,8 +277,8 @@ namespace CuteSurvivors
             var entry = library != null ? library.Find("skeleton_mage") : null;
             if (entry == null) return;
             var npc = ModelLibrary.Spawn(entry, parent);
-            // 站在柜台后面（远离地图中心的一侧），面朝走过来的玩家
-            npc.transform.localPosition = new Vector3(0f, 0f, -0.9f);
+            // 站在摊位前面，面朝走过来的玩家（地图中心方向）
+            npc.transform.localPosition = new Vector3(0.8f, 0f, 1.6f);
             npc.transform.localRotation = Quaternion.Euler(0f, entry.yaw, 0f);
             var animator = npc.GetComponentInChildren<Animator>();
             if (animator != null)
@@ -537,6 +568,9 @@ namespace CuteSurvivors
         {
             if (poi.ring != null) Vfx.Tint(poi.ring, color);
             if (poi.fill != null) poi.fill.localScale = Vector3.zero;
+            // 变灰 = 已使用：关掉水晶、光柱、魔法阵等特效；恢复颜色时（重开一局）再打开
+            bool active = color.a > 0.6f;
+            foreach (var go in poi.fx) if (go != null) go.SetActive(active);
         }
 
         void ResetAll()

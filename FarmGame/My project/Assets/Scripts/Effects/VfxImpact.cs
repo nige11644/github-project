@@ -341,6 +341,81 @@ namespace CuteSurvivors
             return r;
         }
 
+        /// <summary>悬浮的发光水晶（上下两个四棱锥拼成的八面体），会缓慢旋转、上下浮动。</summary>
+        public static GameObject CreateCrystal(Transform parent, Vector3 localPosition, float size, Color color)
+        {
+            Init();
+            var root = new GameObject("Crystal");
+            root.transform.SetParent(parent, false);
+            root.transform.localPosition = localPosition;
+            for (int i = 0; i < 2; i++)
+            {
+                var half = new GameObject(i == 0 ? "Top" : "Bottom");
+                half.transform.SetParent(root.transform, false);
+                half.transform.localRotation = i == 0 ? Quaternion.identity : Quaternion.Euler(180f, 0f, 0f);
+                half.transform.localScale = new Vector3(size * 0.7f, size, size * 0.7f);
+                half.AddComponent<MeshFilter>().sharedMesh = CrystalMesh();
+                var r = half.AddComponent<MeshRenderer>();
+                r.sharedMaterial = solidMaterial;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                Tint(r, color);
+            }
+            root.AddComponent<Floater>();
+            return root;
+        }
+
+        /// <summary>一道从天而降的淡淡光柱（半透明叠加的圆柱）。</summary>
+        public static GameObject CreateBeam(Transform parent, float radius, float height, Color color)
+        {
+            Init();
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = "LightBeam";
+            Object.Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, height * 0.5f, 0f);
+            go.transform.localScale = new Vector3(radius * 2f, height * 0.5f, radius * 2f);
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = solidMaterial;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            Tint(r, color);
+            return go;
+        }
+
+        /// <summary>一团发光的光球（给雕像头骨、法器加光晕）。</summary>
+        public static GameObject CreateGlowOrb(Transform parent, Vector3 localPosition, float size, Color color)
+        {
+            Init();
+            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            go.name = "GlowOrb";
+            Object.Destroy(go.GetComponent<Collider>());
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPosition;
+            go.transform.localScale = Vector3.one * size;
+            var r = go.GetComponent<Renderer>();
+            r.sharedMaterial = dotMaterial;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            Tint(r, color);
+            go.AddComponent<Floater>().bob = 0.08f;
+            return go;
+        }
+
+        /// <summary>地上一个慢慢旋转的魔法阵（Kenney 魔法阵贴图）。</summary>
+        public static GameObject CreateMagicCircle(Transform parent, float radius, Color color)
+        {
+            Init();
+            var go = new GameObject("MagicCircle");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+            go.transform.localScale = Vector3.one * radius * 2f;
+            go.AddComponent<MeshFilter>().sharedMesh = FlatQuad;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = magicMaterial;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            Tint(r, color);
+            go.AddComponent<Spin>().degreesPerSecond = 20f;
+            return go;
+        }
+
         /// <summary>地面贴花用的平面网格（1×1，躺平）。</summary>
         public static Mesh FlatQuad
         {
@@ -370,6 +445,27 @@ namespace CuteSurvivors
             go.AddComponent<ScaleOverLife>();
             go.AddComponent<FadeOverLife>();
             return go;
+        }
+    }
+
+    /// <summary>缓慢旋转并上下浮动（悬浮水晶、光球）。</summary>
+    public class Floater : MonoBehaviour
+    {
+        public float bob = 0.25f;
+        public float spin = 60f;
+        Vector3 basePosition;
+        float seed;
+
+        void Start()
+        {
+            basePosition = transform.localPosition;
+            seed = Random.value * 10f;
+        }
+
+        void Update()
+        {
+            transform.localPosition = basePosition + Vector3.up * Mathf.Sin(Time.time * 2f + seed) * bob;
+            transform.Rotate(0f, spin * Time.deltaTime, 0f, Space.Self);
         }
     }
 
