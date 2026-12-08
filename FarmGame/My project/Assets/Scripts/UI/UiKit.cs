@@ -84,8 +84,24 @@ namespace CuteSurvivors
                 margin = new RectOffset(0, 0, 0, 0)
             };
             if (Font != null) style.font = Font;
-            style.normal.textColor = color;
+            SetColor(style, color);
             return style;
+        }
+
+        /// <summary>
+        /// 所有状态用同一个颜色：IMGUI 的文字在鼠标悬停时会切到 hover 状态的颜色，
+        /// 不统一的话鼠标移上去字会变色。
+        /// </summary>
+        public static void SetColor(GUIStyle style, Color color)
+        {
+            style.normal.textColor = color;
+            style.hover.textColor = color;
+            style.active.textColor = color;
+            style.focused.textColor = color;
+            style.onNormal.textColor = color;
+            style.onHover.textColor = color;
+            style.onActive.textColor = color;
+            style.onFocused.textColor = color;
         }
 
         // ------------------------------------------------------------------
@@ -379,7 +395,7 @@ namespace CuteSurvivors
                 Color oc = outlineColor ?? Ink;
                 oc.a *= main.a;
                 string plain = ColorTag.Replace(text, "");
-                style.normal.textColor = oc;
+                SetColor(style, oc);
                 for (int i = 0; i < 8; i++)
                 {
                     float a = i * Mathf.PI / 4f;
@@ -388,7 +404,7 @@ namespace CuteSurvivors
                 }
                 // 下方再加一层厚一点的投影，像 KayKit 封面字那样有体积感
                 GUI.Label(new Rect(r.x, r.y + outline + 1.5f, r.width, r.height), plain, style);
-                style.normal.textColor = main;
+                SetColor(style, main);
             }
             GUI.Label(r, text, style);
         }
@@ -396,9 +412,9 @@ namespace CuteSurvivors
         public static void Text(Rect r, string text, GUIStyle style, Color color, float outline = 2f)
         {
             Color old = style.normal.textColor;
-            style.normal.textColor = color;
+            SetColor(style, color);
             Text(r, text, style, outline);
-            style.normal.textColor = old;
+            SetColor(style, old);
         }
 
         // ------------------------------------------------------------------
@@ -489,9 +505,9 @@ namespace CuteSurvivors
             if (!down) Panel(new Rect(r.x, r.y + 5, r.width, r.height), c * 0.55f, Mathf.Min(16f, r.height * 0.45f));
             Panel(body, c, Mathf.Min(16f, r.height * 0.45f), false);
             Color old = style.normal.textColor;
-            if (!enabled) style.normal.textColor = new Color(1f, 1f, 1f, 0.55f);
+            if (!enabled) SetColor(style, new Color(1f, 1f, 1f, 0.55f));
             Text(body, text, style, 2f);
-            style.normal.textColor = old;
+            SetColor(style, old);
             if (!enabled) return false;
             return GUI.Button(r, GUIContent.none, GUIStyle.none);
         }
