@@ -692,9 +692,9 @@ namespace CuteSurvivors
             bool hover = !dim && card.Contains(Event.current.mousePosition);
             Color frame = dim ? new Color(0.5f, 0.48f, 0.52f) : (hover ? Color.Lerp(item.color, Color.white, 0.25f) : item.color);
             UiKit.BeginPop(card.center, PanelPop * (hover ? 1.04f : 1f));
-            UiKit.Panel(card, frame, 22f);
+            UiKit.Panel(card, frame, 22f, true, hover ? 16f : 10f);
             Rect inner = new Rect(card.x + 10, card.y + 10, card.width - 20, card.height - 20);
-            UiKit.Panel(inner, dim ? new Color(0.75f, 0.72f, 0.7f) : UiKit.Parchment, 16f, false);
+            UiKit.Inset(inner, dim ? new Color(0.75f, 0.72f, 0.7f) : UiKit.Parchment, 16f);
             Rect icon = new Rect(card.center.x - 42, inner.y + 16, 84, 84);
             UiKit.Circle(icon, dim ? Color.gray : item.color);
             UiKit.Text(icon, UiKit.Glyph(item.name), title, Color.white, 2.5f);

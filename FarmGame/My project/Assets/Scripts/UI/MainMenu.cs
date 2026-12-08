@@ -134,9 +134,9 @@ namespace CuteSurvivors
                 UiKit.BeginPop(shown.center, Mathf.Lerp(0.5f, hover ? 1.04f : 1f, appear));
                 if (hover) UiKit.Glow(new Rect(shown.x - 70, shown.y - 70, shown.width + 140, shown.height + 140),
                                       new Color(heroColor.r, heroColor.g, heroColor.b, 0.5f));
-                UiKit.Panel(shown, hover ? Color.Lerp(heroColor, Color.white, 0.2f) : heroColor, 26f);
+                UiKit.Panel(shown, hover ? Color.Lerp(heroColor, Color.white, 0.2f) : heroColor, 26f, true, hover ? 16f : 10f);
                 Rect inner = new Rect(shown.x + 10, shown.y + 96, shown.width - 20, shown.height - 106);
-                UiKit.Panel(inner, unlocked ? UiKit.Parchment : new Color(0.78f, 0.75f, 0.74f), 20f, false);
+                UiKit.Inset(inner, unlocked ? UiKit.Parchment : new Color(0.78f, 0.75f, 0.74f), 20f);
 
                 // 头像压在卡片顶部
                 Rect portrait = new Rect(shown.center.x - 62, shown.y + 14, 124, 124);
@@ -189,7 +189,7 @@ namespace CuteSurvivors
         float InfoRow(Rect inner, float y, string name, string value)
         {
             Rect tag = new Rect(inner.x + 16, y + 2, 70, 26);
-            UiKit.Panel(tag, new Color(0.85f, 0.72f, 0.55f), 10f, false);
+            UiKit.Panel(tag, new Color(0.85f, 0.72f, 0.55f), 10f, true, 3f);
             UiKit.Text(tag, name, small, Color.white, 1.5f);
             GUI.Label(new Rect(tag.xMax + 10, y, inner.xMax - tag.xMax - 26, 30), value, label);
             return y + 34;

@@ -461,9 +461,9 @@ namespace CuteSurvivors
             }
 
             // 外框是稀有度颜色，里面是羊皮纸
-            UiKit.Panel(card, hover ? Color.Lerp(rarity, Color.white, 0.25f) : rarity, 24f);
+            UiKit.Panel(card, hover ? Color.Lerp(rarity, Color.white, 0.25f) : rarity, 24f, true, hover ? 16f : 10f);
             Rect inner = new Rect(card.x + 10, card.y + 46, card.width - 20, card.height - 56);
-            UiKit.Panel(inner, UiKit.Parchment, 18f, false);
+            UiKit.Inset(inner, UiKit.Parchment, 18f);
 
             // 顶部稀有度名
             UiKit.Text(new Rect(card.x, card.y + 6, card.width, 36), option.RarityName, normalCenter, Color.white, 2f);
@@ -480,7 +480,7 @@ namespace CuteSurvivors
             {
                 float bw = cardBadge.CalcSize(new GUIContent(badge)).x + 26f;
                 Rect chip = new Rect(card.center.x - bw / 2f, icon.yMax - 10, bw, 30);
-                UiKit.Panel(chip, option.IsNew ? UiKit.Green : UiKit.Gold, 12f, false);
+                UiKit.Panel(chip, option.IsNew ? UiKit.Green : UiKit.Gold, 12f, true, 4f);
                 UiKit.Text(chip, badge, cardBadge, Color.white, 1.5f);
             }
 
@@ -572,7 +572,7 @@ namespace CuteSurvivors
             for (int i = 0; i < 4; i++)
             {
                 Rect tile = new Rect(panel.x + 30 + i * (tw + 14f), panel.y + 56, tw, 96);
-                UiKit.Panel(tile, UiKit.PlumLight, 16f, false);
+                UiKit.Inset(tile, UiKit.PlumLight, 16f);
                 UiKit.Text(new Rect(tile.x, tile.y + 10, tile.width, 24), names[i], smallCenter, new Color(1f, 1f, 1f, 0.7f), 0f);
                 UiKit.Text(new Rect(tile.x, tile.y + 38, tile.width, 46), values[i], big, colors[i], 2.5f);
             }

@@ -294,7 +294,9 @@ namespace CuteSurvivors
             for (int iy = 0; iy < 3; iy++)
             for (int ix = 0; ix < 3; ix++)
             {
-                var dst = new Rect(xs[ix], ys[iy], xs[ix + 1] - xs[ix], ys[iy + 1] - ys[iy]);
+                // 相邻小块互相压住一点，缩放后不会露出细缝（缝里会透出后面的光，看起来像多余的线）
+                float ox = ix < 2 ? 1f : 0f, oy = iy < 2 ? 1f : 0f;
+                var dst = new Rect(xs[ix], ys[iy], xs[ix + 1] - xs[ix] + ox, ys[iy + 1] - ys[iy] + oy);
                 if (dst.width <= 0f || dst.height <= 0f) continue;
                 var uv = new Rect(us[ix], vs[iy + 1], us[ix + 1] - us[ix], vs[iy] - vs[iy + 1]);
                 GUI.DrawTextureWithTexCoords(dst, tex, uv, true);
@@ -311,12 +313,31 @@ namespace CuteSurvivors
             GUI.color = old;
         }
 
-        /// <summary>带阴影、描边、高光的圆角面板。</summary>
-        public static void Panel(Rect r, Color color, float corner = 16f, bool shadow = true)
+        /// <summary>
+        /// 立体圆角面板：底下一层深色的"侧面"（像一块有厚度的积木），上面是带高光的正面，再加一圈落地阴影。
+        /// shadow=false 时是平贴在别的面板上的小块，没有厚度。depth 小于 0 时按大小自动决定厚度。
+        /// </summary>
+        public static void Panel(Rect r, Color color, float corner = 16f, bool shadow = true, float depth = -1f)
         {
             EnsureTextures();
-            if (shadow) NineSlice(new Rect(r.x - 4, r.y + 2, r.width + 8, r.height + 8), shadowTex, corner + 6f, new Color(0, 0, 0, 0.45f));
+            if (depth < 0f) depth = shadow ? Mathf.Clamp(Mathf.Min(r.width, r.height) * 0.07f, 4f, 10f) : 0f;
+            if (shadow)
+                NineSlice(new Rect(r.x - 6, r.y + depth + 2, r.width + 12, r.height + 10), shadowTex, corner + 8f,
+                          new Color(0, 0, 0, 0.5f));
+            if (depth > 0f)
+            {
+                Color side = new Color(color.r * 0.5f, color.g * 0.5f, color.b * 0.55f, color.a);
+                NineSlice(new Rect(r.x, r.y + depth, r.width, r.height), flatTex, corner, side);
+            }
             NineSlice(r, panelTex, corner, color);
+        }
+
+        /// <summary>嵌进面板里的凹槽（卡片里的羊皮纸）：上沿一道内阴影，看起来是往里凹的。</summary>
+        public static void Inset(Rect r, Color color, float corner = 16f)
+        {
+            EnsureTextures();
+            NineSlice(r, panelTex, corner, color);
+            Flat(new Rect(r.x + 5, r.y + 4, r.width - 10, 7), new Color(0f, 0f, 0f, 0.16f), 3.5f);
         }
 
         /// <summary>平的圆角块（进度条槽、内凹的区域）。</summary>
@@ -340,8 +361,12 @@ namespace CuteSurvivors
             Color old = GUI.color;
             if (shadow)
             {
+                // 落地阴影 + 深色厚度，让圆像一枚有厚度的硬币
+                float d = Mathf.Clamp(r.height * 0.07f, 2f, 8f);
                 GUI.color = new Color(0, 0, 0, 0.4f * old.a);
-                GUI.DrawTexture(new Rect(r.x + 1, r.y + 4, r.width, r.height), circleTex);
+                GUI.DrawTexture(new Rect(r.x + 1, r.y + d + 3, r.width, r.height), circleTex);
+                GUI.color = new Color(color.r * 0.5f, color.g * 0.5f, color.b * 0.55f, color.a * old.a);
+                GUI.DrawTexture(new Rect(r.x, r.y + d, r.width, r.height), circleTex);
             }
             GUI.color = color * old;
             GUI.DrawTexture(r, circleTex);
@@ -502,8 +527,11 @@ namespace CuteSurvivors
             Color c = enabled ? (hover ? Color.Lerp(color, Color.white, 0.18f) : color) : new Color(0.45f, 0.42f, 0.48f);
             Rect body = down ? new Rect(r.x, r.y + 3, r.width, r.height - 3) : r;
             // 按钮下沿的"厚度"
-            if (!down) Panel(new Rect(r.x, r.y + 5, r.width, r.height), c * 0.55f, Mathf.Min(16f, r.height * 0.45f));
-            Panel(body, c, Mathf.Min(16f, r.height * 0.45f), false);
+            // 按下时正面往下沉，厚度变薄
+            float corner = Mathf.Min(16f, r.height * 0.45f);
+            Rect face = down ? new Rect(r.x, r.y + 4, r.width, r.height) : (hover ? new Rect(r.x, r.y - 2, r.width, r.height) : r);
+            Panel(face, c, corner, true, down ? 3f : hover ? 9f : 7f);
+            body = face;
             Color old = style.normal.textColor;
             if (!enabled) SetColor(style, new Color(1f, 1f, 1f, 0.55f));
             Text(body, text, style, 2f);
@@ -515,8 +543,7 @@ namespace CuteSurvivors
         /// <summary>小键帽：「Q」「1」这类按键提示。</summary>
         public static void KeyCap(Rect r, string key, GUIStyle style)
         {
-            Panel(new Rect(r.x, r.y + 3, r.width, r.height), new Color(0.55f, 0.5f, 0.6f), 8f, false);
-            Panel(r, new Color(0.96f, 0.93f, 0.98f), 8f, false);
+            Panel(r, new Color(0.96f, 0.93f, 0.98f), 8f, true, 4f);
             Text(r, key, style, Ink, 0f);
         }
 
