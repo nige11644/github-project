@@ -51,7 +51,10 @@ namespace CuteSurvivors
         public static bool Repaint => Event.current.type == EventType.Repaint;
 
         // ------------------------------------------------------------------
-        // 字体：优先用系统里的圆润/粗体中文字体
+        // 字体：放一个字体文件到 Resources/UiFont（.ttf/.otf）就会用它；
+        // 没有就用 Unity 默认字体（系统会自动补中文字形）。
+        // 注意：不要用 Font.CreateDynamicFontFromOSFont，编辑器里会报
+        // "Include Font Data" 错误，文字全变成方块。
         // ------------------------------------------------------------------
         static Font font;
         static bool fontTried;
@@ -62,16 +65,7 @@ namespace CuteSurvivors
             {
                 if (fontTried) return font;
                 fontTried = true;
-                string[] wanted =
-                {
-                    "Microsoft YaHei UI Bold", "Microsoft YaHei Bold", "Microsoft YaHei UI", "Microsoft YaHei",
-                    "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Source Han Sans SC", "SimHei"
-                };
-                var installed = new HashSet<string>(Font.GetOSInstalledFontNames());
-                var pick = new List<string>();
-                foreach (var name in wanted)
-                    if (installed.Contains(name)) pick.Add(name);
-                if (pick.Count > 0) font = Font.CreateDynamicFontFromOSFont(pick.ToArray(), 32);
+                font = Resources.Load<Font>("UiFont");
                 return font;
             }
         }
@@ -377,6 +371,8 @@ namespace CuteSurvivors
         public static void Text(Rect r, string text, GUIStyle style, float outline = 2f, Color? outlineColor = null)
         {
             if (string.IsNullOrEmpty(text)) return;
+            // 小字描边太粗会糊成一团，按字号收细
+            outline = Mathf.Min(outline, Mathf.Max(1f, style.fontSize * 0.08f));
             if (outline > 0f && Repaint)
             {
                 Color main = style.normal.textColor;
