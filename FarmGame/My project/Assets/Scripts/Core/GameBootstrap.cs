@@ -17,6 +17,10 @@ namespace CuteSurvivors
         [Header("地面")]
         public float groundSize = 200f;
         public int decorationCount = 200;
+        public enum MapTheme { Graveyard, Dungeon }
+        [Tooltip("地图主题：墓地（需要 KayKit Halloween Bits）或地牢。墓地素材不在时自动用地牢")]
+        public MapTheme mapTheme = MapTheme.Graveyard;
+
         [Tooltip("有 KayKit 地牢时零星撒落的小杂物数量（瓶子、蜡烛、碎石）")]
         public int clutterCount = 70;
 
@@ -63,7 +67,10 @@ namespace CuteSurvivors
             if (library != null && library.floorTiles.Count > 0)
             {
                 ground.GetComponent<Renderer>().enabled = false;
-                DungeonBuilder.Build(library, groundSize, clutterCount);
+                if (mapTheme == MapTheme.Graveyard && library.graveyardParts != null && library.graveyardParts.Count > 10)
+                    GraveyardBuilder.Build(library, groundSize);
+                else
+                    DungeonBuilder.Build(library, groundSize, clutterCount);
                 return;
             }
 

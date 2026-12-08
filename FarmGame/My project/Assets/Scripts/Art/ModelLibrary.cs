@@ -35,6 +35,8 @@ namespace CuteSurvivors
         public List<GameObject> floorTiles = new List<GameObject>();
         public GameObject wall;
         public List<GameObject> props = new List<GameObject>();
+        [Tooltip("墓地场景零件（KayKit Halloween Bits，按模型名查找）")]
+        public List<GameObject> graveyardParts = new List<GameObject>();
         [Tooltip("搭场景用的各种地牢零件（按模型名查找）")]
         public List<GameObject> dungeonParts = new List<GameObject>();
 

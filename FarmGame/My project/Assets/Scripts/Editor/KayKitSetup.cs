@@ -108,6 +108,23 @@ namespace CuteSurvivors.EditorTools
                     "box_large", "box_small_decorated", "barrel_large_decorated", "trunk_medium_A", "trunk_small_B",
                     "sword_shield", "sword_shield_gold", "keg", "bottle_A_labeled_green", "plate_stack");
                 library.wall = LoadModel("Dungeon/wall");
+                // 墓地（KayKit Halloween Bits）：有就用墓地场景，没有就继续用地牢
+                library.graveyardParts = AssetDatabase.IsValidFolder($"{Art}/Halloween")
+                    ? LoadModels("Halloween",
+                        "floor_dirt", "floor_dirt_small", "floor_dirt_grave", "path_A", "path_B", "path_C", "path_D",
+                        "fence", "fence_broken", "fence_gate", "fence_pillar", "fence_pillar_broken", "fence_seperate", "fence_seperate_broken",
+                        "arch", "arch_gate", "crypt", "shrine", "shrine_candles", "pillar", "plaque", "plaque_candles",
+                        "grave_A", "grave_A_destroyed", "grave_B", "gravemarker_A", "gravemarker_B", "gravestone",
+                        "coffin", "coffin_decorated", "bench", "bench_decorated",
+                        "lantern_standing", "lantern_hanging", "post", "post_lantern", "post_skull",
+                        "candle", "candle_melted", "candle_thin", "candle_triple", "skull", "skull_candle",
+                        "bone_A", "bone_B", "bone_C", "ribcage",
+                        "pumpkin_orange", "pumpkin_orange_jackolantern", "pumpkin_orange_small",
+                        "pumpkin_yellow", "pumpkin_yellow_jackolantern", "pumpkin_yellow_small",
+                        "tree_dead_large", "tree_dead_large_decorated", "tree_dead_medium", "tree_dead_small",
+                        "tree_pine_orange_large", "tree_pine_orange_medium", "tree_pine_orange_small",
+                        "tree_pine_yellow_large", "tree_pine_yellow_medium", "tree_pine_yellow_small")
+                    : new List<GameObject>();
                 library.props = LoadModels("Dungeon",
                     "barrel_large", "barrel_small", "barrel_small_stack", "box_large", "box_small", "box_stacked",
                     "crates_stacked", "keg", "pillar", "column", "rubble_large", "rubble_half", "torch_lit",
@@ -151,7 +168,7 @@ namespace CuteSurvivors.EditorTools
                 }
 
                 // 地牢模型运行时要合并网格（StaticBatching），需要开启读写。
-                if (path.Contains("/Dungeon/") && !importer.isReadable)
+                if ((path.Contains("/Dungeon/") || path.Contains("/Halloween/")) && !importer.isReadable)
                 {
                     importer.isReadable = true;
                     changed = true;
