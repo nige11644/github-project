@@ -120,11 +120,92 @@ namespace CuteSurvivors
             float y0 = 180;
             float t = Time.unscaledTime - openedAt;
 
+            var rects = new Rect[characters.Count];
+            for (int i = 0; i < characters.Count; i++) rects[i] = new Rect(x0 + i * (cardW + gap), y0, cardW, cardH);
+
+            var stage = Ui3DStage.Get();
+            if (stage != null)
+            {
+                var sb = new System.Text.StringBuilder("chars");
+                foreach (var c in characters) sb.Append('|').Append(c.id).Append(save == null || save.IsUnlocked(c));
+                string stageKey = sb.ToString();
+                if (stageKey != specsKey) { specsKey = stageKey; specs = CharacterSpecs(um.Content, characters, save); }
+                stage.Draw(stageKey, specs, rects);
+                for (int i = 0; i < characters.Count; i++)
+                {
+                    bool unlocked = save == null || save.IsUnlocked(characters[i]);
+                    if (unlocked && stage.Ready(i) && GUI.Button(rects[i], GUIContent.none, GUIStyle.none)) Pick(i);
+                }
+            }
+            else
+            {
+                DrawCharacterCards2D(um, characters, save, rects, t);
+            }
+
+            float by = y0 + cardH + 40;
+            float bw = 210, bh = 60;
+            float bx = W / 2f - (bw * 3 + 24 * 2) / 2f;
+            if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Gold, button)) panel = Panel.Shop;
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", new Color(0.45f, 0.62f, 1f), button)) panel = Panel.Settings;
+            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", new Color(0.55f, 0.5f, 0.6f), button)) Quit();
+
+            if (save != null)
+            {
+                int best = Mathf.FloorToInt(save.Data.bestTime);
+                UiKit.Text(new Rect(0, by + bh + 24, W, 28),
+                    $"最长存活 {best / 60:00}:{best % 60:00}     通关 {save.Data.wins} 次     累计击杀 {save.Data.totalKills}",
+                    subtitle, new Color(1f, 1f, 1f, 0.75f), 2f);
+            }
+        }
+
+        string specsKey;
+        List<Ui3DStage.CardSpec> specs;
+
+        static readonly Dictionary<string, string> HeroTriggers = new Dictionary<string, string>
+        {
+            { "knight", "Leap" }, { "mage", "Nova" }, { "ranger", "ShootUp" }
+        };
+
+        List<Ui3DStage.CardSpec> CharacterSpecs(ContentDatabase content, List<CharacterData> characters, SaveManager save)
+        {
+            var list = new List<Ui3DStage.CardSpec>();
             for (int i = 0; i < characters.Count; i++)
             {
                 CharacterData c = characters[i];
                 bool unlocked = save == null || save.IsUnlocked(c);
-                Rect card = new Rect(x0 + i * (cardW + gap), y0, cardW, cardH);
+                string start = c.startingWeapon != null ? c.startingWeapon.displayName : "-";
+                const string tag = "<color=#A8692C>";
+                list.Add(new Ui3DStage.CardSpec
+                {
+                    frame = unlocked ? c.color : new Color(0.5f, 0.48f, 0.52f),
+                    title = c.displayName,
+                    body = c.description,
+                    rows = new[]
+                    {
+                        $"{tag}特点</color>   {c.traitText}",
+                        $"{tag}武器</color>   {start}",
+                        $"{tag}专属</color>   {ExclusiveNames(content, c)}",
+                        $"{tag}技能 Q</color>  {HeroSkills.Skill(c.id).name}",
+                        $"{tag}大招 R</color>  {HeroSkills.Ultimate(c.id).name}"
+                    },
+                    heroId = unlocked ? c.id : null,
+                    heroTrigger = HeroTriggers.TryGetValue(c.id, out var trig) ? trig : null,
+                    locked = !unlocked,
+                    key = unlocked ? (i + 1).ToString() : null,
+                    footer = unlocked ? null : $"未解锁 · {save.UnlockProgress(c)}"
+                });
+            }
+            return list;
+        }
+
+        /// <summary>3D 舞台不可用时的 2D 卡片。</summary>
+        void DrawCharacterCards2D(UpgradeManager um, List<CharacterData> characters, SaveManager save, Rect[] rects, float t)
+        {
+            for (int i = 0; i < characters.Count; i++)
+            {
+                CharacterData c = characters[i];
+                bool unlocked = save == null || save.IsUnlocked(c);
+                Rect card = rects[i];
                 float appear = UiKit.EaseOutBack((t - 0.15f - i * 0.08f) / 0.35f);
                 if (appear <= 0.01f) continue;
                 bool hover = unlocked && card.Contains(Event.current.mousePosition);
@@ -170,20 +251,6 @@ namespace CuteSurvivors
                 if (unlocked && appear > 0.9f && GUI.Button(card, GUIContent.none, GUIStyle.none)) Pick(i);
             }
 
-            float by = y0 + cardH + 40;
-            float bw = 210, bh = 60;
-            float bx = W / 2f - (bw * 3 + 24 * 2) / 2f;
-            if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Gold, button)) panel = Panel.Shop;
-            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", new Color(0.45f, 0.62f, 1f), button)) panel = Panel.Settings;
-            if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", new Color(0.55f, 0.5f, 0.6f), button)) Quit();
-
-            if (save != null)
-            {
-                int best = Mathf.FloorToInt(save.Data.bestTime);
-                UiKit.Text(new Rect(0, by + bh + 24, W, 28),
-                    $"最长存活 {best / 60:00}:{best % 60:00}     通关 {save.Data.wins} 次     累计击杀 {save.Data.totalKills}",
-                    subtitle, new Color(1f, 1f, 1f, 0.75f), 2f);
-            }
         }
 
         float InfoRow(Rect inner, float y, string name, string value)

@@ -421,30 +421,91 @@ namespace CuteSurvivors
             float x = (W - totalW) / 2f;
             float y = ribbon.yMax + 60f;
 
-            for (int i = 0; i < choices.Count; i++)
+            var rects = new Rect[choices.Count];
+            for (int i = 0; i < choices.Count; i++) rects[i] = new Rect(x + i * (cardW + gap), y, cardW, cardH);
+
+            var stage = Ui3DStage.Get();
+            if (stage != null)
             {
-                Rect card = new Rect(x + i * (cardW + gap), y, cardW, cardH);
-                // 依次弹出
-                float appear = UiKit.EaseOutBack((t - 0.1f - i * 0.07f) / 0.32f);
-                if (appear <= 0.01f) continue;
-                bool hover = card.Contains(Event.current.mousePosition);
-                float lift = hover ? -12f : 0f;
-                Rect shown = new Rect(card.x, card.y + lift + (1f - appear) * 60f, card.width, card.height);
-
-                UiKit.BeginPop(shown.center, Mathf.Lerp(0.5f, hover ? 1.04f : 1f, appear));
-                DrawCard(shown, choices[i], i, hover);
-                UiKit.EndPop();
-
-                if (appear > 0.9f && GUI.Button(card, GUIContent.none, GUIStyle.none))
+                // 真 3D 卡片：史诗/传说背后的光还是用 2D 画在下面
+                for (int i = 0; i < choices.Count; i++)
                 {
-                    um.Choose(i);
-                    break; // 选项列表已经变了，这一帧不再往下画
+                    int tier = (int)choices[i].rarity;
+                    if (tier < 2 || !stage.Ready(i)) continue;
+                    Color rc = choices[i].RarityColor;
+                    float pulse = tier == 3 ? 0.6f + 0.3f * Mathf.Sin(Time.unscaledTime * 4f) : 0.4f;
+                    UiKit.Glow(new Rect(rects[i].x - 100, rects[i].y - 100, rects[i].width + 200, rects[i].height + 200),
+                               new Color(rc.r, rc.g, rc.b, pulse));
+                }
+                stage.Draw(LevelUpKey(choices), LevelUpSpecs(choices), rects);
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    if (stage.Ready(i) && GUI.Button(rects[i], GUIContent.none, GUIStyle.none))
+                    {
+                        um.Choose(i);
+                        break;
+                    }
+                }
+            }
+            else
+            {
+                for (int i = 0; i < choices.Count; i++)
+                {
+                    Rect card = rects[i];
+                    float appear = UiKit.EaseOutBack((t - 0.1f - i * 0.07f) / 0.32f);
+                    if (appear <= 0.01f) continue;
+                    bool hover = card.Contains(Event.current.mousePosition);
+                    Rect shown = new Rect(card.x, card.y + (hover ? -12f : 0f) + (1f - appear) * 60f, card.width, card.height);
+                    UiKit.BeginPop(shown.center, Mathf.Lerp(0.5f, hover ? 1.04f : 1f, appear));
+                    DrawCard(shown, choices[i], i, hover);
+                    UiKit.EndPop();
+                    if (appear > 0.9f && GUI.Button(card, GUIContent.none, GUIStyle.none))
+                    {
+                        um.Choose(i);
+                        break;
+                    }
                 }
             }
 
             Rect reroll = new Rect(W / 2f - 140, y + cardH + 34, 280, 56);
             if (UiKit.Button(reroll, $"重抽  R   剩余 {um.RerollsLeft}", new Color(0.4f, 0.62f, 0.95f), button, um.RerollsLeft > 0))
                 um.Reroll();
+        }
+
+        string levelUpKey;
+        List<Ui3DStage.CardSpec> levelUpSpecs;
+
+        string LevelUpKey(IReadOnlyList<UpgradeOption> choices)
+        {
+            var sb = new System.Text.StringBuilder("levelup");
+            foreach (var o in choices) sb.Append('|').Append(o.Title).Append(o.rarity).Append(o.Badge);
+            return sb.ToString();
+        }
+
+        List<Ui3DStage.CardSpec> LevelUpSpecs(IReadOnlyList<UpgradeOption> choices)
+        {
+            string key = LevelUpKey(choices);
+            if (key == levelUpKey && levelUpSpecs != null) return levelUpSpecs;
+            levelUpKey = key;
+            levelUpSpecs = new List<Ui3DStage.CardSpec>();
+            for (int i = 0; i < choices.Count; i++)
+            {
+                var o = choices[i];
+                levelUpSpecs.Add(new Ui3DStage.CardSpec
+                {
+                    frame = o.RarityColor,
+                    header = o.RarityName,
+                    coin = o.Color,
+                    glyph = UiKit.Glyph(o.Title),
+                    badge = o.Badge,
+                    badgeColor = o.IsNew ? UiKit.Green : UiKit.Gold,
+                    title = o.Title,
+                    body = o.Description,
+                    key = (i + 1).ToString(),
+                    shiny = o.rarity == UpgradeOption.Rarity.Legendary
+                });
+            }
+            return levelUpSpecs;
         }
 
         void DrawCard(Rect card, UpgradeOption option, int index, bool hover)
