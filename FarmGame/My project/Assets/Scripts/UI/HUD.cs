@@ -92,13 +92,44 @@ namespace CuteSurvivors
         {
             float left = hurtUntil - Time.unscaledTime;
             if (left <= 0f) return;
-            float alpha = 0.45f * left / HurtFlashSeconds;
-            Color red = new Color(0.9f, 0.1f, 0.1f, alpha);
-            float t = Mathf.Min(Screen.width, Screen.height) * 0.06f;
-            Fill(new Rect(0, 0, Screen.width, t), red);
-            Fill(new Rect(0, Screen.height - t, Screen.width, t), red);
-            Fill(new Rect(0, t, t, Screen.height - 2 * t), red);
-            Fill(new Rect(Screen.width - t, t, t, Screen.height - 2 * t), red);
+            if (Event.current.type != EventType.Repaint) return;
+            float k = left / HurtFlashSeconds;
+            Color old = GUI.color;
+            GUI.color = new Color(0.85f, 0.05f, 0.08f, 0.55f * k * k);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), HurtVignette, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+        }
+
+        static Texture2D hurtVignette;
+
+        /// <summary>中间透明、四周渐变发红的软边贴图，受伤时整屏铺一张。</summary>
+        static Texture2D HurtVignette
+        {
+            get
+            {
+                if (hurtVignette != null) return hurtVignette;
+                const int size = 64;
+                hurtVignette = new Texture2D(size, size, TextureFormat.RGBA32, false)
+                {
+                    wrapMode = TextureWrapMode.Clamp,
+                    filterMode = FilterMode.Bilinear,
+                    hideFlags = HideFlags.HideAndDontSave
+                };
+                var pixels = new Color[size * size];
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size * 2f - 1f;
+                    float v = (y + 0.5f) / size * 2f - 1f;
+                    // 方圆之间的距离，让四角和四边都能红起来
+                    float d = Mathf.Pow(Mathf.Pow(Mathf.Abs(u), 4f) + Mathf.Pow(Mathf.Abs(v), 4f), 0.25f);
+                    float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1.05f, d));
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+                hurtVignette.SetPixels(pixels);
+                hurtVignette.Apply();
+                return hurtVignette;
+            }
         }
 
         void DrawToast()
