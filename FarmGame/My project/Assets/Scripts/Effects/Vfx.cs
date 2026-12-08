@@ -9,9 +9,9 @@ namespace CuteSurvivors
     /// 全部用一个「叠加发光」的粒子材质（Assets/Resources/VfxParticle.mat，编辑器里自动生成，保证打包后也有），
     /// 贴图在运行时用代码画（柔光圆点、圆环）。不需要任何特效素材。
     /// </summary>
-    public static class Vfx
+    public static partial class Vfx
     {
-        static Material dotMaterial, ringMaterial, solidMaterial;
+        static Material dotMaterial, ringMaterial, solidMaterial, alphaMaterial;
         static Texture2D dotTexture, ringTexture;
         static Mesh arcMesh, quadMesh;
         static ParticleSystem sparks;
@@ -51,7 +51,7 @@ namespace CuteSurvivors
 
         static void Init()
         {
-            if (dotMaterial != null && solidMaterial != null && ringMaterial != null) return;
+            if (dotMaterial != null && solidMaterial != null && ringMaterial != null && alphaMaterial != null) return;
 
             Material template = Resources.Load<Material>("VfxParticle");
             if (template == null)
@@ -67,6 +67,15 @@ namespace CuteSurvivors
             dotMaterial = WithTexture(template, dotTexture, "VFX_Dot");
             ringMaterial = WithTexture(template, ringTexture, "VFX_Ring");
             solidMaterial = WithTexture(template, Texture2D.whiteTexture, "VFX_Solid");
+
+            // 半透明（非叠加）版本：能把地面压暗，用于焦痕、裂痕。
+            alphaMaterial = WithTexture(template, dotTexture, "VFX_AlphaDot");
+            alphaMaterial.SetFloat("_Blend", 0f);
+            alphaMaterial.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            alphaMaterial.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+            alphaMaterial.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+            alphaMaterial.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+            alphaMaterial.renderQueue = (int)RenderQueue.Transparent - 10;
         }
 
         static Material WithTexture(Material template, Texture texture, string name)
@@ -243,24 +252,33 @@ namespace CuteSurvivors
         }
 
         /// <summary>一个平躺在地上的扇环，中间亮、两端和内圈淡。</summary>
+        /// <summary>
+        /// 平躺在地上的扇环刀光。学自 z4gon 的斩击：沿挥动方向做渐变——刀尖最亮、刀尾渐隐，
+        /// 外缘一道亮边、内侧发虚，看起来像一道「划过去」的弧光，而不是一块扇形贴片。
+        /// </summary>
         static Mesh BuildArcMesh(float angle, float inner, float outer, int segments)
         {
             var vertices = new List<Vector3>();
             var colors = new List<Color>();
             var triangles = new List<int>();
+            float mid = Mathf.Lerp(inner, outer, 0.72f);
             for (int i = 0; i <= segments; i++)
             {
                 float t = (float)i / segments;
                 float a = (-angle * 0.5f + angle * t) * Mathf.Deg2Rad;
                 Vector3 dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                float edge = Mathf.Sin(t * Mathf.PI); // 两端淡出
+                // 刀尾(t=0)几乎透明，往刀尖越来越亮，最尖端收一点圆角
+                float sweep = Mathf.Pow(t, 1.6f) * Mathf.Clamp01((1f - t) * 10f);
                 vertices.Add(dir * inner);
-                colors.Add(new Color(1f, 1f, 1f, 0.1f * edge));
+                colors.Add(new Color(1f, 1f, 1f, 0f));
+                vertices.Add(dir * mid);
+                colors.Add(new Color(1f, 1f, 1f, 0.45f * sweep));
                 vertices.Add(dir * outer);
-                colors.Add(new Color(1f, 1f, 1f, edge));
+                colors.Add(new Color(1f, 1f, 1f, sweep));
                 if (i == segments) break;
-                int v = i * 2;
-                triangles.AddRange(new[] { v, v + 1, v + 3, v, v + 3, v + 2 });
+                int v = i * 3;
+                triangles.AddRange(new[] { v, v + 1, v + 4, v, v + 4, v + 3 });
+                triangles.AddRange(new[] { v + 1, v + 2, v + 5, v + 1, v + 5, v + 4 });
             }
             var mesh = new Mesh { name = "SlashArc" };
             mesh.SetVertices(vertices);
@@ -297,6 +315,7 @@ namespace CuteSurvivors
             fx.Show(0.12f);
 
             Burst(target + Vector3.up * 0.2f, color, 14, 6f, 0.25f, 0.35f, true);
+            Flash(target + Vector3.up * 1.5f, color, 7f, 4f, 0.15f);
         }
 
         /// <summary>一道直线光束（箭雨落下的箭影等），很快消失。</summary>

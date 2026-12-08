@@ -232,6 +232,16 @@ namespace CuteSurvivors
             Later(0.25f, () =>
             {
                 Vector3 at = transform.position;
+                at.y = 0f;
+                Vfx.Flash(at + Vector3.up * 2f, color, 14f, 7f, 0.35f);
+                Vfx.Scorch(at, 4.5f, new Color(0.1f, 0.07f, 0.04f, 0.65f), 5f);
+                Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 22, 6f);
+                for (int i = 0; i < 12; i++)
+                {
+                    Vector3 dir = Quaternion.Euler(0f, i * 30f + Random.Range(-8f, 8f), 0f) * Vector3.forward;
+                    Vfx.Spike(at + dir * Random.Range(2.2f, 3f), dir, 28f, Random.Range(1.2f, 1.9f), 0.4f,
+                              new Color(1f, 0.82f, 0.35f), 1.3f);
+                }
                 Vfx.Ring(at, color, 0.5f, 9f, 0.5f);
                 Vfx.Ring(at, Color.white, 0.3f, 5f, 0.3f);
                 Vfx.Burst(at + Vector3.up * 0.5f, color, 80, 10f, 0.35f, 0.8f, true);
@@ -262,16 +272,44 @@ namespace CuteSurvivors
 
         // ---------------- 法师 ----------------
 
+        /// <summary>
+        /// 冰霜新星：三波冰刺由内向外依次冒出，每波都更靠外、更倾斜（学自 z4gon 冰霜攻击）。
+        /// 每一波只伤害它扫到的敌人，同一只怪不会被重复伤害，画面和伤害完全同步。
+        /// </summary>
         void FrostNova(Color color)
         {
             visual?.ForceAttack(PlayerVisual.Raise);
             Vector3 at = transform.position;
-            Vfx.Ring(at, color, 0.5f, 6f, 0.4f);
-            Vfx.Ring(at, Color.white, 0.3f, 3.5f, 0.25f);
-            Vfx.Burst(at + Vector3.up * 0.6f, color, 50, 9f, 0.28f, 0.6f);
-            int count = DamageArea(at, 6f, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f);
-            if (count > 0) HitStop.Do(0.06f);
-            CameraFollow.Shake(0.2f, 0.15f);
+            at.y = 0f;
+            var alreadyHit = new HashSet<Enemy>();
+            float[] radii = { 2.2f, 4.1f, 6f };
+            Color ice = new Color(0.72f, 0.9f, 1f);
+            Vfx.Flash(at + Vector3.up * 1.5f, color, 9f, 3f, 0.25f);
+
+            for (int k = 0; k < radii.Length; k++)
+            {
+                int wave = k;
+                Later(wave * 0.12f, () =>
+                {
+                    float r = radii[wave];
+                    float inner = wave == 0 ? 0.6f : radii[wave - 1];
+                    int count = 7 + wave * 5;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float angle = (i + Random.value * 0.6f) / count * 360f + wave * 17f;
+                        Vector3 dir = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                        Vector3 pos = at + dir * Random.Range(inner + 0.3f, r);
+                        float height = (1.5f - 0.25f * wave) * Random.Range(0.75f, 1.2f);
+                        Vfx.Spike(pos, dir, 10f + wave * 14f + Random.Range(-5f, 5f), height,
+                                  Random.Range(0.28f, 0.42f), ice, 1.2f - wave * 0.15f);
+                    }
+                    Vfx.Ring(at, color, inner, r + 0.3f, 0.3f);
+                    Vfx.Burst(at + Vector3.up * 0.4f, color, 14 + wave * 8, 4f + wave * 2f, 0.22f, 0.5f);
+                    int hit = DamageArea(at, r, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f, exclude: alreadyHit);
+                    if (hit > 0 && wave == 0) HitStop.Do(0.05f);
+                    CameraFollow.Shake(0.08f + wave * 0.05f, 0.1f);
+                });
+            }
         }
 
         void MeteorShower(Color color)
@@ -307,29 +345,42 @@ namespace CuteSurvivors
             return new Vector3(me.x + offset.x, 0f, me.z + offset.y);
         }
 
+        /// <summary>
+        /// 一颗陨石的完整演出（学自 Unity 官方 VFX Graph 陨石示例的分层）：
+        /// 预警圈（填满即落地）→ 斜着砸下、沿途掉火星 → 撞击闪光 + 冲击环 + 震屏 + 伤害 → 碎石飞溅、地面焦痕慢慢淡去。
+        /// </summary>
         void LaunchMeteor(Vector3 target, Color color)
         {
-            const float fall = 0.35f;
-            Transform view = GetBoltView(color, 0.9f);
-            Vector3 from = target + new Vector3(-3f, 12f, -2f);
+            const float fall = 0.6f;
+            const float radius = 3.4f;
+            Vfx.Telegraph(target, radius, new Color(1f, 0.35f, 0.15f), fall);
+
+            Transform view = GetBoltView(color, 1.1f);
+            Vector3 from = target + new Vector3(-4f, 14f, -3f);
             view.position = from;
             float start = Time.time;
 
-            // 下落动画放在待办里逐帧推进
             void Step()
             {
                 float t = (Time.time - start) / fall;
                 if (t < 1f)
                 {
                     view.position = Vector3.Lerp(from, target, t * t);
+                    if (Random.value < 0.6f)
+                        Vfx.Burst(view.position, color, 1, 1.5f, 0.3f, 0.45f);
                     Later(0f, Step);
                     return;
                 }
                 view.gameObject.SetActive(false);
                 idleBolts.Push(view);
-                Vfx.Ring(target, color, 0.4f, 3.4f, 0.35f);
+
+                Vfx.Flash(target + Vector3.up * 1.2f, color, 9f, 6f, 0.25f);
+                Vfx.Ring(target, Color.white, 0.3f, radius * 0.6f, 0.15f);
+                Vfx.Ring(target, color, 0.5f, radius, 0.35f);
                 Vfx.Burst(target + Vector3.up * 0.3f, color, 30, 8f, 0.3f, 0.6f, true);
-                DamageArea(target, 3.4f, Power(85f), 9f);
+                Vfx.Debris(target, new Color(0.36f, 0.3f, 0.27f), 10, 4f);
+                Vfx.Scorch(target, radius * 0.85f, new Color(0.08f, 0.05f, 0.04f, 0.7f), 4f);
+                DamageArea(target, radius, Power(85f), 9f);
                 CameraFollow.Shake(0.22f, 0.15f);
                 HitStop.Do(0.03f);
                 Sfx.Boom();
@@ -503,7 +554,8 @@ namespace CuteSurvivors
         }
 
         /// <summary>对圆形范围内的敌人造成伤害，返回命中数。可附带减速。</summary>
-        int DamageArea(Vector3 center, float radius, float damage, float push, float slow = 0f, float slowSeconds = 0f)
+        int DamageArea(Vector3 center, float radius, float damage, float push, float slow = 0f, float slowSeconds = 0f,
+                       HashSet<Enemy> exclude = null)
         {
             if (EnemyManager.Instance == null) return 0;
             hits.Clear();
@@ -515,6 +567,7 @@ namespace CuteSurvivors
                 Vector3 d = e.transform.position - center;
                 d.y = 0f;
                 if (d.magnitude > radius + e.Radius) continue;
+                if (exclude != null && !exclude.Add(e)) continue;
                 if (slow > 0f) e.Slow(slow, slowSeconds);
                 e.TakeDamage(damage, d, push);
                 count++;
