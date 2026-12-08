@@ -19,6 +19,19 @@ namespace CuteSurvivors
         public const string Raise = "Raise";
         public const string Throw = "Throw";
 
+        // 技能动作（全身）
+        public const string Dash = "Dash";
+        public const string Backstep = "Backstep";
+        public const string Spin = "Spin";
+        public const string Leap = "Leap";
+        public const string Nova = "Nova";
+        public const string Summon = "Summon";
+        public const string ShootUp = "ShootUp";
+
+        float skillUntil;
+        readonly System.Collections.Generic.HashSet<string> parameters = new System.Collections.Generic.HashSet<string>();
+        bool warnedMissing;
+
         /// <summary>两次攻击动作之间至少隔多久，避免多把武器同时出手时动作抽搐。</summary>
         const float AttackInterval = 0.45f;
         float nextAttackTime;
@@ -71,6 +84,7 @@ namespace CuteSurvivors
                 animator = model.GetComponentInChildren<Animator>();
                 if (animator != null && library.heroController != null)
                     animator.runtimeAnimatorController = library.heroController;
+                parameters.Clear();
             }
             else
             {
@@ -100,11 +114,39 @@ namespace CuteSurvivors
         /// <summary>播放一次上半身攻击动作，腿照样跑。</summary>
         public void PlayAttack(string trigger)
         {
-            if (animator == null || dead || Time.time < nextAttackTime) return;
+            if (animator == null || dead || Time.time < nextAttackTime || Time.time < skillUntil) return;
             if (animator.layerCount < 2) return; // 旧的动画控制器没有攻击层，重新运行一次 KayKit 设置菜单即可
             nextAttackTime = Time.time + AttackInterval;
             attackEndTime = Time.time + 0.5f;
             animator.SetTrigger(trigger);
+        }
+
+        /// <summary>
+        /// 播放全身技能动作（冲刺翻滚、旋风斩、跳劈、施法……），lockSeconds 内武器的上半身攻击动作不打断它。
+        /// </summary>
+        public void PlaySkill(string trigger, float lockSeconds)
+        {
+            if (animator == null || dead) return;
+            if (!HasParameter(trigger)) return;
+            skillUntil = Time.time + lockSeconds;
+            attackEndTime = 0f;
+            if (animator.layerCount > 1) { attackWeight = 0f; animator.SetLayerWeight(1, 0f); }
+            animator.SetTrigger(trigger);
+        }
+
+        bool HasParameter(string name)
+        {
+            if (parameters.Count == 0 && animator.runtimeAnimatorController != null)
+                foreach (var p in animator.parameters) parameters.Add(p.name);
+            if (parameters.Contains(name)) return true;
+            if (!warnedMissing)
+            {
+                warnedMissing = true;
+                Debug.LogWarning(animator.runtimeAnimatorController == null
+                    ? "勇者模型没有动画控制器：请停止运行后点菜单「CuteSurvivors → 设置 KayKit 模型和动画」。"
+                    : $"动画控制器里没有「{name}」动作：请停止运行后重新点菜单「CuteSurvivors → 设置 KayKit 模型和动画」。");
+            }
+            return false;
         }
 
         /// <summary>技能用：不受攻击间隔限制，立刻播放。</summary>
@@ -137,6 +179,7 @@ namespace CuteSurvivors
             attackWeight = 0f;
             attackEndTime = 0f;
             nextAttackTime = 0f;
+            skillUntil = 0f;
         }
     }
 }

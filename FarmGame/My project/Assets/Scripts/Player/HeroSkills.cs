@@ -206,6 +206,7 @@ namespace CuteSurvivors
         void Whirlwind(Color color)
         {
             health.GrantGrace(0.5f);
+            visual?.PlaySkill(PlayerVisual.Spin, 0.6f);
             for (int i = 0; i < 3; i++)
             {
                 int spin = i;
@@ -215,7 +216,6 @@ namespace CuteSurvivors
                     // 每一圈是一道 360° 的水平挥砍轨迹，三圈倾斜角度略有不同
                     Vector3 dir = Quaternion.Euler(0f, spin * 40f, 0f) * Vector3.forward;
                     Vfx.Swing(center + Vector3.up * 0.2f, dir, 3.8f, color, 360f, spin * 7f - 7f, 0.16f);
-                    visual?.ForceAttack(PlayerVisual.Slash);
                     int count = DamageArea(transform.position, 3.8f, Power(22f), 6f);
                     if (count > 0) HitStop.Do(0.04f);
                     CameraFollow.Shake(0.12f, 0.1f);
@@ -226,7 +226,7 @@ namespace CuteSurvivors
         void ShieldSlam(Color color)
         {
             health.GrantGrace(1.2f);
-            visual?.ForceAttack(PlayerVisual.Raise);
+            visual?.PlaySkill(PlayerVisual.Leap, 0.7f);
             Vfx.MagicCircle(transform.position, 4f, color, 0.6f);
             Later(0.25f, () =>
             {
@@ -279,7 +279,7 @@ namespace CuteSurvivors
         /// </summary>
         void FrostNova(Color color)
         {
-            visual?.ForceAttack(PlayerVisual.Raise);
+            visual?.PlaySkill(PlayerVisual.Nova, 0.45f);
             Vector3 at = transform.position;
             at.y = 0f;
             var alreadyHit = new HashSet<Enemy>();
@@ -316,7 +316,7 @@ namespace CuteSurvivors
 
         void MeteorShower(Color color)
         {
-            visual?.ForceAttack(PlayerVisual.Raise);
+            visual?.PlaySkill(PlayerVisual.Summon, 1f);
             Vfx.MagicCircle(transform.position, 2.5f, color, 3f);
             var targets = new List<Enemy>();
             for (int i = 0; i < 14; i++)
@@ -398,9 +398,9 @@ namespace CuteSurvivors
         void Volley(Color color)
         {
             Vector3 forward = controller.FacingDirection;
-            controller.Dash(-forward, 4f, 0.16f);
+            controller.Dash(-forward, 4f, 0.16f, playAnimation: false);
             health.GrantGrace(0.3f);
-            visual?.ForceAttack(PlayerVisual.Throw);
+            visual?.PlaySkill(PlayerVisual.Backstep, 0.35f);
             Later(0.08f, () =>
             {
                 const int count = 7;
@@ -414,7 +414,7 @@ namespace CuteSurvivors
 
         void StartArrowRain(Color color)
         {
-            visual?.ForceAttack(PlayerVisual.Throw);
+            visual?.PlaySkill(PlayerVisual.ShootUp, 0.6f);
             Vector3 center = transform.position + controller.FacingDirection * 6f;
             if (EnemyManager.Instance != null)
             {

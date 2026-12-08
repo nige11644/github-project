@@ -220,6 +220,15 @@ namespace CuteSurvivors.EditorTools
             toDie.duration = 0.1f;
             toDie.canTransitionToSelf = false;
 
+            // 技能动作：全身动作，放在基础层，播完回待机（再由 Speed 切回跑步）。
+            AddSkill(controller, sm, idle, "Dash", Clip(clips, missing, "Dodge_Forward", "Running_A"), 2.2f);
+            AddSkill(controller, sm, idle, "Backstep", Clip(clips, missing, "Dodge_Backward", "Dodge_Forward"), 2f);
+            AddSkill(controller, sm, idle, "Spin", Clip(clips, missing, "Melee_2H_Attack_Spinning", "Melee_2H_Attack_Spin"), 1.3f);
+            AddSkill(controller, sm, idle, "Leap", Clip(clips, missing, "Melee_1H_Attack_Jump_Chop", "Melee_2H_Attack_Chop"), 1.4f);
+            AddSkill(controller, sm, idle, "Nova", Clip(clips, missing, "Ranged_Magic_Raise", "Ranged_Magic_Shoot"), 1.3f);
+            AddSkill(controller, sm, idle, "Summon", Clip(clips, missing, "Ranged_Magic_Summon", "Ranged_Magic_Spellcasting"), 1f);
+            AddSkill(controller, sm, idle, "ShootUp", Clip(clips, missing, "Ranged_Bow_Release_Up", "Ranged_Bow_Draw_Up"), 1.2f);
+
             AddAttackLayer(controller, clips, missing);
             return controller;
         }
@@ -258,6 +267,25 @@ namespace CuteSurvivors.EditorTools
             empty.writeDefaultValues = false;  // 否则空状态会把上半身写回 T 字姿势
             sm.defaultState = empty;
             return (sm, empty);
+        }
+
+        static void AddSkill(AnimatorController controller, AnimatorStateMachine sm, AnimatorState idle,
+                             string trigger, AnimationClip clip, float speed)
+        {
+            controller.AddParameter(trigger, AnimatorControllerParameterType.Trigger);
+            var state = sm.AddState(trigger);
+            state.motion = clip;
+            state.speed = speed;
+
+            var to = sm.AddAnyStateTransition(state);
+            to.AddCondition(AnimatorConditionMode.If, 0f, trigger);
+            to.duration = 0.05f;
+            to.canTransitionToSelf = true;
+
+            var back = state.AddTransition(idle);
+            back.hasExitTime = true;
+            back.exitTime = 0.85f;
+            back.duration = 0.12f;
         }
 
         static void AddAttack(AnimatorController controller, AnimatorStateMachine sm, AnimatorState empty,

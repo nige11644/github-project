@@ -90,7 +90,7 @@ namespace CuteSurvivors
         /// <summary>
         /// 朝 direction 快速位移 distance 米，期间无敌。冲刺键和游侠的后跳都用它。
         /// </summary>
-        public void Dash(Vector3 direction, float distance, float duration)
+        public void Dash(Vector3 direction, float distance, float duration, bool playAnimation = true)
         {
             direction.y = 0f;
             if (direction.sqrMagnitude < 0.001f) direction = FacingDirection;
@@ -111,6 +111,13 @@ namespace CuteSurvivors
 
             Vfx.Burst(transform.position, new Color(0.8f, 0.9f, 1f), 12, 4f, 0.2f, 0.3f);
             Sfx.Dash();
+            if (playAnimation)
+            {
+                // 翻滚方向要和动作一致：转身朝向冲刺方向
+                transform.rotation = Quaternion.LookRotation(dashDirection);
+                var visual = GetComponent<PlayerVisual>();
+                if (visual != null) visual.PlaySkill(PlayerVisual.Dash, duration + 0.1f);
+            }
         }
 
         static bool DashPressed()
