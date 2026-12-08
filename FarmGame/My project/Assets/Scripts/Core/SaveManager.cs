@@ -14,6 +14,12 @@ namespace CuteSurvivors
     {
         public static SaveManager Instance { get; private set; }
 
+        /// <summary>
+        /// 开发期开关：true 时所有角色直接可选，不看解锁条件。
+        /// 正式发布前改回 false，就恢复「击杀 1000 解锁法师、通关解锁游侠」。
+        /// </summary>
+        public static readonly bool UnlockAllCharacters = true;
+
         [Serializable]
         public class SaveData
         {
@@ -112,6 +118,7 @@ namespace CuteSurvivors
         public bool IsUnlocked(CharacterData character)
         {
             if (character == null) return false;
+            if (UnlockAllCharacters) return true;
             bool needsUnlock = character.unlockKills > 0 || character.unlockByWin;
             return !needsUnlock || Data.unlockedCharacters.Contains(character.id);
         }
