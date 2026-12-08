@@ -58,11 +58,27 @@ namespace CuteSurvivors
             }
             float worldScale = height * 0.28f / Span;
 
-            var go = Create(slot, Wood);
-            // 握住一只臂的末端，镖身沿手的 +Y 方向伸出去（和 KayKit 的刀剑一样）
-            go.transform.localRotation = Quaternion.Euler(0f, 0f, 90f) * Quaternion.Euler(0f, 90f, 0f);
-            go.transform.localScale = Vector3.one * worldScale / Mathf.Max(0.0001f, slot.lossyScale.x);
-            go.transform.localPosition = go.transform.localRotation * new Vector3(0.38f, 0f, 0.1f) * go.transform.localScale.x;
+            // 先让动画摆出待机姿势（刚生成时是 T 字姿势，手的朝向和待机时完全不同）
+            var animator = model.GetComponentInChildren<Animator>();
+            if (animator != null && animator.runtimeAnimatorController != null && animator.isActiveAndEnabled)
+            {
+                animator.Rebind();
+                animator.Update(0f);
+            }
+
+            // 按角色自己的朝向摆（手骨的坐标轴不好猜，直接用模型的上/前/右来定）：
+            // 握住一只臂的末端，镖身朝上、稍微朝前竖着，平面对着左右
+            Transform body = model.transform;
+            Vector3 along = (body.up * 0.85f + body.forward * 0.5f).normalized;   // 网格 +X（两尖连线）
+            Vector3 flat = body.right;                                           // 网格 +Y（厚度方向）
+            Quaternion rotation = Quaternion.LookRotation(Vector3.Cross(along, flat), flat);
+
+            var go = Create(null, Wood);
+            go.transform.rotation = rotation;
+            go.transform.localScale = Vector3.one * worldScale;
+            Vector3 grip = new Vector3(-Span * 0.42f, 0f, -0.2f);               // 靠近一个尖的地方当握把
+            go.transform.position = slot.position - rotation * (grip * worldScale);
+            go.transform.SetParent(slot, true);
         }
 
         static Transform FindDeep(Transform parent, string name)
