@@ -107,6 +107,21 @@ namespace CuteSurvivors
             GameManager.Restarted += () => active.Clear();
         }
 
+        /// <summary>Boss 这一帧该朝哪看：蓄力冲锋、冲锋、俯冲、吐息时朝出招方向，其余时候看着主角。</summary>
+        public static Vector3 Facing(Enemy e, Vector3 chase)
+        {
+            if (e == null || !active.TryGetValue(e, out var c)) return chase;
+            switch (c.state)
+            {
+                case State.ChargeWindup:
+                case State.Charging:
+                    return c.chargeDir;
+                case State.BreathWindup:
+                    return c.breathDir;
+            }
+            return chase;
+        }
+
         public static bool InPhase2(Enemy e) => e != null && active.TryGetValue(e, out var c) && c.phase2;
 
         // ------------------------------------------------------------------
@@ -222,8 +237,7 @@ namespace CuteSurvivors
                     // 俯冲 0.55 秒落到圈里；冲锋固定速度。超时兜底：被墓碑挡住也不会一直冲
                     cur.chargeSpeed = cur.dive ? Mathf.Max(12f, left.magnitude / 0.55f) : (phase2 ? 18f : 15f);
                     stateUntil = now + left.magnitude / cur.chargeSpeed + 0.5f;
-                    e.SetDashing(true);
-                    if (cur.dive) e.PlayCast();
+                    e.SetDashing(true, cur.dive ? 1.6f : 2.2f);
                     CameraFollow.Shake(0.25f, 0.3f);
                     return Vector3.zero;
                 }

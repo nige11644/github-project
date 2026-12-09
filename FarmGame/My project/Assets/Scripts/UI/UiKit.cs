@@ -523,7 +523,7 @@ namespace CuteSurvivors
         }
 
         /// <summary>
-        /// 墓地氛围背景层：底部飘动的紫绿雾，最下面一排墓碑、烛台、头骨（KayKit 模型）。
+        /// 墓地氛围背景层：底部飘动的紫绿雾。
         /// 画在遮罩之上、面板之下。
         /// </summary>
         public static void Spooky(float strength = 1f)
@@ -541,23 +541,7 @@ namespace CuteSurvivors
                 Glow(new Rect(w * (i * 0.33f - 0.3f) + drift, h - fh * 0.55f, fw, fh), c);
             }
 
-            // 最下面一排墓地小物件，两边多、中间空出来不挡内容
-            string[] ids = { "gravestone", "candle", "skull", "gravestone", "skull_candle" };
-            float[] xs = { 0.02f, 0.09f, 0.15f, 0.85f, 0.93f };
-            float[] sizes = { 150f, 110f, 80f, 140f, 110f };
-            for (int i = 0; i < ids.Length; i++)
-            {
-                float size = sizes[i] * Mathf.Lerp(0.8f, 1f, strength);
-                float x = w * xs[i];
-                Rect r = new Rect(x - size * 0.5f + size * 0.3f, h - size * 0.92f, size, size);
-                if (ids[i] == "candle" || ids[i] == "skull_candle")
-                {
-                    float flicker = 0.6f + 0.4f * Mathf.PerlinNoise(t * 4f, i * 2.3f);
-                    Glow(new Rect(r.center.x - size * 0.7f, r.y - size * 0.4f, size * 1.4f, size * 1.4f),
-                         new Color(1f, 0.6f, 0.2f, 0.4f * flicker * strength));
-                }
-                IconStudio.Draw(r, ids[i]);
-            }
+            // 原来最下面还有一排墓碑、烛台、头骨图标：放大后很糊、又被屏幕边裁掉，显得粗糙，已去掉，只留雾
         }
 
         // ------------------------------------------------------------------

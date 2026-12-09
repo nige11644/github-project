@@ -131,7 +131,6 @@ namespace CuteSurvivors
             Kills++;
             EnemyKilled?.Invoke(enemy);
             bool wasBoss = enemy.IsBoss;
-            bool wasFinal = wasBoss && enemy.Data.finalBoss;
             bool wasCurrent = enemy == Boss;
             Vector3 deathAt = enemy.transform.position;
             Despawn(enemy);
@@ -142,8 +141,14 @@ namespace CuteSurvivors
             }
 
             if (wasCurrent) Boss = Bosses.Count > 0 ? Bosses[Bosses.Count - 1] : null;
-            if (wasBoss && !wasFinal) HUD.Toast("Boss 被击败！宝箱掉落了");
-            if (wasFinal) BossDefeated?.Invoke(); // 只有最终 Boss 打败才通关
+            if (wasBoss)
+            {
+                // 三个 Boss 全部打败才通关（顺序不限：提前召唤骷髅王也得把另外两个打完）
+                BossesBeaten++;
+                int left = RequiredBosses - BossesBeaten;
+                if (left <= 0) BossDefeated?.Invoke();
+                else HUD.Toast($"{enemy.Data.displayName} 被击败！宝箱掉落了 · 还剩 {left} 个 Boss");
+            }
         }
 
         void Despawn(Enemy enemy)
@@ -233,7 +238,9 @@ namespace CuteSurvivors
                 pos.y = 0f;
                 Obstacles.Resolve(ref pos, e.Radius * 0.8f); // 绕开墓碑、树干、石头
                 t.position = pos;
-                if (chase != Vector3.zero) t.rotation = Quaternion.LookRotation(chase);
+                // Boss 冲锋 / 俯冲 / 吐息时朝着出招方向，不再一边冲一边扭头看主角
+                Vector3 face = e.IsBoss ? BossDirector.Facing(e, chase) : chase;
+                if (face != Vector3.zero) t.rotation = Quaternion.LookRotation(face);
 
                 // 3. 碰到主角就造成伤害（主角自带受伤无敌时间）。自爆骷髅不靠碰撞，靠爆炸。
                 if (playerHealth != null && distance < e.Radius + 0.5f && e.Data.behavior != EnemyBehavior.Exploder)
@@ -418,8 +425,14 @@ namespace CuteSurvivors
             return push * separationStrength;
         }
 
+        /// <summary>通关需要打败的 Boss 数（由刷怪器按波次表设置：中期 Boss + 最终 Boss）。</summary>
+        public static int RequiredBosses = 1;
+        /// <summary>这一局已经打败的 Boss 数。</summary>
+        public static int BossesBeaten { get; private set; }
+
         void OnRestarted()
         {
+            BossesBeaten = 0;
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 var e = active[i];

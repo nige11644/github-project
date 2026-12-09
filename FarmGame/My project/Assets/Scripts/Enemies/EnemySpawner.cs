@@ -4,7 +4,7 @@ namespace CuteSurvivors
 {
     /// <summary>
     /// 按 WaveTable 刷怪：持续刷的普通怪、定时触发的特殊事件（包围圈、冲锋群）、
-    /// 每隔几分钟一只精英（掉宝箱）、第 10 分钟出 Boss。所有怪都在画面外生成。
+    /// 每隔几分钟一只精英（掉宝箱）、第 4 / 7 分钟中期 Boss、第 10 分钟骷髅王；三个 Boss 全打败才胜利。所有怪都在画面外生成。
     /// </summary>
     public class EnemySpawner : MonoBehaviour
     {
@@ -25,6 +25,10 @@ namespace CuteSurvivors
         public void Setup(WaveTable waves)
         {
             Waves = waves;
+            int need = Waves.boss != null ? 1 : 0;
+            if (Waves.midBosses != null)
+                foreach (var m in Waves.midBosses) if (m != null && m.enemy != null) need++;
+            EnemyManager.RequiredBosses = Mathf.Max(1, need);
             ResetState();
         }
 
@@ -78,7 +82,16 @@ namespace CuteSurvivors
             p.z = Mathf.Clamp(p.z, -half, half);
             EnemyData b = Waves.boss;
             EnemyManager.Instance.Spawn(b, p, b.health, b.moveSpeed, b.contactDamage, b.experience);
-            HUD.Toast($"{b.displayName} 出现了！打败它就胜利");
+            // 还没出场的中期 Boss 跟着一起出来：三个都打败才算胜利
+            var mids = Waves.midBosses;
+            int extra = 0;
+            while (mids != null && nextMidBoss < mids.Length)
+            {
+                extra++;
+                SpawnMidBoss(mids[nextMidBoss++], p + Quaternion.Euler(0f, 120f * extra, 0f) * Vector3.forward * 8f);
+            }
+            int left = EnemyManager.RequiredBosses - EnemyManager.BossesBeaten;
+            HUD.Toast(left > 1 ? $"{b.displayName} 出现了！还剩 {left} 个 Boss，全部打败才胜利" : $"{b.displayName} 出现了！打败它就胜利");
         }
 
         void Update()
@@ -135,17 +148,8 @@ namespace CuteSurvivors
 
             // 4. 中期 Boss：到点就出场，不管场上是不是已经有 Boss
             var mids = Waves.midBosses;
-            if (!bossSpawned && mids != null && nextMidBoss < mids.Length && mids[nextMidBoss] != null
-                && mids[nextMidBoss].enemy != null && minutes >= mids[nextMidBoss].minute)
-            {
-                EnemyData mb = mids[nextMidBoss++].enemy;
-                Vector3 at = gm.Player.position + Vector3.forward * 11f;
-                float half = GameBootstrap.ArenaHalf - 5f;
-                at.x = Mathf.Clamp(at.x, -half, half);
-                at.z = Mathf.Clamp(at.z, -half, half);
-                float grow = 1f + Waves.healthGrowthPerMinute * minutes * 0.5f;
-                enemies.Spawn(mb, at, mb.health * grow, mb.moveSpeed, mb.contactDamage, mb.experience);
-            }
+            if (mids != null && nextMidBoss < mids.Length && (mids[nextMidBoss] == null || minutes >= mids[nextMidBoss].minute))
+                SpawnMidBoss(mids[nextMidBoss++], gm.Player.position + Vector3.forward * 11f);
 
             // 5. 最终 Boss。
             if (!bossSpawned && Waves.boss != null && minutes >= Waves.bossMinute)
@@ -153,6 +157,19 @@ namespace CuteSurvivors
                 // 时间到了还没召唤：Boss 在主角前方不远处强制钻出来
                 SpawnBoss(gm.Player.position + Vector3.forward * 11f);
             }
+        }
+
+        bool SpawnMidBoss(MidBoss mid, Vector3 at)
+        {
+            var gm = GameManager.Instance;
+            if (mid == null || mid.enemy == null || gm == null || EnemyManager.Instance == null) return false;
+            EnemyData mb = mid.enemy;
+            float half = GameBootstrap.ArenaHalf - 5f;
+            at.x = Mathf.Clamp(at.x, -half, half);
+            at.z = Mathf.Clamp(at.z, -half, half);
+            float grow = 1f + Waves.healthGrowthPerMinute * (gm.ElapsedTime / 60f) * 0.5f;
+            EnemyManager.Instance.Spawn(mb, at, mb.health * grow, mb.moveSpeed, mb.contactDamage, mb.experience);
+            return true;
         }
 
         /// <summary>主角周围 min~max 米的一个点（在场地内）。</summary>

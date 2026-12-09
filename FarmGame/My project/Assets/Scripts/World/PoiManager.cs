@@ -739,7 +739,7 @@ namespace CuteSurvivors
                     if (spawner != null && spawner.BossSpawned) return "骷髅王已经出现了";
                     int early = spawner != null && spawner.Waves != null
                         ? Mathf.RoundToInt(Mathf.Clamp01(spawner.SecondsUntilBoss / (spawner.Waves.bossMinute * 60f)) * 150f) : 0;
-                    return $"站上去 3 秒召唤骷髅王：现在召唤胜利金币 +{early}%";
+                    return $"站上去 3 秒召唤骷髅王（还没出场的 Boss 会一起出来）：胜利金币 +{early}%";
                 }
                 default: return $"站上去 1 秒打开：魂火 {NextChestPrice}";
             }

@@ -115,6 +115,7 @@ namespace CuteSurvivors
             {
                 animator.Play(SpawnHash, 0, 0f);
                 animator.SetBool(DashHash, false);
+                animator.speed = 1f;
             }
             else
             {
@@ -139,6 +140,7 @@ namespace CuteSurvivors
             animator.Play(WalkHash, 0, Random.value); // 随机起始帧，避免整群同步走路
             nextAttackTime = 0f;
             animator.SetBool(DashHash, false);
+            animator.speed = 1f;
         }
 
         /// <summary>双手重劈（Boss 招式用，不受普通攻击冷却限制）。</summary>
@@ -182,9 +184,19 @@ namespace CuteSurvivors
             SetTint(savedHasTint ? savedTint : (Color?)null);
         }
 
-        internal void SetDashing(bool dashing)
+        /// <summary>
+        /// 冲刺动作。直接切到 Dash 状态（不等过渡条件，施法、挥砍中途也能切），
+        /// 并把动画加速，跑步动作才跟得上冲刺的速度，不会像在地上滑。
+        /// </summary>
+        internal void SetDashing(bool dashing, float animSpeed = 1f)
         {
-            if (animator != null) animator.SetBool(DashHash, dashing);
+            if (animator == null) return;
+            // 冲锋怪每帧都会调 SetDashing(false)：状态没变就什么都不做，免得每帧重置走路动画
+            if (animator.GetBool(DashHash) == dashing) return;
+            animator.SetBool(DashHash, dashing);
+            if (dashing && animator.HasState(0, DashHash)) animator.CrossFadeInFixedTime(DashHash, 0.08f, 0);
+            else if (!dashing && animator.HasState(0, WalkHash)) animator.CrossFadeInFixedTime(WalkHash, 0.15f, 0);
+            animator.speed = dashing ? animSpeed : 1f;
         }
 
         public void Setup(EnemyData data, bool elite, float health, float speed, float damage, int experience, float radius)

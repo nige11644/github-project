@@ -101,12 +101,9 @@ namespace CuteSurvivors
 
             if (enemy.IsBoss)
             {
-                // 中期 Boss：掉两个宝箱
-                if (!enemy.Data.finalBoss)
-                {
-                    SpawnItem(ItemKind.Chest, position + new Vector3(1.2f, 0f, 0f));
-                    SpawnItem(ItemKind.Chest, position + new Vector3(-1.2f, 0f, 0.5f));
-                }
+                // 每个 Boss 都掉两个宝箱（三个全打完才胜利，先打掉的那个也有奖励）
+                SpawnItem(ItemKind.Chest, position + new Vector3(1.2f, 0f, 0f));
+                SpawnItem(ItemKind.Chest, position + new Vector3(-1.2f, 0f, 0.5f));
                 return;
             }
             if (enemy.IsElite)
@@ -178,24 +175,21 @@ namespace CuteSurvivors
             var root = new GameObject("Gem").transform;
             root.SetParent(container, false);
 
-            // 亡者遗骸：小骨头 / 大骨头 / 骷髅头（KayKit Halloween），掉在地上原地旋转，不加光圈
+            // 南瓜头（KayKit Halloween）：小黄南瓜灯 / 橙南瓜灯 / 大南瓜灯，正立在地上原地旋转，不加光圈
             var library = ModelLibrary.Load();
             GameObject prefab = library == null ? null : tier == 2 ? library.gemLarge : tier == 1 ? library.gemMedium : library.gemSmall;
             if (prefab != null)
             {
                 var model = Instantiate(prefab, root);
                 model.transform.localPosition = Vector3.zero;
-                // 骨头斜着、骷髅头正立，转起来能看出形状
-                model.transform.localRotation = tier == 2
-                    ? Quaternion.Euler(0f, Random.Range(0f, 360f), 0f)
-                    : Quaternion.Euler(0f, Random.Range(0f, 360f), 30f);
+                model.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
                 var rends = model.GetComponentsInChildren<Renderer>();
                 if (rends.Length > 0)
                 {
                     Bounds b = rends[0].bounds;
                     foreach (var r in rends) b.Encapsulate(r.bounds);
                     float longest = Mathf.Max(b.size.x, b.size.y, b.size.z);
-                    float want = tier == 2 ? 0.6f : tier == 1 ? 0.7f : 0.5f;
+                    float want = tier == 2 ? 0.75f : tier == 1 ? 0.55f : 0.42f;
                     if (longest > 0.0001f) model.transform.localScale *= want / longest;
                 }
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
