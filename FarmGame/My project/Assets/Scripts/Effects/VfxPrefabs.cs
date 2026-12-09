@@ -14,8 +14,8 @@ namespace CuteSurvivors
         static readonly Dictionary<GameObject, EffectPool> prefabPools = new Dictionary<GameObject, EffectPool>();
         static readonly Dictionary<GameObject, float> prefabLengths = new Dictionary<GameObject, float>();
 
-        /// <summary>普通挥砍刀光，朝 direction 砍，大小跟攻击半径走。</summary>
-        public static bool SlashPrefab(Vector3 position, Vector3 direction, float radius, Color color)
+        /// <summary>普通挥砍刀光，朝 direction 砍，大小跟攻击半径走。push 是刀光中心往前推多远（占半径的比例）。</summary>
+        public static bool SlashPrefab(Vector3 position, Vector3 direction, float radius, Color color, float push = 0f)
         {
             var lib = VfxLibrary.Load();
             if (lib == null) return false;
@@ -24,6 +24,9 @@ namespace CuteSurvivors
             Color.RGBToHSV(color, out float h, out float s, out _);
             if (s > 0.35f && (h < 0.1f || h > 0.95f) && lib.slashFirePrefab != null) prefab = lib.slashFirePrefab;
             else if (s > 0.35f && h > 0.5f && h < 0.8f && lib.slashElectricPrefab != null) prefab = lib.slashElectricPrefab;
+            Vector3 flat = direction;
+            flat.y = 0f;
+            if (flat.sqrMagnitude > 0.0001f) position += flat.normalized * radius * push;
             return PlayPrefab(prefab, position, Look(direction) * Quaternion.Euler(lib.slashEuler),
                               Mathf.Max(0.2f, radius * lib.slashScalePerMeter));
         }
