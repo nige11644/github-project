@@ -71,12 +71,13 @@ namespace CuteSurvivors
         }
 
         /// <summary>掉落物底下的一圈柔光（经验遗骸用），颜色区分档位，暗处也看得见。</summary>
-        public static bool GlowHalo(Transform parent, Color color, float size)
+        public static bool GlowHalo(Transform parent, Color color, float size, float height = 0f)
         {
             var lib = VfxLibrary.Load();
             if (lib == null || lib.softGlow == null) return false;
             Init();
             AddBillboard(parent, OrbMaterial(lib.softGlow), color * 0.75f, size, 0f);
+            if (height != 0f) parent.GetChild(parent.childCount - 1).localPosition = Vector3.up * height;
             return true;
         }
 

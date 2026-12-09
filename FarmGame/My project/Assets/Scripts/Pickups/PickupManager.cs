@@ -178,32 +178,27 @@ namespace CuteSurvivors
             var root = new GameObject("Gem").transform;
             root.SetParent(container, false);
 
-            // 亡者遗骸：小骨头 / 大骨头 / 骷髅头（KayKit Halloween），底下一圈档位颜色的柔光
+            // 魂烛：点着的细蜡烛 / 粗蜡烛 / 骷髅蜡烛（KayKit），火苗上罩一团档位颜色的魂火光，脚下一圈淡光
             var library = ModelLibrary.Load();
             GameObject prefab = library == null ? null : tier == 2 ? library.gemLarge : tier == 1 ? library.gemMedium : library.gemSmall;
             if (prefab != null)
             {
                 var model = Instantiate(prefab, root);
-                model.transform.localPosition = Vector3.zero;
-                // 骨头斜躺、骷髅头正立，各转一个随机角度，地上一堆不会千篇一律
-                model.transform.localRotation = tier == 2
-                    ? Quaternion.Euler(0f, Random.Range(0f, 360f), 0f)
-                    : Quaternion.Euler(0f, Random.Range(0f, 360f), 25f);
+                model.transform.localPosition = new Vector3(0f, -0.3f, 0f); // 立在地上（根节点在离地 0.35 米处）
+                model.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                float height = tier == 2 ? 0.75f : tier == 1 ? 0.65f : 0.55f;
                 var rends = model.GetComponentsInChildren<Renderer>();
                 if (rends.Length > 0)
                 {
                     Bounds b = rends[0].bounds;
                     foreach (var r in rends) b.Encapsulate(r.bounds);
-                    float longest = Mathf.Max(b.size.x, b.size.y, b.size.z);
-                    float want = tier == 2 ? 0.6f : tier == 1 ? 0.7f : 0.5f;
-                    if (longest > 0.0001f) model.transform.localScale *= want / longest;
+                    if (b.size.y > 0.0001f) model.transform.localScale *= height / b.size.y;
                 }
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
-                {
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    Vfx.Tint(r, Color.Lerp(Color.white, color, 0.25f) * 1.25f); // 骨色微微带一点档位色
-                }
-                Vfx.GlowHalo(root, color, size * 3.2f);
+                // 火苗上的魂火光（叠在烛焰上）+ 脚下淡淡一圈
+                Vfx.GlowHalo(root, Color.Lerp(color, Color.white, 0.15f) * 1.3f, size * 2.6f, height - 0.3f);
+                Vfx.GlowHalo(root, color * 0.5f, size * 3f, -0.28f);
                 return root;
             }
 
