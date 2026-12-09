@@ -119,6 +119,8 @@ namespace CuteSurvivors
             CameraFollow.Shake(0.7f, 1.4f);
             Vfx.Ring(at, Warn, 1f, 14f, 0.8f);
             Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 3f, true);
+            Vfx.Cfx(l => l.cfxSkullHead, at + Vector3.up * 4f, 3f);      // 骷髅头幽影浮现
+            Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, 3f);
             Sfx.Boom();
             PushAway(at, 14f, 16f);
         }
@@ -128,6 +130,8 @@ namespace CuteSurvivors
             active.Remove(e);
             Vfx.ImpactPrefab(at + Vector3.up * 0.5f, 4f, true);
             Vfx.ImpactPrefab(at + Vector3.up * 1.5f, 3f);
+            Vfx.Cfx(l => l.cfxExplosion, at + Vector3.up * 1.5f, 4f);
+            Vfx.Cfx(l => l.cfxSoulsEscape, at + Vector3.up * 0.5f, 3f);
             Vfx.Flash(at + Vector3.up * 2f, new Color(1f, 0.5f, 0.3f), 20f, 10f, 0.5f);
             Vfx.Ring(at, new Color(1f, 0.6f, 0.3f), 1f, 16f, 0.8f);
             Vfx.Debris(at, new Color(0.85f, 0.82f, 0.75f), 40, 8f);
@@ -159,6 +163,8 @@ namespace CuteSurvivors
                 CameraFollow.Shake(0.6f, 1.2f);
                 Vfx.Ring(pos, Warn, 1f, 12f, 0.6f);
                 Vfx.Flash(pos + Vector3.up * 2f, Warn, 16f, 8f, 0.4f);
+                Vfx.Cfx(l => l.cfxExplosion, pos + Vector3.up * 1.5f, 3f);
+                Vfx.Cfx(l => l.cfxSkullHead, pos + Vector3.up * 4f, 2.5f);
                 PushAway(pos, 9f, 14f);
                 Sfx.Boom();
             }
@@ -282,7 +288,9 @@ namespace CuteSurvivors
         {
             Vector3 at = new Vector3(pos.x, 0f, pos.z);
             Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 2.4f, true);
-            Vfx.Ring(at, Warn, 0.5f, SlamRadius * 1.15f, 0.45f);
+            Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, SlamRadius * 0.6f);
+            Vfx.Cfx(l => l.cfxExplosion, at + Vector3.up * 0.8f, 2f);
+            Vfx.GroundCrack(at, SlamRadius * 0.8f, Warn, 1.2f);
             Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 24, 6f);
             Vfx.Scorch(at, SlamRadius * 0.8f, new Color(0.1f, 0.05f, 0.04f, 0.7f), 4f);
             CameraFollow.Shake(0.55f, 0.45f);
@@ -293,6 +301,8 @@ namespace CuteSurvivors
         static void Breath(Enemy e, Vector3 pos)
         {
             Color fire = profile.rain;
+            // Cartoon FX 火焰吐息：从嘴边朝前喷（再叠一层自己的火花和小爆炸）
+            Vfx.CfxDir(l => l.cfxFireBreath, pos + breathDir * 1.5f + Vector3.up * 1.8f, breathDir, 2.5f);
             for (int row = 1; row <= 3; row++)
                 for (int k = -row; k <= row; k++)
                 {
@@ -333,6 +343,7 @@ namespace CuteSurvivors
                 manager.Spawn(minion, p, minion.health * 2f, minion.moveSpeed, minion.contactDamage, minion.experience);
             }
             Vfx.Ring(pos, new Color(0.6f, 0.3f, 0.9f), 1f, 6f, 0.5f);
+            Vfx.Cfx(l => l.cfxSoulsEscape, pos + Vector3.up * 0.5f, 2.5f);   // 亡魂升起
             CameraFollow.Shake(0.2f, 0.3f);
         }
 
@@ -359,7 +370,7 @@ namespace CuteSurvivors
             foreach (var p in rainPoints)
             {
                 Vfx.Streak(p + new Vector3(-1f, 9f, -0.6f), p, profile.rain, 0.18f);
-                Vfx.ImpactPrefab(p + Vector3.up * 0.2f, 1f);
+                if (!Vfx.Cfx(l => l.cfxExplosion, p + Vector3.up * 0.4f, 0.9f)) Vfx.ImpactPrefab(p + Vector3.up * 0.2f, 1f);
                 Vfx.Debris(p, new Color(0.85f, 0.82f, 0.75f), 6, 4f);
             }
             CameraFollow.Shake(0.35f, 0.35f);

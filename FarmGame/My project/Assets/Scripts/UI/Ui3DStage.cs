@@ -308,7 +308,7 @@ namespace CuteSurvivors
             Color paper = spec.locked ? new Color(0.72f, 0.69f, 0.68f) : UiKit.Parchment;
 
             if (!string.IsNullOrEmpty(spec.header))
-                Label(card.root, spec.header, P(0, top - 25f, front - 2f), 25f, Color.Lerp(spec.frame, Color.white, 0.35f), TextAnchor.MiddleCenter, true, true);
+                Label(card.root, spec.header, P(0, top - 25f, front - 2f), 29f, Color.Lerp(spec.frame, Color.white, 0.65f), TextAnchor.MiddleCenter, true, true);
 
             if (hero)
             {
@@ -339,11 +339,11 @@ namespace CuteSurvivors
                     Label(card.root, "?", P(0, (winTop + winBottom) * 0.5f, front - 8f), 110f, Color.white, TextAnchor.MiddleCenter, true, true);
 
                 float y = paperTop - 26f;
-                Label(card.root, spec.title, P(0, y, z), 34f, UiKit.Brown, TextAnchor.MiddleCenter, true, false);
+                Label(card.root, spec.title, P(0, y, z), 36f, CardInk, TextAnchor.MiddleCenter, true, false);
                 y -= 34f;
-                string body = Wrap(spec.body, w - 60f, 20f);
-                Label(card.root, body, P(0, y, z), 20f, new Color(0.3f, 0.2f, 0.13f), TextAnchor.UpperCenter, false, false);
-                y -= 26f + 22f * body.Split('\n').Length;
+                string body = Wrap(spec.body, w - 56f, 22f);
+                Label(card.root, body, P(0, y, z), 22f, CardBody, TextAnchor.UpperCenter, true, false);
+                y -= 26f + 24f * body.Split('\n').Length;
                 if (spec.rows != null)
                     foreach (var row in spec.rows)
                     {
@@ -400,9 +400,10 @@ namespace CuteSurvivors
                     Label(card.root, spec.badge, P(0, y, front - 19f), 17f, Color.white, TextAnchor.MiddleCenter, true, true);
                 }
                 y -= 42f;
-                Label(card.root, spec.title, P(0, y, z), 30f, UiKit.Brown, TextAnchor.MiddleCenter, true, false);
-                y -= 28f;
-                Label(card.root, Wrap(spec.body, w - 64f, 19f), P(0, y, z), 19f, new Color(0.4f, 0.28f, 0.2f), TextAnchor.UpperCenter, false, false);
+                // 字要在羊皮纸上看得清：标题更大、更深；说明用粗体深棕、字号加大（12-09 反馈「字不明显」）
+                Label(card.root, spec.title, P(0, y, z), 38f, CardInk, TextAnchor.MiddleCenter, true, false);
+                y -= 34f;
+                Label(card.root, Wrap(spec.body, w - 52f, 24f), P(0, y, z), 24f, CardBody, TextAnchor.UpperCenter, true, false);
             }
 
             // 键帽
@@ -574,6 +575,10 @@ namespace CuteSurvivors
             block.SetColor(ShaderIds.BaseColor, color);
             r.SetPropertyBlock(block);
         }
+
+        /// <summary>羊皮纸上的字：标题近黑棕，说明深棕（比纸深很多，远看也清楚）。</summary>
+        static readonly Color CardInk = new Color(0.13f, 0.08f, 0.05f);
+        static readonly Color CardBody = new Color(0.2f, 0.12f, 0.07f);
 
         /// <summary>3D 文字。height 是一行字的高度（虚拟像素）；shadow 时下面垫一层深色字当描边投影。</summary>
         void Label(Transform parent, string text, Vector3 localPos, float height, Color color, TextAnchor anchor, bool bold, bool shadow)

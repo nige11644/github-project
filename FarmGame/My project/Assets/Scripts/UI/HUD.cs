@@ -864,8 +864,8 @@ namespace CuteSurvivors
             timer = UiKit.Style(40, TextAnchor.MiddleCenter, Color.white);
             glyph = UiKit.Style(20, TextAnchor.MiddleCenter, Color.white);
             glyphBig = UiKit.Style(26, TextAnchor.MiddleCenter, Color.white);
-            cardTitle = UiKit.Style(30, TextAnchor.MiddleCenter, UiKit.Brown);
-            cardText = UiKit.Style(19, TextAnchor.UpperCenter, UiKit.Brown, false, true);
+            cardTitle = UiKit.Style(36, TextAnchor.MiddleCenter, UiKit.Brown);
+            cardText = UiKit.Style(23, TextAnchor.UpperCenter, UiKit.Brown, true, true);
             cardBadge = UiKit.Style(17, TextAnchor.MiddleCenter, Color.white);
             button = UiKit.Style(24, TextAnchor.MiddleCenter, Color.white);
             key = UiKit.Style(18, TextAnchor.MiddleCenter, UiKit.Ink);

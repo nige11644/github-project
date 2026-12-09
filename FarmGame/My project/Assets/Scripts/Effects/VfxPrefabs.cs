@@ -135,6 +135,13 @@ namespace CuteSurvivors
             return lib != null && PlayPrefab(pick(lib), position, Quaternion.identity, scale);
         }
 
+        /// <summary>同 Cfx，但特效朝 direction（喷火这类有方向的特效）。</summary>
+        public static bool CfxDir(System.Func<VfxLibrary, GameObject> pick, Vector3 position, Vector3 direction, float scale = 1f)
+        {
+            var lib = VfxLibrary.Load();
+            return lib != null && PlayPrefab(pick(lib), position, Look(direction), scale);
+        }
+
         /// <summary>估算预制体播完要多久：粒子取「时长 + 最长寿命」，VFX Graph 给 1.5 秒。</summary>
         static float MeasureLength(GameObject prefab)
         {

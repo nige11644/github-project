@@ -73,6 +73,16 @@ namespace CuteSurvivors
         public GameObject cfxFireExplosion;
         [Tooltip("施法时的魔法烟雾")]
         public GameObject cfxMagicPoof;
+        [Tooltip("Boss：砸地的地面冲击")]
+        public GameObject cfxGroundHit;
+        [Tooltip("Boss：爆炸（猛击、狂暴、落点）")]
+        public GameObject cfxExplosion;
+        [Tooltip("Boss：巨龙朝前喷火")]
+        public GameObject cfxFireBreath;
+        [Tooltip("Boss：亡灵召唤时升起的灵魂")]
+        public GameObject cfxSoulsEscape;
+        [Tooltip("Boss：出场时浮现的骷髅头幽影")]
+        public GameObject cfxSkullHead;
 
         [Header("刀光朝向微调（看了预览截图后调）")]
         [Tooltip("Free Slash 刀光在「面朝 +Z」基础上再转多少度")]

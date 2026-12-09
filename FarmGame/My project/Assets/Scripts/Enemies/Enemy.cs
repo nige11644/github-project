@@ -80,8 +80,10 @@ namespace CuteSurvivors
             if (animator != null)
             {
                 animator.cullingMode = AnimatorCullingMode.CullCompletely;
+                // 模型自己带了控制器（Quaternius 怪物、Boss）就用自己的；只有没有的才套骷髅通用控制器。
+                // 以前不管三七二十一都套骷髅的，怪物骨骼对不上，走路、攻击、施法动作全没了。
                 var library = ModelLibrary.Load();
-                if (library != null && library.skeletonController != null)
+                if (animator.runtimeAnimatorController == null && library != null && library.skeletonController != null)
                     animator.runtimeAnimatorController = library.skeletonController;
             }
         }
