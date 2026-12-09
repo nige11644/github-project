@@ -92,6 +92,7 @@ namespace CuteSurvivors
                 ModelLibrary.Spawn(entry, root.transform, scale);
                 var modelEnemy = root.AddComponent<Enemy>();
                 if (elite) modelEnemy.SetTint(Color.Lerp(Color.white, new Color(1f, 0.8f, 0.25f), 0.6f));
+                else if (data.tint != Color.white) modelEnemy.SetTint(data.tint);
                 return modelEnemy;
             }
 
@@ -219,8 +220,8 @@ namespace CuteSurvivors
                 t.position = pos;
                 if (chase != Vector3.zero) t.rotation = Quaternion.LookRotation(chase);
 
-                // 3. 碰到主角就造成伤害（主角自带受伤无敌时间）。
-                if (playerHealth != null && distance < e.Radius + 0.5f)
+                // 3. 碰到主角就造成伤害（主角自带受伤无敌时间）。自爆骷髅不靠碰撞，靠爆炸。
+                if (playerHealth != null && distance < e.Radius + 0.5f && e.Data.behavior != EnemyBehavior.Exploder)
                     playerHealth.TakeDamage(e.ContactDamage);
 
                 // 快贴上时先抬手挥砍，看起来是被砍中的而不是被撞到。
@@ -229,6 +230,37 @@ namespace CuteSurvivors
 
                 e.Tick();
             }
+
+            // 4. 引信烧完的自爆骷髅（在循环外面处理，避免边遍历边删除）。
+            if (exploding.Count > 0)
+            {
+                foreach (var e in exploding) Explode(e, playerPos, playerHealth);
+                exploding.Clear();
+            }
+        }
+
+        readonly List<Enemy> exploding = new List<Enemy>();
+        EnemySpawner spawner;
+
+        void Explode(Enemy e, Vector3 playerPos, PlayerHealth playerHealth)
+        {
+            if (e == null || e.listIndex < 0) return;
+            Vector3 at = e.transform.position;
+            float radius = e.Data.explodeRadius;
+            Color fire = new Color(1f, 0.45f, 0.15f);
+            Vfx.Flash(at + Vector3.up, fire, 9f, 5f, 0.25f);
+            Vfx.ImpactFlash(at, radius, fire, 0.25f);
+            Vfx.Ring(at, fire, 0.3f, radius, 0.3f);
+            Vfx.Burst(at + Vector3.up * 0.5f, fire, 30, 7f, 0.3f, 0.6f, true);
+            Vfx.Smoke(at, 6, new Color(0.25f, 0.22f, 0.22f, 0.6f), 1.4f);
+            Vfx.Scorch(at, radius * 0.8f, new Color(0.08f, 0.05f, 0.04f, 0.6f), 4f);
+            Sfx.Boom();
+            CameraFollow.Shake(0.18f, 0.15f);
+            Vector3 d = playerPos - at;
+            d.y = 0f;
+            if (playerHealth != null && d.magnitude < radius)
+                playerHealth.TakeDamage(e.ContactDamage * e.Data.explodeDamageMultiplier);
+            Kill(e);
         }
 
         /// <summary>按敌人类型算出这一帧想怎么走，顺便处理射击、冲锋。</summary>
@@ -267,6 +299,75 @@ namespace CuteSurvivors
                         e.SetDashing(true);
                     }
                     return chase * e.MoveSpeed;
+                }
+
+                case EnemyBehavior.Charger:
+                {
+                    // 冲锋中
+                    if (now < e.dashUntil) return e.dashDirection * e.MoveSpeed * data.dashSpeedMultiplier;
+                    // 蓄力中：原地不动、一闪一闪，结束时朝主角猛冲
+                    if (e.windupUntil > 0f)
+                    {
+                        if (now < e.windupUntil)
+                        {
+                            if (Mathf.Repeat(now, 0.16f) < dt) e.Blink();
+                            return Vector3.zero;
+                        }
+                        e.windupUntil = 0f;
+                        e.dashDirection = chase;
+                        e.dashUntil = now + data.dashDuration;
+                        e.SetDashing(true);
+                        return chase * e.MoveSpeed * data.dashSpeedMultiplier;
+                    }
+                    e.SetDashing(false);
+                    e.actionTimer -= dt;
+                    if (e.actionTimer <= 0f && distance < 12f && chase != Vector3.zero)
+                    {
+                        e.actionTimer = data.dashInterval;
+                        e.windupUntil = now + 0.55f;
+                        Vfx.Telegraph(pos + chase * 3f, 1.2f, new Color(1f, 0.3f, 0.2f), 0.55f);
+                        return Vector3.zero;
+                    }
+                    return chase * e.MoveSpeed;
+                }
+
+                case EnemyBehavior.Exploder:
+                {
+                    if (e.fuseAt > 0f)
+                    {
+                        // 引信在烧：原地狂闪，烧完就炸
+                        if (Mathf.Repeat(now, 0.1f) < dt) e.Blink();
+                        if (now >= e.fuseAt && !exploding.Contains(e)) exploding.Add(e);
+                        return Vector3.zero;
+                    }
+                    if (distance < 1.9f)
+                    {
+                        e.fuseAt = now + 0.6f;
+                        Vfx.Telegraph(pos, data.explodeRadius, new Color(1f, 0.35f, 0.1f), 0.6f);
+                        return Vector3.zero;
+                    }
+                    return chase * e.MoveSpeed;
+                }
+
+                case EnemyBehavior.Summoner:
+                {
+                    e.actionTimer -= dt;
+                    if (e.actionTimer <= 0f && distance < 15f && data.summon != null)
+                    {
+                        e.actionTimer = data.shootInterval;
+                        e.PlayCast();
+                        Vfx.MagicCircle(pos, 2.2f, new Color(0.7f, 0.35f, 1f), 1.2f);
+                        if (spawner == null) spawner = FindAnyObjectByType<EnemySpawner>();
+                        if (spawner != null && ActiveCount < 400)
+                            for (int k = 0; k < data.summonCount; k++)
+                            {
+                                float a = (k / (float)data.summonCount) * Mathf.PI * 2f + now;
+                                spawner.SpawnAt(data.summon, pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 2.2f, false);
+                            }
+                    }
+                    if (distance > data.preferredDistance) return chase * e.MoveSpeed;
+                    if (distance < data.preferredDistance * 0.7f) return -chase * e.MoveSpeed * 0.7f;
+                    return Vector3.zero;
                 }
 
                 default:

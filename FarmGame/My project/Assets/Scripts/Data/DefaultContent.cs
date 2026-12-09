@@ -125,7 +125,39 @@ namespace CuteSurvivors
                 0.5f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.65f, 0.35f, 0.9f));
             var boss = MakeEnemy("skeleton_king", "骷髅王", EnemyBehavior.Boss, 3000f, 1.5f, 20f, 0,
                 1.3f, PrimitiveType.Sphere, new Vector3(2.6f, 2.6f, 2.6f), new Color(0.35f, 0.2f, 0.45f));
-            db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, boss });
+            // 第二批：同样是 KayKit 四种骷髅骨架，换上没用过的武器和盾牌，配新的行为
+            var archer = MakeEnemy("skeleton_archer", "骷髅弩手", EnemyBehavior.Ranged, 10f, 2f, 5f, 3,
+                0.45f, PrimitiveType.Capsule, new Vector3(0.7f, 0.5f, 0.7f), new Color(0.8f, 0.7f, 0.4f));
+            archer.preferredDistance = 10f;
+            archer.shootInterval = 2.2f;
+            archer.projectileDamage = 7f;
+            archer.projectileSpeed = 12f;
+
+            var guard = MakeEnemy("skeleton_guard", "骷髅盾卫", EnemyBehavior.Chaser, 90f, 1.05f, 10f, 8,
+                0.75f, PrimitiveType.Cube, new Vector3(1.3f, 1.3f, 1.3f), new Color(0.45f, 0.5f, 0.6f));
+            guard.knockbackResistance = 0.85f;
+            guard.tint = new Color(0.75f, 0.85f, 1f);
+
+            var charger = MakeEnemy("skeleton_charger", "骷髅狂战士", EnemyBehavior.Charger, 22f, 2.2f, 9f, 4,
+                0.55f, PrimitiveType.Sphere, new Vector3(1.1f, 1.1f, 1.1f), new Color(0.85f, 0.3f, 0.25f));
+            charger.dashInterval = 4.5f;
+            charger.dashDuration = 0.45f;
+            charger.dashSpeedMultiplier = 4.5f;
+            charger.tint = new Color(1f, 0.75f, 0.7f);
+
+            var bomber = MakeEnemy("skeleton_bomber", "自爆骷髅", EnemyBehavior.Exploder, 8f, 3.3f, 8f, 2,
+                0.4f, PrimitiveType.Sphere, new Vector3(0.8f, 0.8f, 0.8f), new Color(1f, 0.5f, 0.2f));
+            bomber.tint = new Color(1f, 0.6f, 0.45f);
+
+            var necromancer = MakeEnemy("skeleton_necromancer", "骷髅召唤师", EnemyBehavior.Summoner, 35f, 1.6f, 6f, 10,
+                0.55f, PrimitiveType.Cylinder, new Vector3(0.9f, 0.7f, 0.9f), new Color(0.5f, 0.3f, 0.8f));
+            necromancer.preferredDistance = 9f;
+            necromancer.shootInterval = 7f;
+            necromancer.summon = minion;
+            necromancer.summonCount = 4;
+            necromancer.tint = new Color(0.8f, 0.65f, 1f);
+
+            db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, archer, guard, charger, bomber, necromancer, boss });
 
             // ---------- 刷怪时间表（一局 10 分钟） ----------
             var waves = ScriptableObject.CreateInstance<WaveTable>();
@@ -143,6 +175,15 @@ namespace CuteSurvivors
                 Entry(3f, 6f, warrior, 0.3f),
                 Entry(6f, 10f, warrior, 1f),
                 Entry(7f, 10f, skeletonMage, 0.5f),
+                // 第二批兵种：一种一种登场，玩家每隔一两分钟见到新面孔
+                Entry(1.5f, 10f, bomber, 0.25f),
+                Entry(5f, 10f, bomber, 0.5f),
+                Entry(2.5f, 10f, archer, 0.3f),
+                Entry(3.5f, 10f, charger, 0.25f),
+                Entry(5.5f, 10f, guard, 0.2f),
+                Entry(6.5f, 10f, necromancer, 0.08f),
+                Entry(10f, 999f, archer, 0.4f),
+                Entry(10f, 999f, bomber, 0.6f),
             };
             waves.events = new[]
             {
@@ -150,6 +191,9 @@ namespace CuteSurvivors
                 MakeEvent(6f, WaveEventKind.Swarm, rogue, 25),
                 MakeEvent(8f, WaveEventKind.Ring, warrior, 20),
                 MakeEvent(9f, WaveEventKind.Swarm, rogue, 35),
+                MakeEvent(3f, WaveEventKind.Swarm, bomber, 15),
+                MakeEvent(7f, WaveEventKind.Ring, guard, 10),
+                MakeEvent(8.5f, WaveEventKind.Ring, archer, 16),
             };
             waves.eliteEnemy = warrior;
             waves.boss = boss;

@@ -91,6 +91,17 @@ namespace CuteSurvivors.EditorTools
                              "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Small_A.fbx");
                 AddCharacter(library, "skeleton_mage", "Skeletons/Skeleton_Mage.fbx", skeleton, worldScale, 0.95f,
                              "Skeletons/Accessories/Skeleton_Staff.fbx", null);
+                // 第二批兵种：同样四种骨架，换上没用过的武器（弩、大盾、斧头、烟雾弹、法书）
+                AddCharacter(library, "skeleton_archer", "Skeletons/Skeleton_Rogue.fbx", skeleton, worldScale, 0.9f,
+                             "Skeletons/Accessories/Skeleton_Crossbow.fbx", null);
+                AddCharacter(library, "skeleton_guard", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 1.25f,
+                             "Skeletons/Accessories/Skeleton_Blade.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_A.fbx");
+                AddCharacter(library, "skeleton_charger", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 1.05f,
+                             "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Small_B.fbx");
+                AddCharacter(library, "skeleton_bomber", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 0.8f,
+                             "Adventurers/Accessories/smokebomb.fbx", "Adventurers/Accessories/smokebomb.fbx");
+                AddCharacter(library, "skeleton_necromancer", "Skeletons/Skeleton_Mage.fbx", skeleton, worldScale, 1.1f,
+                             "Skeletons/Accessories/Skeleton_Staff.fbx", "Adventurers/Accessories/spellbook_open.fbx");
                 AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 2.3f,
                              "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
 

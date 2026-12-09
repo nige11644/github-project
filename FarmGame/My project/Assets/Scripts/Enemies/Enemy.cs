@@ -28,6 +28,8 @@ namespace CuteSurvivors
         internal float actionTimer;   // 远程：下次射击；Boss：下次冲锋
         internal float dashUntil;
         internal Vector3 dashDirection;
+        internal float windupUntil;   // Charger：蓄力结束时间
+        internal float fuseAt;        // Exploder：自爆时间（0 = 还没点燃）
 
         float flashUntil;
         Renderer[] renderers;
@@ -188,8 +190,14 @@ namespace CuteSurvivors
             Experience = experience;
             Radius = radius;
             knockback = Vector3.zero;
-            actionTimer = data != null && data.behavior == EnemyBehavior.Boss ? data.dashInterval : Random.Range(0.5f, 1.5f);
+            actionTimer = data == null ? 1f
+                : data.behavior == EnemyBehavior.Boss ? data.dashInterval
+                : data.behavior == EnemyBehavior.Charger ? data.dashInterval * Random.Range(0.4f, 0.8f)
+                : data.behavior == EnemyBehavior.Summoner ? data.shootInterval * 0.5f
+                : Random.Range(0.5f, 1.5f);
             dashUntil = 0f;
+            windupUntil = 0f;
+            fuseAt = 0f;
             RestoreTintAfterSlow();
             slowUntil = 0f;
             slowFactor = 1f;
@@ -224,6 +232,7 @@ namespace CuteSurvivors
         public void Push(Vector3 direction, float force)
         {
             float resistance = IsBoss ? 0.05f : IsElite ? 0.3f : 1f;
+            if (Data != null) resistance *= 1f - Data.knockbackResistance;
             direction.y = 0f;
             // force 为负时是往反方向拽（骑士天赋「漩涡」）
             if (Mathf.Abs(force) > 0f && direction.sqrMagnitude > 0.0001f)
@@ -259,6 +268,9 @@ namespace CuteSurvivors
                 RestoreTintAfterSlow();
             }
         }
+
+        /// <summary>闪一下白（自爆骷髅引信、冲锋蓄力时用）。</summary>
+        internal void Blink() => SetFlash(true);
 
         void SetFlash(bool on)
         {

@@ -8,6 +8,9 @@ namespace CuteSurvivors
         Chaser, // 一直追主角
         Ranged, // 保持距离，停下来射魔法弹
         Boss,   // 追主角，隔一段时间冲锋一次
+        Charger,   // 追主角，隔一段时间原地蓄力（红圈预警）再猛冲
+        Exploder,  // 冲向主角，贴近后点燃引信，0.6 秒后自爆
+        Summoner,  // 保持距离，隔一段时间从地里召唤一圈小兵
     }
 
     /// <summary>一种敌人的数据。精英怪在此基础上按 WaveTable 里的倍率加强。</summary>
@@ -38,9 +41,21 @@ namespace CuteSurvivors
         public float projectileDamage = 6f;
         public float projectileSpeed = 7f;
 
-        [Header("冲锋（Boss 才用）")]
+        [Header("冲锋（Boss、Charger 用）")]
         public float dashInterval = 6f;
         public float dashDuration = 0.8f;
         public float dashSpeedMultiplier = 3.5f;
+
+        [Header("其他")]
+        [Tooltip("模型染色（白色 = 不染），用来区分同一套骨架的不同兵种")]
+        public Color tint = Color.white;
+        [Range(0f, 1f), Tooltip("击退抗性：0 正常被击退，1 完全不动（盾卫）")]
+        public float knockbackResistance;
+        [Tooltip("Exploder：自爆半径和伤害倍率（× 接触伤害）")]
+        public float explodeRadius = 2.6f;
+        public float explodeDamageMultiplier = 2f;
+        [Tooltip("Summoner：召唤的小兵和每次数量")]
+        public EnemyData summon;
+        public int summonCount = 3;
     }
 }
