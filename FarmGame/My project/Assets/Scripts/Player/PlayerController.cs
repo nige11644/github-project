@@ -167,8 +167,9 @@ namespace CuteSurvivors
         void ClampToArena()
         {
             Vector3 p = transform.position;
-            float x = Mathf.Clamp(p.x, -arenaHalfSize, arenaHalfSize);
-            float z = Mathf.Clamp(p.z, -arenaHalfSize, arenaHalfSize);
+            float half = GameBootstrap.ArenaHalf;
+            float x = Mathf.Clamp(p.x, -half, half);
+            float z = Mathf.Clamp(p.z, -half, half);
             if (!Mathf.Approximately(x, p.x) || !Mathf.Approximately(z, p.z))
                 Teleport(new Vector3(x, p.y, z));
         }

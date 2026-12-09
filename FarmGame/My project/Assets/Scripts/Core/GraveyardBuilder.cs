@@ -27,7 +27,8 @@ namespace CuteSurvivors
         static float edge;
 
         const float PlazaRadius = 13f;
-        const float RingRadius = 52f;
+        static float RingRadius = 52f;       // 环路半径（按地图大小算）
+        static float density = 1f;           // 地图面积相对原来 200 米地图的倍数，零散物件按它加量
         const float RoadHalfWidth = 2f;
 
         static readonly Color LanternColor = new Color(1f, 0.72f, 0.38f);
@@ -43,6 +44,8 @@ namespace CuteSurvivors
             roads.Clear();
             occupied.Clear();
             edge = groundSize * 0.5f - 2f;
+            RingRadius = edge * 0.53f;
+            density = Mathf.Max(1f, (edge / 98f) * (edge / 98f));
 
             float gateAlong = BuildFence();
             BuildRoads(gateAlong);
@@ -50,7 +53,8 @@ namespace CuteSurvivors
             BuildRoadDetails();
             BuildPlaza();
             BuildDistricts();
-            ScatterLoneGraves(70);
+            ScatterForest();
+            ScatterLoneGraves(Mathf.RoundToInt(70 * density));
             BuildTreeBorder(gateAlong);
 
             StaticBatchingUtility.Combine(root.gameObject);
@@ -191,7 +195,7 @@ namespace CuteSurvivors
 
         static void BuildGround(float groundSize)
         {
-            const int size = 512;
+            const int size = 1024; // 大地图用更大的地面贴图，免得糊
             float half = groundSize * 0.5f;
             float metersPerPixel = groundSize / size;
 
@@ -380,6 +384,18 @@ namespace CuteSurvivors
                 Vector3 outerFocus = axis * outerR;
                 outer[q](outerFocus, Quaternion.LookRotation(-axis), RingRadius + 5f, edge - 13f, from, to);
             }
+
+            // 大地图外圈很宽：再铺一遍外圈主题（换个顺序），避免大片空地
+            if (density > 1.6f)
+            {
+                Shuffle(outer);
+                for (int q = 0; q < 4; q++)
+                {
+                    float from = q * 90f + 8f, to = q * 90f + 82f;
+                    Vector3 axis = Quaternion.Euler(0f, q * 90f + 45f, 0f) * Vector3.forward;
+                    outer[q](axis * (edge - 30f), Quaternion.LookRotation(-axis), RingRadius + 5f, edge - 13f, from, to);
+                }
+            }
         }
 
         /// <summary>
@@ -388,7 +404,7 @@ namespace CuteSurvivors
         /// </summary>
         static void GraveGarden(Vector3 focus, Quaternion facing, float rMin, float rMax, float aFrom, float aTo)
         {
-            int clusters = Random.Range(3, 6);
+            int clusters = Mathf.RoundToInt(Random.Range(3, 6) * Mathf.Sqrt(density));
             for (int k = 0; k < clusters; k++)
             {
                 float radius = Random.Range(3.5f, 6f);
@@ -457,6 +473,33 @@ namespace CuteSurvivors
                 if (Random.value < 0.75f) PutGrave(p, Random.Range(0f, 360f));
                 else Put(Pick("tree_dead_small", "tree_dead_medium", "bone_C", "skull", "candle_melted"), p, Quaternion.identity, Vector3.zero, Random.Range(0f, 360f));
                 Occupy(p, 1f);
+            }
+        }
+
+        /// <summary>
+        /// 森林包（KayKit Forest Nature）的枯树、石头和少量灌木：成小片散在外圈空地上，
+        /// 让大地图不至于空荡荡。只用枯树和灰石头，配合墓地的暗调。
+        /// </summary>
+        static void ScatterForest()
+        {
+            if (Part("Tree_Bare_1_A_Color1") == null && Part("Rock_1_A_Color1") == null) return;
+            int patches = Mathf.RoundToInt(14 * density);
+            for (int k = 0; k < patches; k++)
+            {
+                float radius = Random.Range(3f, 6f);
+                if (!FindSpot(RingRadius * 0.7f, edge - 10f, 0f, 360f, radius, out Vector3 center)) continue;
+                int count = Random.Range(3, 7);
+                for (int i = 0; i < count; i++)
+                {
+                    Vector2 o = Random.insideUnitCircle * radius;
+                    string name = Random.value < 0.45f
+                        ? Pick("Tree_Bare_1_A_Color1", "Tree_Bare_1_B_Color1", "Tree_Bare_1_C_Color1", "Tree_Bare_2_A_Color1", "Tree_Bare_2_B_Color1", "Tree_Bare_2_C_Color1")
+                        : Random.value < 0.75f
+                            ? Pick("Rock_1_A_Color1", "Rock_1_D_Color1", "Rock_1_H_Color1", "Rock_2_A_Color1", "Rock_2_C_Color1", "Rock_3_A_Color1", "Rock_3_E_Color1", "Rock_3_K_Color1")
+                            : Pick("Bush_1_A_Color1", "Bush_2_B_Color1", "Bush_4_C_Color1");
+                    Put(name, center + new Vector3(o.x, 0f, o.y), Quaternion.identity, Vector3.zero, Random.Range(0f, 360f));
+                }
+                Occupy(center, radius);
             }
         }
 

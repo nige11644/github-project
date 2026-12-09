@@ -71,8 +71,9 @@ namespace CuteSurvivors
         void SpawnBoss(Vector3 p)
         {
             bossSpawned = true;
-            p.x = Mathf.Clamp(p.x, -90f, 90f);
-            p.z = Mathf.Clamp(p.z, -90f, 90f);
+            float half = GameBootstrap.ArenaHalf - 5f;
+            p.x = Mathf.Clamp(p.x, -half, half);
+            p.z = Mathf.Clamp(p.z, -half, half);
             EnemyData b = Waves.boss;
             EnemyManager.Instance.Spawn(b, p, b.health, b.moveSpeed, b.contactDamage, b.experience);
             HUD.Toast($"{b.displayName} 出现了！打败它就胜利");
@@ -145,7 +146,7 @@ namespace CuteSurvivors
             {
                 Vector2 d = Random.insideUnitCircle.normalized * Random.Range(min, max);
                 point = player + new Vector3(d.x, 0f, d.y);
-                if (Mathf.Abs(point.x) < 90f && Mathf.Abs(point.z) < 90f) return true;
+                if (Mathf.Abs(point.x) < GameBootstrap.ArenaHalf - 5f && Mathf.Abs(point.z) < GameBootstrap.ArenaHalf - 5f) return true;
             }
             point = Vector3.zero;
             return false;

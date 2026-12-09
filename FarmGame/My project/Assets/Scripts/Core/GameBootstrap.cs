@@ -15,7 +15,11 @@ namespace CuteSurvivors
         public ContentDatabase content;
 
         [Header("地面")]
-        public float groundSize = 200f;
+        public float groundSize = 320f;
+
+        /// <summary>场地的半边长（主角、刷怪、小地图都按它来），地图大小改这里就够了。</summary>
+        public static float ArenaHalf { get; private set; } = 155f;
+        const float MinGroundSize = 320f;
         public int decorationCount = 200;
         public enum MapTheme { Graveyard, Dungeon }
         [Tooltip("地图主题：墓地（需要 KayKit Halloween Bits）或地牢。墓地素材不在时自动用地牢")]
@@ -42,6 +46,10 @@ namespace CuteSurvivors
                 return;
             }
             active = this;
+
+            // 场景里存的旧值可能还是 200，强制放大到新地图尺寸
+            groundSize = Mathf.Max(groundSize, MinGroundSize);
+            ArenaHalf = groundSize * 0.5f - 5f;
 
             library = ModelLibrary.Load();
             CreateGround();

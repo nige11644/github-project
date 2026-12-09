@@ -47,13 +47,13 @@ namespace CuteSurvivors
         public static PoiManager Instance { get; private set; }
 
         [Header("数量")]
-        public int altars = 2;
-        public int camps = 2;
+        public int altars = 3;
+        public int camps = 3;
         public int merchants = 1;
-        public int statues = 1;
-        public int chests = 3;
+        public int statues = 2;
+        public int chests = 5;
         [Tooltip("任意两个地点之间至少隔多远（米）")]
-        public float minSpacing = 30f;
+        public float minSpacing = 45f;
 
         [Header("价格（魂火）")]
         public int chestBasePrice = 10;
@@ -123,12 +123,14 @@ namespace CuteSurvivors
         {
             if (placed) return;
             placed = true;
-            Place(Kind.BossAltar, 1, 30f, 55f, 4.5f);
-            Place(Kind.Merchant, merchants, 24f, 46f, 4f);
-            Place(Kind.Altar, altars, 22f, 80f, 3.5f);
-            Place(Kind.Statue, statues, 35f, 80f, 3f);
-            Place(Kind.Camp, camps, 55f, 85f, 6f);
-            Place(Kind.Chest, chests, 20f, 86f, 2.5f);
+            // 半径按场地大小的比例来：商人和骷髅王祭坛在中圈，营地在外圈，其余散开
+            float a = GameBootstrap.ArenaHalf - 12f;
+            Place(Kind.BossAltar, 1, a * 0.3f, a * 0.5f, 4.5f);
+            Place(Kind.Merchant, merchants, a * 0.22f, a * 0.42f, 4f);
+            Place(Kind.Altar, altars, a * 0.2f, a * 0.9f, 3.5f);
+            Place(Kind.Statue, statues, a * 0.35f, a * 0.9f, 3f);
+            Place(Kind.Camp, camps, a * 0.55f, a * 0.95f, 6f);
+            Place(Kind.Chest, chests, a * 0.15f, a * 0.95f, 2.5f);
         }
 
         void Place(Kind kind, int count, float rMin, float rMax, float radius)
@@ -831,7 +833,7 @@ namespace CuteSurvivors
         /// <summary>右上角小地图：圆角面板、地点圆点（没去过显示「?」）、主角箭头、Boss。</summary>
         void DrawMinimap(GameManager gm)
         {
-            const float worldHalf = 100f;
+            float worldHalf = GameBootstrap.ArenaHalf + 5f;
             float size = MapSize;
             Rect frame = new Rect(UiKit.W - size - 14f, MapTop, size, size);
             UiKit.Panel(frame, UiKit.Plum, 22f);

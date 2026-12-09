@@ -55,7 +55,7 @@ namespace CuteSurvivors
         public static float DistanceFactor(Vector3 position)
         {
             position.y = 0f;
-            return 1f + 0.6f * Mathf.Clamp01((position.magnitude - 20f) / 70f);
+            return 1f + 0.6f * Mathf.Clamp01((position.magnitude - 20f) / (GameBootstrap.ArenaHalf * 0.75f));
         }
     }
 }

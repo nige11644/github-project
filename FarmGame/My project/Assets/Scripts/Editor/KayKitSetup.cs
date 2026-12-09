@@ -142,6 +142,14 @@ namespace CuteSurvivors.EditorTools
                         "tree_pine_orange_large", "tree_pine_orange_medium", "tree_pine_orange_small",
                         "tree_pine_yellow_large", "tree_pine_yellow_medium", "tree_pine_yellow_small")
                     : new List<GameObject>();
+                // 森林包（KayKit Forest Nature）：枯树、石头、灌木，大地图外圈用
+                if (AssetDatabase.IsValidFolder($"{Art}/Forest"))
+                    library.graveyardParts.AddRange(LoadModels("Forest",
+                        "Tree_Bare_1_A_Color1", "Tree_Bare_1_B_Color1", "Tree_Bare_1_C_Color1",
+                        "Tree_Bare_2_A_Color1", "Tree_Bare_2_B_Color1", "Tree_Bare_2_C_Color1",
+                        "Rock_1_A_Color1", "Rock_1_D_Color1", "Rock_1_H_Color1", "Rock_2_A_Color1", "Rock_2_C_Color1",
+                        "Rock_3_A_Color1", "Rock_3_E_Color1", "Rock_3_K_Color1",
+                        "Bush_1_A_Color1", "Bush_2_B_Color1", "Bush_4_C_Color1"));
                 // 地图地点用的中世纪零件（KayKit Medieval Hexagon：市集摊位、帐篷、货箱……），和墓地零件放在一起查找
                 if (AssetDatabase.IsValidFolder($"{Art}/Medieval"))
                     library.graveyardParts.AddRange(LoadModels("Medieval",
@@ -191,7 +199,7 @@ namespace CuteSurvivors.EditorTools
                 }
 
                 // 地牢模型运行时要合并网格（StaticBatching），需要开启读写。
-                if ((path.Contains("/Dungeon/") || path.Contains("/Halloween/")) && !importer.isReadable)
+                if ((path.Contains("/Dungeon/") || path.Contains("/Halloween/") || path.Contains("/Forest/")) && !importer.isReadable)
                 {
                     importer.isReadable = true;
                     changed = true;
