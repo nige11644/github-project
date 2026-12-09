@@ -178,7 +178,7 @@ namespace CuteSurvivors
             var root = new GameObject("Gem").transform;
             root.SetParent(container, false);
 
-            // 魂烛：点着的细蜡烛 / 粗蜡烛 / 骷髅蜡烛（KayKit），火苗上罩一团档位颜色的魂火光，脚下一圈淡光
+            // 魂烛：点着的细蜡烛 / 粗蜡烛 / 骷髅蜡烛（KayKit），不加光圈，只有蜡烛自己的火苗
             var library = ModelLibrary.Load();
             GameObject prefab = library == null ? null : tier == 2 ? library.gemLarge : tier == 1 ? library.gemMedium : library.gemSmall;
             if (prefab != null)
@@ -196,9 +196,6 @@ namespace CuteSurvivors
                 }
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                // 火苗上的魂火光（叠在烛焰上）+ 脚下淡淡一圈
-                Vfx.GlowHalo(root, Color.Lerp(color, Color.white, 0.15f) * 1.3f, size * 2.6f, height - 0.3f);
-                Vfx.GlowHalo(root, color * 0.5f, size * 3f, -0.28f);
                 return root;
             }
 
