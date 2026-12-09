@@ -324,8 +324,13 @@ namespace CuteSurvivors
 
             // 头像压在面板左边
             Rect portrait = new Rect(16, y, 116, 116);
-            UiKit.Circle(portrait, heroColor);
-            UiKit.Text(portrait, UiKit.Glyph(heroName), huge, Color.white, 3f);
+            // 头像：深色圆底 + 英雄真模型的脑袋特写（脑袋可以稍微探出圆框）
+            UiKit.Circle(portrait, Color.Lerp(heroColor, UiKit.Plum, 0.55f));
+            UiKit.Glow(new Rect(portrait.x + 8, portrait.y + 8, portrait.width - 16, portrait.height - 16),
+                       new Color(heroColor.r, heroColor.g, heroColor.b, 0.6f));
+            if (!IconStudio.DrawPortrait(new Rect(portrait.x - 6, portrait.y - 14, portrait.width + 12, portrait.height + 12),
+                                         character != null ? character.id : null))
+                UiKit.Text(portrait, UiKit.Glyph(heroName), huge, Color.white, 3f);
             if (hp != null && ratio <= 0.001f)
                 UiKit.Circle(portrait, new Color(0f, 0f, 0f, 0.6f), false);
         }

@@ -105,6 +105,105 @@ namespace CuteSurvivors
         }
 
         // ------------------------------------------------------------------
+        // 英雄头像：每个英雄一台小相机，对准真模型的脑袋拍（模型会播待机动作）
+        // ------------------------------------------------------------------
+
+        class Portrait
+        {
+            public Camera cam;
+            public RenderTexture rt;
+            public Animator animator;
+            public int lastUse;
+        }
+
+        readonly Dictionary<string, Portrait> portraits = new Dictionary<string, Portrait>();
+        readonly HashSet<string> missingPortraits = new HashSet<string>();
+
+        /// <summary>画英雄的 3D 头像（KayKit 英雄模型的脑袋特写）；没有模型时返回 false。</summary>
+        public static bool DrawPortrait(Rect r, string heroId)
+        {
+            var studio = Get();
+            if (studio == null || string.IsNullOrEmpty(heroId)) return false;
+            var p = studio.PortraitFor(heroId);
+            if (p == null) return false;
+            p.lastUse = Time.frameCount;
+            if (!p.cam.enabled) p.cam.enabled = true;
+            if (Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(r, p.rt, ScaleMode.StretchToFill, true);
+            return true;
+        }
+
+        Portrait PortraitFor(string heroId)
+        {
+            if (portraits.TryGetValue(heroId, out var cached)) return cached;
+            if (missingPortraits.Contains(heroId)) return null;
+
+            var library = ModelLibrary.Load();
+            var entry = library != null ? library.Find("hero_" + heroId) : null;
+            if (entry == null) { missingPortraits.Add(heroId); return null; }
+
+            // 每个头像放在离图标墙很远的地方，互相拍不到
+            Vector3 origin = Origin + new Vector3(30f + portraits.Count * 20f, 0f, 0f);
+            var holder = new GameObject("Portrait_" + heroId).transform;
+            holder.SetParent(transform, false);
+            holder.position = origin;
+            var model = ModelLibrary.Spawn(entry, holder);
+            model.transform.localRotation = Quaternion.Euler(0f, entry.yaw + 180f + 18f, 0f); // 正脸稍微侧一点
+            if (heroId == "ranger") BoomerangModel.EquipHero(model, heroId, library.HeroControllerFor(entry));
+            SetLayer(holder, Layer);
+
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            Bounds b = renderers.Length > 0 ? renderers[0].bounds : new Bounds(origin, Vector3.one);
+            foreach (var r in renderers)
+            {
+                b.Encapsulate(r.bounds);
+                r.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            var animator = model.GetComponentInChildren<Animator>();
+            if (animator != null)
+            {
+                var controller = library.HeroControllerFor(entry);
+                if (controller != null) animator.runtimeAnimatorController = controller;
+                animator.updateMode = AnimatorUpdateMode.UnscaledTime;
+                animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                animator.applyRootMotion = false;
+            }
+
+            // KayKit 是大头卡通比例：脑袋大约占身高的上 40%，中心在顶往下 20% 处
+            float height = Mathf.Max(0.1f, b.size.y);
+            Vector3 head = new Vector3(origin.x, b.max.y - height * 0.22f, origin.z);
+            var camGo = new GameObject("Portrait Camera");
+            camGo.transform.SetParent(transform, false);
+            camGo.transform.position = head + new Vector3(0f, 0f, -6f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.orthographic = true;
+            cam.orthographicSize = height * 0.26f;
+            cam.aspect = 1f;
+            cam.cullingMask = 1 << Layer;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = new Color(0f, 0f, 0f, 0f);
+            cam.nearClipPlane = 1f;
+            cam.farClipPlane = 12f;
+            cam.allowHDR = false;
+            cam.depth = -60;
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = false;
+            data.renderShadows = false;
+            var rt = new RenderTexture(256, 256, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4, name = "Portrait_" + heroId };
+            rt.Create();
+            cam.targetTexture = rt;
+
+            // 头像自己的灯：暖色正面光 + 紫色轮廓光
+            AddLight(head - origin + new Vector3(-2f, 2f, -4f) + (origin - Origin), new Color(1f, 0.92f, 0.8f), 2.4f);
+            AddLight(head - origin + new Vector3(2.5f, 1f, 2f) + (origin - Origin), new Color(0.6f, 0.45f, 1f), 1.8f);
+
+            var p = new Portrait { cam = cam, rt = rt, animator = animator, lastUse = Time.frameCount };
+            portraits[heroId] = p;
+            return p;
+        }
+
+        // ------------------------------------------------------------------
 
         static IconStudio Get()
         {
@@ -184,6 +283,8 @@ namespace CuteSurvivors
         void Update()
         {
             if (failed || cam == null) return;
+            foreach (var p in portraits.Values)
+                if (p.cam.enabled && Time.frameCount - p.lastUse > 2) p.cam.enabled = false;
             if (Time.frameCount - lastUseFrame > 2) { if (cam.enabled) cam.enabled = false; return; }
             var main = Camera.main;
             if (main != null) main.cullingMask &= ~(1 << Layer);
@@ -196,6 +297,7 @@ namespace CuteSurvivors
 
         void OnDestroy()
         {
+            foreach (var p in portraits.Values) if (p.rt != null) p.rt.Release();
             if (rt != null) rt.Release();
         }
 
