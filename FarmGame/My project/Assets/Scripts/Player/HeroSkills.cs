@@ -665,14 +665,27 @@ namespace CuteSurvivors
             float poisonSeconds = Has("g_long") ? 4f : 2f;
             health.GrantGrace(Has("g_vanish") ? 2f : 0.5f);
 
-            // 起点留一团残影烟雾，路径一道刀光
+            // 0.25 秒高速冲过去（不是瞬移），起点留一团烟，路上每隔一小段留一个残影
+            const float dashTime = 0.25f;
             Vfx.Smoke(from, 6, new Color(0.35f, 0.3f, 0.45f, 0.6f), 0.8f);
-            Vfx.Streak(from + Vector3.up * 0.8f, to + Vector3.up * 0.8f, color, 0.5f);
-            Vector3 middle = (from + to) * 0.5f + Vector3.up * 0.8f;
-            if (!Vfx.HeavySlash(middle, forward, distance * 0.5f, true))
-                Vfx.Swing(middle, forward, distance * 0.5f, color, 60f, 0f, 0.08f);
-            controller.TeleportTo(new Vector3(to.x, from.y, to.z));
-            visual?.PlaySkill(PlayerVisual.Dash, 0.3f);
+            controller.Dash(forward, distance, dashTime, playAnimation: false);
+            visual?.PlaySkill(PlayerVisual.Dash, 0.35f);
+            for (int k = 1; k <= 5; k++)
+            {
+                float t = k / 5f;
+                Later(dashTime * t, () =>
+                {
+                    Vector3 p = transform.position;
+                    Vfx.Smoke(p, 1, new Color(0.45f, 0.35f, 0.6f, 0.45f), 0.3f);
+                    Vfx.Burst(p + Vector3.up * 0.8f, color, 2, 1.5f, 0.15f, 0.3f);
+                });
+            }
+            Later(dashTime * 0.5f, () =>
+            {
+                Vector3 middle = (from + to) * 0.5f + Vector3.up * 0.8f;
+                if (!Vfx.HeavySlash(middle, forward, distance * 0.5f, true))
+                    Vfx.Swing(middle, forward, distance * 0.5f, color, 60f, 0f, 0.08f);
+            });
             Sfx.Boom();
 
             // 找出路径（线段）附近的敌人
@@ -692,21 +705,34 @@ namespace CuteSurvivors
                 }
             }
 
+            // 冲到谁身边时谁才挨刀（按它在路线上的位置算时间）
             float damage = Power(35f);
             int scratches = 0;
-            foreach (var e in victims)
+            foreach (var victim in victims)
             {
-                e.TakeDamage(damage, forward, 2f, "穿影步");
-                if (scratches++ < 6) Vfx.Scratch(e.transform.position + Vector3.up * 0.8f, color, 1.4f);
+                var e = victim;
+                Vector3 rel = e.transform.position - from;
+                rel.y = 0f;
+                float when = dashTime * Mathf.Clamp01(Vector3.Dot(rel, forward) / Mathf.Max(0.1f, distance));
+                bool scratch = scratches++ < 6;
+                Later(when, () =>
+                {
+                    if (e == null || !e.IsAlive) return;
+                    e.TakeDamage(damage, forward, 2f, "穿影步");
+                    if (scratch) Vfx.Scratch(e.transform.position + Vector3.up * 0.8f, color, 1.4f);
+                });
             }
-            if (victims.Count > 0) HitStop.Do(0.04f);
-            CameraFollow.Shake(0.12f, 0.12f);
+            Later(dashTime, () =>
+            {
+                if (victims.Count > 0) HitStop.Do(0.04f);
+                CameraFollow.Shake(0.12f, 0.12f);
+            });
 
             // 中毒：每 0.5 秒掉一次血并减速
             Color poison = new Color(0.5f, 0.9f, 0.35f);
             int ticks = Mathf.RoundToInt(poisonSeconds / 0.5f);
             for (int k = 1; k <= ticks; k++)
-                Later(k * 0.5f, () =>
+                Later(dashTime + k * 0.5f, () =>
                 {
                     foreach (var e in victims)
                     {
@@ -718,8 +744,12 @@ namespace CuteSurvivors
                 });
 
             if (Has("g_knives"))
-                for (int d = 0; d < 10; d++)
-                    FireBolt(to + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward, Power(14f), 24f, 12f, 1, color);
+                Later(dashTime, () =>
+                {
+                    for (int d = 0; d < 10; d++)
+                        FireBolt(transform.position + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward,
+                                 Power(14f), 24f, 12f, 1, color);
+                });
         }
 
         /// <summary>影袭：在附近的敌人之间连续闪现，一次斩一刀。</summary>
@@ -729,11 +759,11 @@ namespace CuteSurvivors
             if (enemies == null) return;
             int strikes = Has("g_more") ? 14 : 8;
             float damage = Power(45f) * (Has("g_deadly") ? 1.5f : 1f);
-            health.GrantGrace(strikes * 0.09f + 0.4f);
+            health.GrantGrace(strikes * 0.17f + 0.4f);
             var buffer = new List<Enemy>();
             for (int i = 0; i < strikes; i++)
             {
-                Later(i * 0.09f, () =>
+                Later(i * 0.17f, () => // 每刀间隔 0.17 秒，看得清在敌人间来回闪
                 {
                     buffer.Clear();
                     enemies.Query(transform.position, 14f, buffer);
