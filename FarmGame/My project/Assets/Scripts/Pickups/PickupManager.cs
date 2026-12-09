@@ -90,7 +90,7 @@ namespace CuteSurvivors
             int souls = enemy.IsBoss ? 40 : enemy.IsElite ? 8 : (Random.value < soulChance ? 1 : 0);
             if (souls > 0)
             {
-                souls = Mathf.Max(1, Mathf.RoundToInt(souls * RunWallet.RewardMultiplier));
+                souls = Mathf.Max(1, Mathf.RoundToInt(souls * RunWallet.RewardMultiplier * DayNight.SoulMultiplier));
                 for (int i = 0; i < Mathf.Min(souls, 12); i++)
                 {
                     Vector2 o = Random.insideUnitCircle * (souls > 1 ? 1.2f : 0f);

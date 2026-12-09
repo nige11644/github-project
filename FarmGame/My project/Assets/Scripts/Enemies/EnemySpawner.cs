@@ -34,6 +34,48 @@ namespace CuteSurvivors
             eventFired = new bool[Waves.events.Length];
             nextEliteMinute = Waves.firstEliteMinute;
             bossSpawned = false;
+            EarlyBossBonus = 0f;
+        }
+
+        /// <summary>Boss 是否已经出场（被召唤或到点强制出现）。</summary>
+        public bool BossSpawned => bossSpawned;
+
+        /// <summary>离 Boss 强制出现还有几秒。</summary>
+        public float SecondsUntilBoss
+        {
+            get
+            {
+                var gm = GameManager.Instance;
+                if (Waves == null || gm == null) return 0f;
+                return Mathf.Max(0f, Waves.bossMinute * 60f - gm.ElapsedTime);
+            }
+        }
+
+        /// <summary>在祭坛提前召唤 Boss 带来的胜利金币加成（0 ~ 1.5，越早越高）。</summary>
+        public static float EarlyBossBonus { get; private set; }
+
+        /// <summary>
+        /// 召唤 Boss（骷髅王祭坛用）。在 at 附近从地下钻出来。越早召唤，胜利时金币加成越高。
+        /// 已经出场过就返回 false。
+        /// </summary>
+        public bool SummonBoss(Vector3 at)
+        {
+            var gm = GameManager.Instance;
+            if (bossSpawned || Waves == null || Waves.boss == null || gm == null) return false;
+            float early = Mathf.Clamp01(SecondsUntilBoss / (Waves.bossMinute * 60f));
+            EarlyBossBonus = early * 1.5f;
+            SpawnBoss(at);
+            return true;
+        }
+
+        void SpawnBoss(Vector3 p)
+        {
+            bossSpawned = true;
+            p.x = Mathf.Clamp(p.x, -90f, 90f);
+            p.z = Mathf.Clamp(p.z, -90f, 90f);
+            EnemyData b = Waves.boss;
+            EnemyManager.Instance.Spawn(b, p, b.health, b.moveSpeed, b.contactDamage, b.experience);
+            HUD.Toast($"{b.displayName} 出现了！打败它就胜利");
         }
 
         void Update()
@@ -51,7 +93,7 @@ namespace CuteSurvivors
                 WaveEntry entry = Waves.entries[i];
                 if (entry.enemy == null || minutes < entry.startMinute || minutes >= entry.endMinute) continue;
 
-                accumulators[i] += entry.spawnsPerSecond * dt;
+                accumulators[i] += entry.spawnsPerSecond * dt * DayNight.SpawnMultiplier; // 夜里刷得更快
                 while (accumulators[i] >= 1f)
                 {
                     accumulators[i] -= 1f;
@@ -91,14 +133,8 @@ namespace CuteSurvivors
             // 4. Boss。
             if (!bossSpawned && Waves.boss != null && minutes >= Waves.bossMinute)
             {
-                bossSpawned = true;
-                // Boss 在主角前方不远处从地下钻出来
-                Vector3 p = gm.Player.position + Vector3.forward * 11f;
-                p.x = Mathf.Clamp(p.x, -90f, 90f);
-                p.z = Mathf.Clamp(p.z, -90f, 90f);
-                EnemyData b = Waves.boss;
-                enemies.Spawn(b, p, b.health, b.moveSpeed, b.contactDamage, b.experience);
-                HUD.Toast($"{b.displayName} 出现了！打败它就胜利");
+                // 时间到了还没召唤：Boss 在主角前方不远处强制钻出来
+                SpawnBoss(gm.Player.position + Vector3.forward * 11f);
             }
         }
 

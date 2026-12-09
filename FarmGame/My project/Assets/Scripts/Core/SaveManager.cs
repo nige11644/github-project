@@ -141,7 +141,8 @@ namespace CuteSurvivors
 
             float baseCoins = kills / 10f + minutes * 10f + (victory ? 100f : 0f);
             float itemBonus = PlayerItems.Current != null ? PlayerItems.Current.CoinBonus : 0f; // 金币袋
-            LastRunCoins = Mathf.FloorToInt(baseCoins * (1f + MetaUpgrades.Bonus(MetaStat.Gold) + itemBonus));
+            float earlyBoss = victory ? EnemySpawner.EarlyBossBonus : 0f; // 提前召唤骷髅王并获胜
+            LastRunCoins = Mathf.FloorToInt(baseCoins * (1f + MetaUpgrades.Bonus(MetaStat.Gold) + itemBonus + earlyBoss));
             Data.coins += LastRunCoins;
             Data.totalKills += kills;
             if (victory) Data.wins++;

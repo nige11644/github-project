@@ -175,6 +175,9 @@ namespace CuteSurvivors
                 case UpgradeOption.Kind.Heal:
                     if (health != null) health.Heal(option.healAmount * option.Multiplier);
                     break;
+                case UpgradeOption.Kind.Talent:
+                    if (player != null) player.GetComponent<HeroSkills>()?.AddTalent(option.talent);
+                    break;
             }
         }
 
@@ -208,8 +211,37 @@ namespace CuteSurvivors
         }
 
         /// <summary>按权重不重复地抽出最多 3 个选项；没有可选的就给回血。</summary>
+        /// <summary>正在结算的这次升级是升到第几级。</summary>
+        int ReachingLevel => experience != null ? experience.Level - experience.PendingLevelUps + 1 : 1;
+
+        /// <summary>每升到 5 的倍数级，三选一一个英雄天赋（没有可学的了就照常升级）。</summary>
+        public bool IsTalentLevel => ReachingLevel % 5 == 0 && AvailableTalents().Count > 0;
+
+        List<HeroTalents.Talent> AvailableTalents()
+        {
+            var list = new List<HeroTalents.Talent>();
+            var skills = player != null ? player.GetComponent<HeroSkills>() : null;
+            if (skills == null) return list;
+            foreach (var t in HeroTalents.For(skills.HeroId))
+                if (!skills.Has(t.id)) list.Add(t);
+            return list;
+        }
+
         void Roll()
         {
+            if (IsTalentLevel)
+            {
+                var pool = AvailableTalents();
+                choices.Clear();
+                while (choices.Count < choiceCount && pool.Count > 0)
+                {
+                    int pick = Random.Range(0, pool.Count);
+                    choices.Add(new UpgradeOption { kind = UpgradeOption.Kind.Talent, talent = pool[pick], rarity = UpgradeOption.Rarity.Epic });
+                    pool.RemoveAt(pick);
+                }
+                return;
+            }
+
             BuildCandidates();
             choices.Clear();
 

@@ -15,7 +15,7 @@ namespace CuteSurvivors
     /// </summary>
     public class PoiManager : MonoBehaviour
     {
-        public enum Kind { Altar, Camp, Merchant, Statue, Chest }
+        public enum Kind { Altar, Camp, Merchant, Statue, Chest, BossAltar }
 
         class Poi
         {
@@ -83,12 +83,13 @@ namespace CuteSurvivors
             { Kind.Merchant, new Color(0.45f, 1f, 0.55f) },
             { Kind.Statue, new Color(0.75f, 0.4f, 1f) },
             { Kind.Chest, new Color(1f, 0.92f, 0.4f) },
+            { Kind.BossAltar, new Color(1f, 0.22f, 0.28f) },
         };
 
         static readonly Dictionary<Kind, string> Names = new Dictionary<Kind, string>
         {
             { Kind.Altar, "祭坛" }, { Kind.Camp, "精英营地" }, { Kind.Merchant, "骷髅商人" },
-            { Kind.Statue, "诅咒雕像" }, { Kind.Chest, "魂火宝箱" },
+            { Kind.Statue, "诅咒雕像" }, { Kind.Chest, "魂火宝箱" }, { Kind.BossAltar, "骷髅王祭坛" },
         };
 
         int NextChestPrice => chestBasePrice + chestPriceStep * chestsOpened;
@@ -122,6 +123,7 @@ namespace CuteSurvivors
         {
             if (placed) return;
             placed = true;
+            Place(Kind.BossAltar, 1, 30f, 55f, 4.5f);
             Place(Kind.Merchant, merchants, 24f, 46f, 4f);
             Place(Kind.Altar, altars, 22f, 80f, 3.5f);
             Place(Kind.Statue, statues, 35f, 80f, 3f);
@@ -134,7 +136,8 @@ namespace CuteSurvivors
             for (int i = 0; i < count; i++)
             {
                 if (!FindSpot(rMin, rMax, radius + 1.5f, out Vector3 p)) continue;
-                var poi = new Poi { kind = kind, position = p, radius = radius };
+                // 骷髅王祭坛一开始就标在小地图上，让玩家知道可以提前召唤
+                var poi = new Poi { kind = kind, position = p, radius = radius, discovered = kind == Kind.BossAltar };
                 BuildVisual(poi);
                 pois.Add(poi);
             }
@@ -234,6 +237,18 @@ namespace CuteSurvivors
                     poi.fx.Add(Vfx.CreateBubbles(poi.root, new Color(0.75f, 0.4f, 1f), poi.radius * 0.8f).gameObject);
                     break;
                 }
+                case Kind.BossAltar:
+                    // 墓地包的地下墓室，门口两根挂头骨的木桩、一圈蜡烛和骨头，上面一团红光
+                    Model(library, poi.root, new Vector3(0f, 0f, 1.2f), 180f, 1.1f, "crypt", "shrine_candles");
+                    Model(library, poi.root, new Vector3(-2.6f, 0f, -1.4f), 0f, 1.2f, "post_skull", "skull");
+                    Model(library, poi.root, new Vector3(2.6f, 0f, -1.4f), 0f, 1.2f, "post_skull", "skull");
+                    Model(library, poi.root, new Vector3(-1.5f, 0f, -2.8f), 0f, 1f, "candle_triple", "candle");
+                    Model(library, poi.root, new Vector3(1.5f, 0f, -2.8f), 0f, 1f, "candle_triple", "candle");
+                    Model(library, poi.root, new Vector3(0.6f, 0f, -3.3f), 70f, 1f, "ribcage", "bone_A");
+                    Model(library, poi.root, new Vector3(-0.8f, 0f, -3.5f), 20f, 1f, "bone_B", "bone_A");
+                    poi.fx.Add(Vfx.CreateGlowOrb(poi.root, new Vector3(0f, 4.2f, 0f), 2.6f, new Color(1f, 0.2f, 0.25f, 0.55f)));
+                    poi.fx.Add(Vfx.CreateMagicCircle(poi.root, poi.radius * 0.95f, new Color(1f, 0.2f, 0.25f, 0.75f)));
+                    break;
                 case Kind.Chest:
                     if (library != null && library.chest != null)
                     {
@@ -340,6 +355,11 @@ namespace CuteSurvivors
                     poi.light.intensity = poi.used ? 0.4f : 1.6f + Mathf.Sin(Time.time * 2.5f + poi.position.x) * 0.5f;
 
                 if (poi.kind == Kind.Camp) { UpdateCamp(poi, distance); continue; }
+                if (poi.kind == Kind.BossAltar && !poi.used && bossSpawnedCheck())
+                {
+                    poi.used = true; // 到点骷髅王自己出来了，祭坛熄灭
+                    Tint(poi, new Color(0.5f, 0.3f, 0.3f, 0.4f));
+                }
                 if (poi.used) continue;
 
                 bool inside = distance < poi.radius;
@@ -372,8 +392,16 @@ namespace CuteSurvivors
             }
         }
 
+        EnemySpawner spawnerCache;
+
+        bool bossSpawnedCheck()
+        {
+            if (spawnerCache == null) spawnerCache = FindAnyObjectByType<EnemySpawner>();
+            return spawnerCache != null && spawnerCache.BossSpawned;
+        }
+
         static float HoldTime(Kind kind) =>
-            kind == Kind.Merchant ? 0.6f : kind == Kind.Chest ? 1f : 2f;
+            kind == Kind.Merchant ? 0.6f : kind == Kind.Chest ? 1f : kind == Kind.BossAltar ? 3f : 2f;
 
         void UpdateCamp(Poi poi, float distance)
         {
@@ -472,6 +500,25 @@ namespace CuteSurvivors
                     HUD.Toast($"诅咒加深（{RunWallet.Curse} 层）：敌人更强，经验和魂火更多");
                     Tint(poi, new Color(0.5f, 0.3f, 0.6f, 0.4f));
                     break;
+
+                case Kind.BossAltar:
+                {
+                    var spawner = FindAnyObjectByType<EnemySpawner>();
+                    poi.used = true;
+                    Tint(poi, new Color(0.5f, 0.3f, 0.3f, 0.4f));
+                    if (spawner == null || !spawner.SummonBoss(poi.position + (gm.Player.position - poi.position).normalized * 2f))
+                    {
+                        HUD.Toast("骷髅王已经出现了");
+                        break;
+                    }
+                    Vfx.Ring(poi.position, Colors[Kind.BossAltar], 0.5f, 12f, 0.8f);
+                    Vfx.Flash(poi.position + Vector3.up * 3f, Colors[Kind.BossAltar], 16f, 6f, 0.5f);
+                    CameraFollow.Shake(0.4f, 0.5f);
+                    Sfx.Ultimate();
+                    int bonus = Mathf.RoundToInt(EnemySpawner.EarlyBossBonus * 100f);
+                    HUD.Toast(bonus > 0 ? $"你召唤了骷髅王！打败它胜利金币 +{bonus}%" : "你召唤了骷髅王！");
+                    break;
+                }
 
                 case Kind.Chest:
                     int price = NextChestPrice;
@@ -596,6 +643,7 @@ namespace CuteSurvivors
             foreach (var poi in pois)
             {
                 poi.used = poi.discovered = poi.needExit = poi.campTriggered = false;
+                if (poi.kind == Kind.BossAltar) poi.discovered = true;
                 poi.progress = 0f;
                 poi.campEnemies.Clear();
                 Color c = Colors[poi.kind];
@@ -674,6 +722,14 @@ namespace CuteSurvivors
                 case Kind.Camp: return poi.campTriggered ? $"剩余敌人 {poi.campEnemies.Count}" : "靠近会惊动精英，清空有奖励";
                 case Kind.Merchant: return "站上去打开商店";
                 case Kind.Statue: return "站上去 2 秒：敌人变强，奖励变多";
+                case Kind.BossAltar:
+                {
+                    var spawner = FindAnyObjectByType<EnemySpawner>();
+                    if (spawner != null && spawner.BossSpawned) return "骷髅王已经出现了";
+                    int early = spawner != null && spawner.Waves != null
+                        ? Mathf.RoundToInt(Mathf.Clamp01(spawner.SecondsUntilBoss / (spawner.Waves.bossMinute * 60f)) * 150f) : 0;
+                    return $"站上去 3 秒召唤骷髅王：现在召唤胜利金币 +{early}%";
+                }
                 default: return $"站上去 1 秒打开：魂火 {NextChestPrice}";
             }
         }

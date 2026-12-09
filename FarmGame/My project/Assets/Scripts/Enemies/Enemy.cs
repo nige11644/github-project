@@ -225,7 +225,8 @@ namespace CuteSurvivors
         {
             float resistance = IsBoss ? 0.05f : IsElite ? 0.3f : 1f;
             direction.y = 0f;
-            if (force > 0f && direction.sqrMagnitude > 0.0001f)
+            // force 为负时是往反方向拽（骑士天赋「漩涡」）
+            if (Mathf.Abs(force) > 0f && direction.sqrMagnitude > 0.0001f)
                 knockback += direction.normalized * force * resistance;
         }
 

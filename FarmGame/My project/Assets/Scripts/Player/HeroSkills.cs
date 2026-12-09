@@ -48,6 +48,23 @@ namespace CuteSurvivors
         Transform effects;
         float buffUntil, nextBuffSpark;
         BladeStorm storm;
+        readonly List<HeroTalents.Talent> talents = new List<HeroTalents.Talent>();
+
+        /// <summary>已经学会的天赋（HUD 显示用）。</summary>
+        public IReadOnlyList<HeroTalents.Talent> Talents => talents;
+
+        public bool Has(string talentId)
+        {
+            foreach (var t in talents) if (t.id == talentId) return true;
+            return false;
+        }
+
+        public void AddTalent(HeroTalents.Talent talent)
+        {
+            if (talent == null || Has(talent.id)) return;
+            talents.Add(talent);
+            HUD.Toast($"学会天赋：{talent.name}");
+        }
         readonly Stack<Transform> idleBoomerangs = new Stack<Transform>();
 
         delegate void Action();
@@ -72,7 +89,7 @@ namespace CuteSurvivors
         /// <summary>千刃回旋：几把大回旋镖绕主角转。</summary>
         class BladeStorm
         {
-            public float startedAt, endsAt, angle, damage;
+            public float startedAt, endsAt, angle, damage, maxRadius;
             public Transform[] blades;
             public float[] nextHit;
         }
@@ -136,6 +153,7 @@ namespace CuteSurvivors
             stats.TempDamageBonus = 0f;
             pending.Clear();
             EndStorm();
+            talents.Clear();
             foreach (var b in bolts) ReleaseBolt(b);
             bolts.Clear();
         }
@@ -188,6 +206,7 @@ namespace CuteSurvivors
             SkillInfo info = Skill(HeroId);
             currentSource = info.name;
             float cooldown = info.cooldown * (stats != null ? stats.CooldownMultiplier : 1f);
+            if (Has("k_cd") || Has("m_cd") || Has("r_cd")) cooldown *= 0.7f;
             skillCooldownLeft = skillCooldownTotal = cooldown;
             Sfx.Skill();
 
@@ -223,9 +242,16 @@ namespace CuteSurvivors
         /// </summary>
         void Whirlwind(Color color)
         {
-            const int turns = 3;
+            int turns = Has("k_spin4") ? 4 : 3;
             const float perTurn = 0.18f;
+            float radius = Has("k_wide") ? 3.8f * 1.35f : 3.8f;
             health.GrantGrace(turns * perTurn + 0.1f);
+            if (Has("k_vortex"))
+            {
+                // 漩涡：把周围的敌人往身边拽（负的击退）
+                DamageArea(transform.position, 8f, Power(5f), -9f, source: "旋风斩");
+                Vfx.Ring(Center(), color, 8f, 1f, 0.3f);
+            }
             visual?.ForceAttack(PlayerVisual.Slash);
             visual?.SpinModel(turns, turns * perTurn, whirlwindCounterClockwise);
 
@@ -237,10 +263,15 @@ namespace CuteSurvivors
                 Later(i * perTurn, () =>
                 {
                     Vector3 center = Center();
-                    Vfx.Swing(center + Vector3.up * 0.2f, startDir, 3.8f, color, 360f, 6f, perTurn,
+                    Vfx.Swing(center + Vector3.up * 0.2f, startDir, radius, color, 360f, 6f, perTurn,
                               whirlwindCounterClockwise);
-                    int count = DamageArea(transform.position, 3.8f, Power(22f), 6f, source: "旋风斩");
+                    int count = DamageArea(transform.position, radius, Power(22f), 6f, source: "旋风斩");
                     if (count > 0) HitStop.Do(0.04f);
+                    if (count > 0 && Has("k_lifesteal")) health.Heal(count);
+                    if (Has("k_wave"))
+                        for (int d = 0; d < 8; d++)
+                            FireBolt(center, Quaternion.Euler(0f, d * 45f + spin * 22f, 0f) * Vector3.forward,
+                                     Power(14f), 22f, 10f, 2, color);
                     CameraFollow.Shake(0.12f, 0.1f);
                 });
             }
@@ -273,8 +304,20 @@ namespace CuteSurvivors
                 CameraFollow.Shake(0.5f, 0.35f);
                 HitStop.Do(0.12f);
                 Sfx.Boom();
-                buffUntil = Time.time + 6f;
+                buffUntil = Time.time + (Has("k_holy") ? 12f : 6f);
                 stats.TempDamageBonus = 0.5f;
+                if (Has("k_holy")) health.GrantGrace(2f);
+                if (Has("k_aftershock"))
+                {
+                    Later(0.8f, () =>
+                    {
+                        Vfx.Ring(at, color, 0.5f, 9f, 0.45f);
+                        Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 12, 5f);
+                        DamageArea(at, 9f, Power(72f), 10f, source: "圣盾冲击");
+                        CameraFollow.Shake(0.35f, 0.25f);
+                        Sfx.Boom();
+                    });
+                }
             });
         }
 
@@ -306,7 +349,9 @@ namespace CuteSurvivors
             Vector3 at = transform.position;
             at.y = 0f;
             var alreadyHit = new HashSet<Enemy>();
-            float[] radii = { 2.2f, 4.1f, 6f };
+            float[] radii = Has("m_wave4") ? new[] { 2.2f, 4.1f, 6f, 8f } : new[] { 2.2f, 4.1f, 6f };
+            float slow = Has("m_deepfreeze") ? 0.8f : 0.45f, slowSeconds = Has("m_deepfreeze") ? 5f : 3f;
+            if (Has("m_barrier")) health.GrantGrace(2f);
             Color ice = new Color(0.72f, 0.9f, 1f);
             Vfx.Flash(at + Vector3.up * 1.5f, color, 9f, 3f, 0.25f);
             Vfx.MagicCircle(at, 2.8f, color, 0.9f);
@@ -330,7 +375,11 @@ namespace CuteSurvivors
                     }
                     Vfx.Ring(at, color, inner, r + 0.3f, 0.3f);
                     Vfx.Burst(at + Vector3.up * 0.4f, color, 14 + wave * 8, 4f + wave * 2f, 0.22f, 0.5f);
-                    int hit = DamageArea(at, r, Power(30f), 4f, slow: 0.45f, slowSeconds: 3f, exclude: alreadyHit, source: "冰霜新星");
+                    int hit = DamageArea(at, r, Power(30f), 4f, slow: slow, slowSeconds: slowSeconds, exclude: alreadyHit, source: "冰霜新星");
+                    if (wave == radii.Length - 1 && Has("m_shards"))
+                        for (int d = 0; d < 12; d++)
+                            FireBolt(at + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 30f, 0f) * Vector3.forward,
+                                     Power(18f), 20f, 12f, 2, ice);
                     if (hit > 0 && wave == 0) HitStop.Do(0.05f);
                     CameraFollow.Shake(0.08f + wave * 0.05f, 0.1f);
                 });
@@ -342,9 +391,10 @@ namespace CuteSurvivors
             visual?.PlaySkill(PlayerVisual.Summon, 1f);
             Vfx.MagicCircle(transform.position, 2.5f, color, 3f);
             var targets = new List<Enemy>();
-            for (int i = 0; i < 14; i++)
+            int meteors = Has("m_more") ? 22 : 14;
+            for (int i = 0; i < meteors; i++)
             {
-                float delay = 0.1f + i * 0.2f;
+                float delay = 0.1f + i * (2.8f / meteors);
                 Later(delay, () =>
                 {
                     Vector3 target = PickMeteorTarget(targets);
@@ -378,7 +428,8 @@ namespace CuteSurvivors
         void LaunchMeteor(Vector3 target, Color color)
         {
             const float fall = 0.6f;
-            const float radius = 3.4f;
+            float radius = Has("m_big") ? 3.4f * 1.4f : 3.4f;
+            float damage = Power(85f) * (Has("m_big") ? 1.3f : 1f);
             Vfx.Telegraph(target, radius, new Color(1f, 0.35f, 0.15f), fall);
 
             Transform view = GetBoltView(color, 1.1f);
@@ -408,7 +459,14 @@ namespace CuteSurvivors
                 Vfx.ImpactFlash(target, radius, color);
                 Vfx.Smoke(target, 5, new Color(0.25f, 0.22f, 0.22f, 0.6f), 1.2f);
                 Vfx.Scorch(target, radius * 0.85f, new Color(0.08f, 0.05f, 0.04f, 0.7f), 4f);
-                DamageArea(target, radius, Power(85f), 9f, source: "陨石雨");
+                DamageArea(target, radius, damage, 9f, source: "陨石雨");
+                if (Has("m_embers"))
+                    for (int k = 1; k <= 6; k++)
+                        Later(k * 0.5f, () =>
+                        {
+                            Vfx.Burst(target + Vector3.up * 0.2f, new Color(1f, 0.45f, 0.1f), 6, 2.5f, 0.25f, 0.5f, true);
+                            DamageArea(target, radius * 0.8f, Power(8f), 0f, source: "陨石雨");
+                        });
                 CameraFollow.Shake(0.22f, 0.15f);
                 HitStop.Do(0.03f);
                 Sfx.Boom();
@@ -419,8 +477,11 @@ namespace CuteSurvivors
         // ---------------- 游侠 ----------------
 
         /// <summary>回旋连环：后跳，扇形扔出一圈回旋镖，飞到头再飞回来。</summary>
-        void Volley(Color color)
+        void Volley(Color color) => Volley(color, false);
+
+        void Volley(Color color, bool second)
         {
+            if (!second && Has("r_double")) Later(0.3f, () => Volley(color, true));
             Vector3 forward = controller.FacingDirection;
             controller.Dash(-forward, 4f, 0.16f, playAnimation: false);
             health.GrantGrace(0.3f);
@@ -428,11 +489,15 @@ namespace CuteSurvivors
             visual?.PlayAttack(PlayerVisual.Throw);
             Later(0.08f, () =>
             {
-                const int count = 6;
+                bool ring = Has("r_ring");
+                int count = ring ? 10 : 6;
+                float range = Has("r_far") ? 9f * 1.6f : 9f;
+                float damage = Power(20f) * (Has("r_heavy") ? 1.5f : 1f);
+                float size = Has("r_heavy") ? 1.6f : 1.1f;
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = -55f + 110f * i / (count - 1);
-                    FireBoomerang(Center(), Quaternion.Euler(0f, angle, 0f) * forward, Power(20f), 18f, 9f, color);
+                    float angle = ring ? i * 360f / count : -55f + 110f * i / (count - 1);
+                    FireBoomerang(Center(), Quaternion.Euler(0f, angle, 0f) * forward, damage, 18f, range, color, size);
                 }
             });
         }
@@ -444,11 +509,12 @@ namespace CuteSurvivors
             visual?.PlaySkill(PlayerVisual.Spin, 0.5f);
             Vfx.Ring(Center(), color, 1f, 6.5f, 0.5f);
             CameraFollow.Shake(0.15f, 0.12f);
-            const int count = 4;
+            int count = Has("r_more") ? 7 : 4;
             storm = new BladeStorm
             {
                 startedAt = Time.time,
-                endsAt = Time.time + 5f,
+                endsAt = Time.time + (Has("r_long") ? 8f : 5f),
+                maxRadius = Has("r_wide") ? 9f : 6f,
                 damage = Power(22f),
                 blades = new Transform[count],
                 nextHit = new float[count],
@@ -463,7 +529,7 @@ namespace CuteSurvivors
             if (now >= storm.endsAt) { EndStorm(); return; }
 
             float age = now - storm.startedAt;
-            float radius = Mathf.Lerp(2f, 6f, Mathf.Clamp01(age / 1.5f)) + Mathf.Sin(age * 3f) * 0.4f;
+            float radius = Mathf.Lerp(2f, storm.maxRadius, Mathf.Clamp01(age / 1.5f)) + Mathf.Sin(age * 3f) * 0.4f;
             storm.angle += 320f * Time.deltaTime;
             Vector3 center = Center();
             for (int i = 0; i < storm.blades.Length; i++)
@@ -509,12 +575,12 @@ namespace CuteSurvivors
             bolts.Add(bolt);
         }
 
-        void FireBoomerang(Vector3 from, Vector3 direction, float damage, float speed, float range, Color color)
+        void FireBoomerang(Vector3 from, Vector3 direction, float damage, float speed, float range, Color color, float size = 1.1f)
         {
             direction.y = 0f;
             var bolt = new Bolt
             {
-                view = GetBoomerangView(color, 1.1f),
+                view = GetBoomerangView(color, size),
                 position = from,
                 direction = direction.normalized,
                 speed = speed,

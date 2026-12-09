@@ -115,7 +115,16 @@ namespace CuteSurvivors
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
             Rect pill = new Rect(W / 2f - 92, 50, 184, 60);
-            UiKit.Panel(pill, UiKit.Plum, 22f);
+            UiKit.Panel(pill, Color.Lerp(UiKit.Plum, new Color(0.4f, 0.12f, 0.16f), DayNight.NightAmount), 22f);
+
+            // 计时牌下面挂一块小牌子：白天/夜晚还剩多久（夜里牌子发红，挂个头骨）
+            int left = Mathf.CeilToInt(DayNight.PhaseLeft);
+            Rect phase = new Rect(W / 2f - 80, pill.yMax + 4, 160, 34);
+            UiKit.Panel(phase, DayNight.IsNight ? new Color(0.55f, 0.12f, 0.15f) : UiKit.PlumLight, 12f, true, 4f);
+            IconStudio.Draw(new Rect(phase.x - 20, phase.y - 12, 54, 54), DayNight.IsNight ? "skull" : "candle");
+            UiKit.Text(new Rect(phase.x + 26, phase.y, phase.width - 30, phase.height),
+                       DayNight.IsNight ? $"夜晚 {left / 60}:{left % 60:00}" : $"入夜 {left / 60}:{left % 60:00}",
+                       normalCenter, DayNight.IsNight ? new Color(1f, 0.7f, 0.7f) : new Color(1f, 0.92f, 0.75f), 2f);
             UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.9f, 0.75f), 3f);
         }
 
@@ -125,7 +134,7 @@ namespace CuteSurvivors
             if (boss == null || !boss.IsAlive) return;
 
             float width = Mathf.Min(680f, W * 0.45f);
-            Rect bar = new Rect((W - width) / 2f, 126, width, 34);
+            Rect bar = new Rect((W - width) / 2f, 160, width, 34);
             UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth), new Color(0.78f, 0.32f, 0.95f));
             // 两边的骷髅角标
             UiKit.Circle(new Rect(bar.x - 26, bar.y - 9, 52, 52), new Color(0.85f, 0.82f, 0.78f));
@@ -189,6 +198,24 @@ namespace CuteSurvivors
                         tooltip = $"{item.name}  ×{items.Stacks(item)}\n每层：{item.perStack}";
                     x += 44f;
                     if (++col % 8 == 0) { x = x0; y += 44f; }
+                }
+            }
+
+            // 天赋：金框小格
+            var skills = GameManager.Instance != null && GameManager.Instance.Player != null
+                ? GameManager.Instance.Player.GetComponent<HeroSkills>() : null;
+            if (skills != null && skills.Talents.Count > 0)
+            {
+                y += 50f;
+                x = x0;
+                foreach (var t in skills.Talents)
+                {
+                    Rect r = new Rect(x, y, 40, 40);
+                    UiKit.Panel(r, UpgradeOption.TalentColor, 10f, true, 3f);
+                    if (!IconStudio.Draw(new Rect(r.x - 2, r.y - 4, 44, 44), t.iconId))
+                        UiKit.Text(r, UiKit.Glyph(t.name), glyph, UiKit.Ink, 0f);
+                    if (r.Contains(Event.current.mousePosition)) tooltip = $"天赋：{t.name}\n{t.description}";
+                    x += 44f;
                 }
             }
         }
@@ -408,12 +435,15 @@ namespace CuteSurvivors
             UiKit.BeginPop(ribbon.center, titlePop);
             UiKit.Panel(ribbon, UiKit.Plum, 26f);
             UiKit.CornerDecor(ribbon, 1, 72f);
-            UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), "等级提升！", huge, UiKit.Pumpkin, 3f);
+            bool talent = um.Choices.Count > 0 && um.Choices[0].kind == UpgradeOption.Kind.Talent;
+            UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), talent ? "选择天赋！" : "等级提升！", huge,
+                       talent ? UpgradeOption.TalentColor : UiKit.Pumpkin, 3f);
             UiKit.PumpkinIcon(new Rect(ribbon.x - 46, ribbon.y - 8, 84, 84), 0.8f);
             UiKit.PumpkinIcon(new Rect(ribbon.xMax - 38, ribbon.y - 8, 84, 84), 0.8f);
             UiKit.EndPop();
             if (exp != null)
-                UiKit.Text(new Rect(0, ribbon.yMax + 10, W, 30), $"Lv {exp.Level}   选择一项强化", normalCenter,
+                UiKit.Text(new Rect(0, ribbon.yMax + 10, W, 30),
+                           talent ? $"Lv {exp.Level}   天赋会改变技能和大招的打法" : $"Lv {exp.Level}   选择一项强化", normalCenter,
                            new Color(1f, 1f, 1f, 0.85f), 2f);
 
             var choices = um.Choices;
@@ -504,7 +534,7 @@ namespace CuteSurvivors
                     title = o.Title,
                     body = o.Description,
                     key = (i + 1).ToString(),
-                    shiny = o.rarity == UpgradeOption.Rarity.Legendary
+                    shiny = o.rarity == UpgradeOption.Rarity.Legendary || o.kind == UpgradeOption.Kind.Talent
                 });
             }
             return levelUpSpecs;

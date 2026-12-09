@@ -36,6 +36,7 @@ namespace CuteSurvivors
             if (option == null) return null;
             if (option.weapon != null) return option.weapon.id;
             if (option.passive != null) return option.passive.id;
+            if (option.talent != null) return option.talent.iconId;
             return option.kind == UpgradeOption.Kind.Heal ? "heal" : null;
         }
 

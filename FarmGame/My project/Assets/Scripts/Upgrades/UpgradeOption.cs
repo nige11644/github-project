@@ -5,7 +5,7 @@ namespace CuteSurvivors
     /// <summary>三选一里的一张卡片。</summary>
     public class UpgradeOption
     {
-        public enum Kind { NewWeapon, WeaponLevel, NewPassive, PassiveLevel, Heal }
+        public enum Kind { NewWeapon, WeaponLevel, NewPassive, PassiveLevel, Heal, Talent }
 
         /// <summary>稀有度：0 普通、1 稀有、2 史诗、3 传说。</summary>
         public enum Rarity { Common, Rare, Epic, Legendary }
@@ -16,6 +16,7 @@ namespace CuteSurvivors
         public int fromLevel;
         public WeaponData weapon;
         public PassiveData passive;
+        public HeroTalents.Talent talent;
         /// <summary>选了以后变成第几级。</summary>
         public int toLevel;
         public float healAmount;
@@ -31,8 +32,9 @@ namespace CuteSurvivors
             new Color(1f, 0.55f, 0.12f),     // 传说：南瓜橙
         };
 
-        public string RarityName => RarityNames[(int)rarity];
-        public Color RarityColor => RarityColors[(int)rarity];
+        public static readonly Color TalentColor = new Color(1f, 0.78f, 0.3f);
+        public string RarityName => kind == Kind.Talent ? "天赋" : RarityNames[(int)rarity];
+        public Color RarityColor => kind == Kind.Talent ? TalentColor : RarityColors[(int)rarity];
 
         /// <summary>被动和回血的效果倍率。</summary>
         public float Multiplier
@@ -65,6 +67,7 @@ namespace CuteSurvivors
                     case Kind.WeaponLevel: return weapon.displayName;
                     case Kind.NewPassive:
                     case Kind.PassiveLevel: return passive.displayName;
+                    case Kind.Talent: return talent.name;
                     default: return "鸡腿";
                 }
             }
@@ -76,6 +79,7 @@ namespace CuteSurvivors
             get
             {
                 if (kind == Kind.Heal) return "";
+                if (kind == Kind.Talent) return "天赋";
                 string text = IsNew ? (toLevel > 1 ? $"新！直接 Lv {toLevel}" : "新！") : $"Lv {fromLevel} → {toLevel}";
                 if (weapon != null && weapon.IsExclusive) text += "  专属";
                 return text;
@@ -93,6 +97,7 @@ namespace CuteSurvivors
                     case Kind.WeaponLevel: text = weapon.GetLevel(toLevel).upgradeText; break;
                     case Kind.NewPassive:
                     case Kind.PassiveLevel: text = passive.description; break;
+                    case Kind.Talent: return talent.description;
                     default: return $"回复 {healAmount * Multiplier:0} 生命";
                 }
                 return text + RarityBonusText;
@@ -120,6 +125,7 @@ namespace CuteSurvivors
             {
                 if (weapon != null) return weapon.color;
                 if (passive != null) return passive.color;
+                if (talent != null) return TalentColor;
                 return new Color(1f, 0.6f, 0.4f);
             }
         }

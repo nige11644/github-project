@@ -169,6 +169,7 @@ namespace CuteSurvivors
             managers.AddComponent<Sfx>();
             managers.AddComponent<MainMenu>();
             managers.AddComponent<PoiManager>();
+            managers.AddComponent<DayNight>();
 
             // 初始武器在主菜单选好角色后由 UpgradeManager 发放。
             managers.AddComponent<UpgradeManager>().Setup(player.gameObject, db);
