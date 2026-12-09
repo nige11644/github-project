@@ -88,19 +88,16 @@ namespace CuteSurvivors
             // 标题：大号描边字，轻轻上下浮动
             float bob = Mathf.Sin(Time.unscaledTime * 1.6f) * 4f;
             UiKit.BeginPop(new Vector2(W / 2f, 80), UiKit.EaseOutBack((Time.unscaledTime - openedAt) / 0.45f));
-            // 标题后面一层幽绿的光，两边各一个南瓜灯
-            UiKit.Glow(new Rect(W / 2f - 420, -30 + bob, 840, 230), new Color(0.35f, 0.9f, 0.5f, 0.22f));
-            UiKit.Text(new Rect(0, 34 + bob, W, 90), "Cute Survivors", title, UiKit.Pumpkin, 5f);
-            float flicker = 0.75f + 0.25f * Mathf.PerlinNoise(Time.unscaledTime * 3f, 0f);
-            UiKit.PumpkinIcon(new Rect(W / 2f - 420, 30 - bob, 96, 96), flicker);
-            UiKit.PumpkinIcon(new Rect(W / 2f + 324, 30 + bob, 96, 96), flicker);
+            // 极简：标题后面一团很淡的暖光，去掉两边的南瓜灯
+            UiKit.Glow(new Rect(W / 2f - 380, -20 + bob, 760, 200), new Color(1f, 0.6f, 0.3f, 0.12f));
+            UiKit.Text(new Rect(0, 34 + bob, W, 90), "Cute Survivors", title, new Color(1f, 0.82f, 0.6f), 3f);
             UiKit.EndPop();
             UiKit.Text(new Rect(0, 124, W, 30), "骷髅墓地 · 坚持 10 分钟，打败骷髅王", subtitle, new Color(1f, 1f, 1f, 0.8f), 2f);
 
             var save = SaveManager.Instance;
             int coinCount = save != null ? save.Data.coins : 0;
             Rect wallet = new Rect(W - 230, 26, 200, 50);
-            UiKit.Panel(wallet, UiKit.Plum, 18f);
+            UiKit.Panel(wallet, UiKit.Soft, 25f, false);
             if (!IconStudio.Draw(new Rect(wallet.x - 22, wallet.y - 16, 80, 80), "coin"))
             {
                 UiKit.Circle(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), UiKit.Gold);
@@ -160,7 +157,7 @@ namespace CuteSurvivors
             float bw = 210, bh = 60;
             float bx = W / 2f - (bw * 3 + 24 * 2) / 2f;
             if (UiKit.Button(new Rect(bx, by, bw, bh), "强化  U", UiKit.Pumpkin, button)) panel = Panel.Shop;
-            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", UiKit.Stone, button)) panel = Panel.Settings;
+            if (UiKit.Button(new Rect(bx + bw + 24, by, bw, bh), "设置  S", UiKit.PlumLight, button)) panel = Panel.Settings;
             if (UiKit.Button(new Rect(bx + (bw + 24) * 2, by, bw, bh), "退出  Esc", UiKit.PlumLight, button)) Quit();
 
             if (save != null)
@@ -189,7 +186,7 @@ namespace CuteSurvivors
                 CharacterData c = characters[i];
                 bool unlocked = save == null || save.IsUnlocked(c);
                 string start = c.startingWeapon != null ? c.startingWeapon.displayName : "-";
-                const string tag = "<color=#9A3E0E>";
+                const string tag = "<color=#FFC46A>";
                 list.Add(new Ui3DStage.CardSpec
                 {
                     frame = unlocked ? c.color : new Color(0.5f, 0.48f, 0.52f),

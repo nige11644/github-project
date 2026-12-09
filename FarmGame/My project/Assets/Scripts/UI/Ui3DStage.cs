@@ -297,15 +297,15 @@ namespace CuteSurvivors
             const float depth = 26f;
             float front = -depth * 0.5f;
 
-            // 墓碑石一样的深色厚板，外面一圈发光的彩色边（稀有度/角色色），最外一圈近黑描边
-            Color stone = Color.Lerp(new Color(0.24f, 0.22f, 0.28f), spec.frame, 0.18f);
-            Solid(card.root, "Outline", RoundedBox(w + 22f, h + 22f, 36f, depth - 8f, 3f, s), P(0, 0, 6f), UiKit.Ink);
-            card.frameRenderer = Solid(card.root, "Rim", RoundedBox(w + 12f, h + 12f, 31f, depth - 4f, 4f, s), P(0, 0, 3f), spec.frame);
-            Solid(card.root, "Frame", RoundedBox(w, h, 26f, depth, 9f, s), Vector3.zero, stone);
+            // 极简风：深紫圆角卡，外面只留一道细的彩色边（稀有度 / 角色色），没有黑描边、没有羊皮纸
+            Color stone = Color.Lerp(CardBase, spec.frame, 0.1f);
+            card.frameRenderer = Solid(card.root, "Rim", RoundedBox(w + 8f, h + 8f, 30f, depth - 6f, 3f, s), P(0, 0, 3f),
+                                       Color.Lerp(spec.frame, CardBase, 0.25f));
+            Solid(card.root, "Frame", RoundedBox(w, h, 26f, depth, 6f, s), Vector3.zero, stone);
 
             bool hero = !string.IsNullOrEmpty(spec.heroId) || spec.rows != null;
             float top = h * 0.5f, bottom = -h * 0.5f;
-            Color paper = spec.locked ? new Color(0.72f, 0.69f, 0.68f) : UiKit.Parchment;
+            Color paper = spec.locked ? new Color(0.13f, 0.12f, 0.15f) : Color.Lerp(CardPanel, spec.frame, 0.06f);
 
             if (!string.IsNullOrEmpty(spec.header))
                 Label(card.root, spec.header, P(0, top - 25f, front - 2f), 29f, Color.Lerp(spec.frame, Color.white, 0.65f), TextAnchor.MiddleCenter, true, true);
@@ -316,11 +316,11 @@ namespace CuteSurvivors
                 float winTop = top - 14f, winBottom = top - 214f;
                 float winH = winTop - winBottom;
                 Solid(card.root, "Stage", RoundedBox(w - 24f, winH, 18f, 10f, 4f, s),
-                      P(0, (winTop + winBottom) * 0.5f, front - 3f), Color.Lerp(new Color(0.1f, 0.12f, 0.13f), spec.frame, 0.18f));
+                      P(0, (winTop + winBottom) * 0.5f, front - 3f), Color.Lerp(new Color(0.07f, 0.05f, 0.1f), spec.frame, 0.22f));
                 // 舞台地面
                 // 舞台地面：在英雄脚后面，不挡住脚
                 Solid(card.root, "Floor", RoundedBox(w - 70f, 34f, 17f, 10f, 4f, s),
-                      P(0, winBottom + 26f, front - 9f), new Color(0.2f, 0.17f, 0.15f));
+                      P(0, winBottom + 26f, front - 9f), Color.Lerp(new Color(0.05f, 0.03f, 0.08f), spec.frame, 0.12f));
 
                 float paperTop = winBottom - 10f, paperBottom = bottom + 14f;
                 Solid(card.root, "Paper", RoundedBox(w - 24f, paperTop - paperBottom, 18f, 8f, 4f, s),
@@ -349,12 +349,12 @@ namespace CuteSurvivors
                     {
                         string wrapped = Wrap(row, w - 56f, 21f);
                         int lines = wrapped.Split('\n').Length;
-                        Label(card.root, wrapped, P(-w * 0.5f + 30f, y - (lines - 1) * 12f, z), 21f, UiKit.Brown, TextAnchor.MiddleLeft, true, false);
+                        Label(card.root, wrapped, P(-w * 0.5f + 30f, y - (lines - 1) * 12f, z), 21f, CardBody, TextAnchor.MiddleLeft, true, false);
                         y -= 30f + (lines - 1) * 24f;
                     }
                 if (!string.IsNullOrEmpty(spec.footer))
                 {
-                    Solid(card.root, "Lock", RoundedBox(w - 60f, 38f, 14f, 10f, 4f, s), P(0, bottom + 44f, front - 9f), UiKit.Plum);
+                    Solid(card.root, "Lock", RoundedBox(w - 60f, 38f, 19f, 10f, 4f, s), P(0, bottom + 44f, front - 9f), new Color(0.05f, 0.03f, 0.08f));
                     Label(card.root, spec.footer, P(0, bottom + 44f, front - 16f), 17f, Color.white, TextAnchor.MiddleCenter, true, false);
                 }
             }
@@ -377,9 +377,9 @@ namespace CuteSurvivors
                 {
                     card.coin = model.transform;
                     card.model = true;
-                    // 背后一块深色圆盘 + 一圈彩色光边，让模型从羊皮纸上跳出来
-                    Solid(card.root, "IconRim", RoundedBox(128f, 128f, 64f, 8f, 3f, s), P(0, coinY, front - 7f), spec.frame);
-                    Solid(card.root, "IconBack", RoundedBox(116f, 116f, 58f, 10f, 4f, s), P(0, coinY, front - 10f), new Color(0.16f, 0.13f, 0.18f));
+                    // 背后一块带一点物品颜色的深色圆盘，细细一圈彩色边
+                    Solid(card.root, "IconRim", RoundedBox(124f, 124f, 62f, 8f, 3f, s), P(0, coinY, front - 7f), Color.Lerp(spec.frame, CardBase, 0.35f));
+                    Solid(card.root, "IconBack", RoundedBox(118f, 118f, 59f, 10f, 4f, s), P(0, coinY, front - 10f), Color.Lerp(new Color(0.07f, 0.05f, 0.1f), spec.coin, 0.18f));
                 }
                 else
                 {
@@ -387,7 +387,7 @@ namespace CuteSurvivors
                     card.coin.SetParent(card.root, false);
                     card.coin.localPosition = P(0, coinY, front - 26f);
                     card.coin.gameObject.layer = Layer;
-                    Solid(card.coin, "Rim", RoundedBox(112f, 112f, 56f, 16f, 3f, s), P(0, 0, 3f), UiKit.Ink);
+                    Solid(card.coin, "Rim", RoundedBox(112f, 112f, 56f, 16f, 3f, s), P(0, 0, 3f), CardBase);
                     Solid(card.coin, "Face", RoundedBox(104f, 104f, 52f, 22f, 10f, s), Vector3.zero, spec.coin);
                     Label(card.coin, spec.glyph, P(0, 2f, -13f), 54f, Color.white, TextAnchor.MiddleCenter, true, true);
                 }
@@ -400,7 +400,7 @@ namespace CuteSurvivors
                     Label(card.root, spec.badge, P(0, y, front - 19f), 17f, Color.white, TextAnchor.MiddleCenter, true, true);
                 }
                 y -= 42f;
-                // 字要在羊皮纸上看得清：标题更大、更深；说明用粗体深棕、字号加大（12-09 反馈「字不明显」）
+                // 深色卡面上用白色标题 + 淡紫说明，字号保持加大（12-09 反馈「字不明显」）
                 Label(card.root, spec.title, P(0, y, z), 38f, CardInk, TextAnchor.MiddleCenter, true, false);
                 y -= 34f;
                 Label(card.root, Wrap(spec.body, w - 52f, 24f), P(0, y, z), 24f, CardBody, TextAnchor.UpperCenter, true, false);
@@ -409,8 +409,7 @@ namespace CuteSurvivors
             // 键帽
             if (!string.IsNullOrEmpty(spec.key))
             {
-                Solid(card.root, "KeyBase", RoundedBox(40f, 38f, 10f, 14f, 3f, s), P(0, bottom - 2f, front - 6f), new Color(0.55f, 0.5f, 0.62f));
-                Solid(card.root, "Key", RoundedBox(40f, 34f, 10f, 10f, 4f, s), P(0, bottom + 2f, front - 16f), UiKit.Parchment);
+                Solid(card.root, "Key", RoundedBox(44f, 32f, 16f, 10f, 4f, s), P(0, bottom + 2f, front - 16f), new Color(0.95f, 0.93f, 0.98f));
                 Label(card.root, spec.key, P(0, bottom + 2f, front - 22f), 20f, UiKit.Ink, TextAnchor.MiddleCenter, true, false);
             }
             return card;
@@ -576,9 +575,11 @@ namespace CuteSurvivors
             r.SetPropertyBlock(block);
         }
 
-        /// <summary>羊皮纸上的字：标题近黑棕，说明深棕（比纸深很多，远看也清楚）。</summary>
-        static readonly Color CardInk = new Color(0.13f, 0.08f, 0.05f);
-        static readonly Color CardBody = new Color(0.2f, 0.12f, 0.07f);
+        /// <summary>极简深色卡：卡底深紫、内衬稍亮；标题白、说明淡紫（深底上对比够，远看也清楚）。</summary>
+        static readonly Color CardBase = new Color(0.1f, 0.07f, 0.14f);
+        static readonly Color CardPanel = new Color(0.15f, 0.11f, 0.2f);
+        static readonly Color CardInk = new Color(1f, 0.97f, 0.93f);
+        static readonly Color CardBody = new Color(0.86f, 0.82f, 0.93f);
 
         /// <summary>3D 文字。height 是一行字的高度（虚拟像素）；shadow 时下面垫一层深色字当描边投影。</summary>
         void Label(Transform parent, string text, Vector3 localPos, float height, Color color, TextAnchor anchor, bool bold, bool shadow)

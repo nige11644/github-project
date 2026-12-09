@@ -553,13 +553,10 @@ namespace CuteSurvivors
             float titlePop = UiKit.EaseOutBack(t / 0.3f);
             Rect ribbon = new Rect(W / 2f - 230, H * 0.12f, 460, 76);
             UiKit.BeginPop(ribbon.center, titlePop);
-            UiKit.Panel(ribbon, UiKit.Plum, 26f);
-            UiKit.CornerDecor(ribbon, 1, 72f);
+            UiKit.Panel(ribbon, UiKit.Soft, 38f, false);
             bool talent = um.Choices.Count > 0 && um.Choices[0].kind == UpgradeOption.Kind.Talent;
             UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), talent ? "选择天赋！" : "等级提升！", huge,
                        talent ? UpgradeOption.TalentColor : UiKit.Pumpkin, 3f);
-            UiKit.PumpkinIcon(new Rect(ribbon.x - 46, ribbon.y - 8, 84, 84), 0.8f);
-            UiKit.PumpkinIcon(new Rect(ribbon.xMax - 38, ribbon.y - 8, 84, 84), 0.8f);
             UiKit.EndPop();
             if (exp != null)
                 UiKit.Text(new Rect(0, ribbon.yMax + 10, W, 30),
