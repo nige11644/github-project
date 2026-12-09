@@ -58,15 +58,15 @@ namespace CuteSurvivors
             T("barbarian", "b_rage_guard", "无畏", "进入狂暴时 3 秒无敌，并把身边的敌人震开", "fw_shield"),
             T("barbarian", "b_cd", "战吼", "跳砸冷却 -30%", "hourglass"),
 
-            // ---------------- 盗贼：烟雾弹 / 影袭 ----------------
-            T("rogue", "g_big", "浓烟", "烟雾弹范围 +50%", "item_rune"),
-            T("rogue", "g_long", "毒雾", "烟雾弹的毒雾持续 4 秒", "poison_pool"),
-            T("rogue", "g_vanish", "隐匿", "烟雾弹的无敌时间延长到 3 秒", "skull"),
-            T("rogue", "g_knives", "刀雨", "烟雾弹炸开时向四周扔出 10 把飞刀", "fw_dagger"),
+            // ---------------- 盗贼：穿影步 / 影袭 ----------------
+            T("rogue", "g_big", "宽刃", "穿影步的斩击范围 +50%", "item_rune"),
+            T("rogue", "g_long", "剧毒", "穿影步的中毒持续 4 秒", "poison_pool"),
+            T("rogue", "g_vanish", "隐匿", "穿影步后无敌 2 秒", "skull"),
+            T("rogue", "g_knives", "刀雨", "穿影步落地时向四周扔出 10 把飞刀", "fw_dagger"),
             T("rogue", "g_more", "连环影袭", "影袭的连斩次数从 8 次增加到 14 次", "fw_sword_b"),
             T("rogue", "g_deadly", "致命", "影袭伤害 +50%", "whetstone"),
             T("rogue", "g_drain", "吸取", "影袭每斩回复 2 点生命", "item_charm"),
-            T("rogue", "g_cd", "迅捷", "烟雾弹冷却 -30%", "hourglass"),
+            T("rogue", "g_cd", "迅捷", "穿影步冷却 -30%", "hourglass"),
         };
 
         public static List<Talent> For(string heroId)

@@ -6,7 +6,7 @@ namespace CuteSurvivors
 {
     /// <summary>
     /// 英雄的主动技（Q / 手柄 X）和大招（R / 手柄 Y）。每个英雄一套：
-    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：后跳齐射 / 箭雨；野蛮人：跳砸 / 狂暴；盗贼：烟雾弹 / 影袭。
+    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：后跳齐射 / 箭雨；野蛮人：跳砸 / 狂暴；盗贼：穿影步 / 影袭。
     /// 大招靠击杀充能。伤害随主角伤害加成和等级成长。
     /// </summary>
     public class HeroSkills : MonoBehaviour
@@ -105,7 +105,7 @@ namespace CuteSurvivors
                 case "knight": return new SkillInfo { name = "旋风斩", description = "原地连转三圈，横扫身边的敌人", cooldown = 7f, color = new Color(1f, 0.85f, 0.45f) };
                 case "ranger": return new SkillInfo { name = "后跳齐射", description = "向后跃开，同时向前射出一排穿透箭", cooldown = 6f, color = new Color(0.55f, 1f, 0.5f) };
                 case "barbarian": return new SkillInfo { name = "跳砸", description = "跃向前方，落地砸出震波并震晕敌人", cooldown = 7f, color = new Color(1f, 0.55f, 0.25f) };
-                case "rogue": return new SkillInfo { name = "烟雾弹", description = "原地炸开烟雾：短暂无敌，毒雾持续伤害并减速敌人", cooldown = 7f, color = new Color(0.65f, 0.6f, 0.9f) };
+                case "rogue": return new SkillInfo { name = "穿影步", description = "向前瞬移穿过敌群，沿途斩伤并让敌人中毒", cooldown = 6f, color = new Color(0.65f, 0.6f, 0.9f) };
                 default: return new SkillInfo { name = "冰霜新星", description = "冻结爆发，伤害并减速周围的敌人", cooldown = 8f, color = new Color(0.55f, 0.85f, 1f) };
             }
         }
@@ -225,7 +225,7 @@ namespace CuteSurvivors
                 case "knight": Whirlwind(info.color); break;
                 case "ranger": Volley(info.color); break;
                 case "barbarian": LeapSlam(info.color); break;
-                case "rogue": SmokeBomb(info.color); break;
+                case "rogue": ShadowStep(info.color); break;
                 default: FrostNova(info.color); break;
             }
         }
@@ -279,6 +279,11 @@ namespace CuteSurvivors
                     Vector3 center = Center();
                     Vfx.Swing(center + Vector3.up * 0.2f, startDir, radius, color, 360f, 6f, perTurn,
                               whirlwindCounterClockwise);
+                    // 再加三道现成刀光（Free Slash VFX），每圈错开 40°，转起来像一圈刀浪
+                    Vector3 ground = transform.position;
+                    ground.y = 0.6f;
+                    for (int k = 0; k < 3; k++)
+                        Vfx.SlashPrefab(ground, Quaternion.Euler(0f, spin * 40f + k * 120f, 0f) * startDir, radius * 0.85f, color);
                     int count = DamageArea(transform.position, radius, Power(22f), 6f, source: "旋风斩");
                     if (count > 0) HitStop.Do(0.04f);
                     if (count > 0 && Has("k_lifesteal")) health.Heal(count);
@@ -301,6 +306,8 @@ namespace CuteSurvivors
                 Vector3 at = transform.position;
                 at.y = 0f;
                 Vfx.Flash(at + Vector3.up * 2f, color, 14f, 7f, 0.35f);
+                Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 2.2f, true);
+                Vfx.ImpactPrefab(at + Vector3.up * 1f, 1.6f);
                 Vfx.Scorch(at, 4.5f, new Color(0.1f, 0.07f, 0.04f, 0.65f), 5f);
                 Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 22, 6f);
                 Vfx.ImpactFlash(at, 5f, color, 0.3f);
@@ -633,29 +640,85 @@ namespace CuteSurvivors
 
         // ---------------- 盗贼 ----------------
 
-        /// <summary>烟雾弹：原地炸开烟雾，短暂无敌；毒雾持续伤害并减速。</summary>
-        void SmokeBomb(Color color)
+        /// <summary>
+        /// 穿影步：朝面前方向瞬移约 7 米，穿过敌群；路径上的敌人各挨一刀并中毒（持续掉血、减速）。
+        /// 和法师冰霜新星（原地爆发）、野蛮人跳砸（落点砸地）区分开：这是一条直线的穿刺位移。
+        /// </summary>
+        void ShadowStep(Color color)
         {
-            Vector3 at = transform.position;
-            at.y = 0f;
-            float radius = Has("g_big") ? 3.5f * 1.5f : 3.5f;
-            float seconds = Has("g_long") ? 4f : 2f;
-            health.GrantGrace(Has("g_vanish") ? 3f : 1.5f);
-            visual?.PlayAttack(PlayerVisual.Throw);
-            Vfx.Smoke(at, 18, new Color(0.45f, 0.42f, 0.55f, 0.7f), radius);
-            Vfx.Ring(at, color, 0.5f, radius, 0.3f);
-            Vfx.MagicCircle(at, radius, new Color(0.5f, 0.85f, 0.4f), seconds);
+            Vector3 forward = controller.FacingDirection;
+            forward.y = 0f;
+            if (forward.sqrMagnitude < 0.001f) forward = Vector3.forward;
+            forward.Normalize();
+
+            Vector3 from = transform.position;
+            float distance = 7f;
+            Vector3 to = from + forward * distance;
+            float half = GameBootstrap.ArenaHalf;
+            to.x = Mathf.Clamp(to.x, -half, half);
+            to.z = Mathf.Clamp(to.z, -half, half);
+            Obstacles.Resolve(ref to, 0.5f);
+            distance = Vector3.Distance(new Vector3(from.x, 0f, from.z), new Vector3(to.x, 0f, to.z));
+
+            float width = Has("g_big") ? 1.8f : 1.2f;
+            float poisonSeconds = Has("g_long") ? 4f : 2f;
+            health.GrantGrace(Has("g_vanish") ? 2f : 0.5f);
+
+            // 起点留一团残影烟雾，路径一道刀光
+            Vfx.Smoke(from, 6, new Color(0.35f, 0.3f, 0.45f, 0.6f), 0.8f);
+            Vfx.Streak(from + Vector3.up * 0.8f, to + Vector3.up * 0.8f, color, 0.5f);
+            Vector3 middle = (from + to) * 0.5f + Vector3.up * 0.8f;
+            if (!Vfx.HeavySlash(middle, forward, distance * 0.5f, true))
+                Vfx.Swing(middle, forward, distance * 0.5f, color, 60f, 0f, 0.08f);
+            controller.TeleportTo(new Vector3(to.x, from.y, to.z));
+            visual?.PlaySkill(PlayerVisual.Dash, 0.3f);
             Sfx.Boom();
-            int ticks = Mathf.RoundToInt(seconds / 0.5f);
-            for (int k = 0; k < ticks; k++)
+
+            // 找出路径（线段）附近的敌人
+            var victims = new List<Enemy>();
+            var enemies = EnemyManager.Instance;
+            if (enemies != null)
+            {
+                var buffer = new List<Enemy>();
+                enemies.Query((from + to) * 0.5f, distance * 0.5f + width + 1f, buffer);
+                foreach (var e in buffer)
+                {
+                    if (e == null || !e.IsAlive) continue;
+                    Vector3 p = e.transform.position - from;
+                    p.y = 0f;
+                    float along = Mathf.Clamp(Vector3.Dot(p, forward), 0f, distance);
+                    if ((p - forward * along).magnitude <= width + e.Radius) victims.Add(e);
+                }
+            }
+
+            float damage = Power(35f);
+            int scratches = 0;
+            foreach (var e in victims)
+            {
+                e.TakeDamage(damage, forward, 2f, "穿影步");
+                if (scratches++ < 6) Vfx.Scratch(e.transform.position + Vector3.up * 0.8f, color, 1.4f);
+            }
+            if (victims.Count > 0) HitStop.Do(0.04f);
+            CameraFollow.Shake(0.12f, 0.12f);
+
+            // 中毒：每 0.5 秒掉一次血并减速
+            Color poison = new Color(0.5f, 0.9f, 0.35f);
+            int ticks = Mathf.RoundToInt(poisonSeconds / 0.5f);
+            for (int k = 1; k <= ticks; k++)
                 Later(k * 0.5f, () =>
                 {
-                    Vfx.Smoke(at, 4, new Color(0.4f, 0.55f, 0.35f, 0.5f), radius * 0.8f);
-                    DamageArea(at, radius, Power(10f), 0f, slow: 0.5f, slowSeconds: 1f, source: "烟雾弹");
+                    foreach (var e in victims)
+                    {
+                        if (e == null || !e.IsAlive) continue;
+                        e.TakeDamage(Power(6f), Vector3.zero, 0f, "穿影步");
+                        e.Slow(0.4f, 0.6f);
+                        Vfx.Burst(e.transform.position + Vector3.up * 0.6f, poison, 2, 1.5f, 0.15f, 0.4f, true);
+                    }
                 });
+
             if (Has("g_knives"))
                 for (int d = 0; d < 10; d++)
-                    FireBolt(Center(), Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward, Power(14f), 24f, 12f, 1, color);
+                    FireBolt(to + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward, Power(14f), 24f, 12f, 1, color);
         }
 
         /// <summary>影袭：在附近的敌人之间连续闪现，一次斩一刀。</summary>
