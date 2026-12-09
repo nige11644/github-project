@@ -18,7 +18,7 @@ namespace CuteSurvivors.EditorTools
 
         static VfxMaterialCreator()
         {
-            EditorApplication.delayCall += () => { EnsureMaterial(); EnsureLibrary(false); };
+            EditorApplication.delayCall += () => { EnsureMaterial(); EnsureLibrary(false); EnsurePrefabs(false); };
         }
 
         [MenuItem("CuteSurvivors/重新生成特效材质和贴图")]
@@ -27,6 +27,36 @@ namespace CuteSurvivors.EditorTools
             if (AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) != null) AssetDatabase.DeleteAsset(MaterialPath);
             EnsureMaterial();
             EnsureLibrary(true);
+            EnsurePrefabs(true);
+        }
+
+        /// <summary>资源商店刀光包导入后，把要用的预制体登记进清单（没导入就跳过）。</summary>
+        static void EnsurePrefabs(bool force)
+        {
+            var library = AssetDatabase.LoadAssetAtPath<VfxLibrary>(LibraryPath);
+            if (library == null) return;
+            bool changed = false;
+            void Fill(ref GameObject field, string path)
+            {
+                if (field != null && !force) return;
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (prefab == null || prefab == field) return;
+                field = prefab;
+                changed = true;
+            }
+            const string free = "Assets/Free Slash VFX/Prefabs/";
+            const string heavy = "Assets/slash5-HungNguyen/prefab/slash/";
+            Fill(ref library.slashPrefab, free + "Slash VFX.prefab");
+            Fill(ref library.slashFirePrefab, free + "Slash Fire VFX.prefab");
+            Fill(ref library.slashElectricPrefab, free + "Slash Eletric VFX.prefab");
+            Fill(ref library.impactPrefab, free + "Impact.prefab");
+            Fill(ref library.multiImpactPrefab, free + "Multiple Impact.prefab");
+            Fill(ref library.heavySlashDark, heavy + "white-black bolder.prefab");
+            Fill(ref library.heavySlashRed, heavy + "white-red bolder.prefab");
+            if (!changed) return;
+            EditorUtility.SetDirty(library);
+            AssetDatabase.SaveAssets();
+            Debug.Log("已登记资源商店刀光预制体");
         }
 
         static void EnsureFolder()

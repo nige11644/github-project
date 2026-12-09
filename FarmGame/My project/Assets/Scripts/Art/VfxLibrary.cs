@@ -36,6 +36,32 @@ namespace CuteSurvivors
         [Tooltip("远程出手的火舌")]
         public Texture2D muzzle;
 
+        [Header("现成刀光预制体（Free Slash VFX / Stylized Slash VFX，资源商店免费包）")]
+        [Tooltip("普通挥砍（骑士剑）")]
+        public GameObject slashPrefab;
+        [Tooltip("火焰挥砍")]
+        public GameObject slashFirePrefab;
+        [Tooltip("雷电挥砍")]
+        public GameObject slashElectricPrefab;
+        [Tooltip("单次撞击（重击命中）")]
+        public GameObject impactPrefab;
+        [Tooltip("多重撞击（野蛮人跳砸落地）")]
+        public GameObject multiImpactPrefab;
+        [Tooltip("粗刀光：盗贼影袭（白黑）")]
+        public GameObject heavySlashDark;
+        [Tooltip("粗刀光：野蛮人狂暴（白红）")]
+        public GameObject heavySlashRed;
+
+        [Header("刀光朝向微调（看了预览截图后调）")]
+        [Tooltip("Free Slash 刀光在「面朝 +Z」基础上再转多少度")]
+        public Vector3 slashEuler = Vector3.zero;
+        [Tooltip("Free Slash 刀光：攻击半径 1 米对应的缩放")]
+        public float slashScalePerMeter = 0.5f;
+        [Tooltip("粗刀光（VFX Graph）在「面朝 +Z」基础上再转多少度")]
+        public Vector3 heavyEuler = Vector3.zero;
+        [Tooltip("粗刀光：攻击半径 1 米对应的缩放")]
+        public float heavyScalePerMeter = 0.5f;
+
         static VfxLibrary cached;
         static bool loaded;
 

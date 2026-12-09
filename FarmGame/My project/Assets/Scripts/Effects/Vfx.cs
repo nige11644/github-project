@@ -248,6 +248,8 @@ namespace CuteSurvivors
         /// </summary>
         public static void Arc(Vector3 position, Vector3 direction, float radius, Color color, float duration = 0.15f)
         {
+            // 导入了 Free Slash VFX 就用它的现成刀光，没有再用代码画的
+            if (SlashPrefab(position, direction, radius, color)) return;
             Swing(position + Vector3.up * 0.35f, direction, radius * 0.95f, color, 150f, null, Mathf.Clamp(duration * 0.6f, 0.07f, 0.14f));
             SlashArc(position, direction, radius * 0.9f, color);
         }

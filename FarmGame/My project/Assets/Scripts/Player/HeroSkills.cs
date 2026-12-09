@@ -590,6 +590,7 @@ namespace CuteSurvivors
             Vfx.Ring(at, color, 0.4f, radius * 1.3f, 0.4f);
             Vfx.ImpactFlash(at, radius, color, 0.25f);
             Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 16, 5f);
+            Vfx.ImpactPrefab(at + Vector3.up * 0.3f, radius * 0.35f, true);
             Vfx.Smoke(at, 6, new Color(0.35f, 0.32f, 0.3f, 0.55f), radius * 0.5f);
             Vfx.Scorch(at, radius * 0.7f, new Color(0.1f, 0.07f, 0.04f, 0.6f), 3f);
             int hit = DamageArea(at, radius, damage, 9f, slow: 0.95f, slowSeconds: 1f, source: "跳砸");
@@ -688,7 +689,8 @@ namespace CuteSurvivors
                     to.y = from.y;
                     Vfx.Streak(from + Vector3.up * 0.8f, to + Vector3.up * 0.8f, color, 0.15f);
                     controller.TeleportTo(to);
-                    Vfx.Swing(to + Vector3.up * 0.6f, dir.normalized, 1.8f, color, 160f, null, 0.08f);
+                    if (!Vfx.HeavySlash(to + Vector3.up * 0.8f, dir.normalized, 2f, true))
+                        Vfx.Swing(to + Vector3.up * 0.6f, dir.normalized, 1.8f, color, 160f, null, 0.08f);
                     Vfx.Scratch(target.transform.position + Vector3.up * 0.8f, color, 1.8f);
                     target.TakeDamage(damage, dir, 3f, "影袭");
                     if (Has("g_drain")) health.Heal(2f);
