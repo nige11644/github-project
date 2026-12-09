@@ -59,7 +59,8 @@ namespace CuteSurvivors.EditorTools
 
             var library = AssetDatabase.LoadAssetAtPath<VfxLibrary>(LibraryPath);
             bool isNew = library == null;
-            if (!isNew && !force && library.spark != null && library.slash != null && library.smoke != null) return;
+            if (!isNew && !force && library.spark != null && library.slash != null && library.smoke != null
+                && library.hitStar != null && library.muzzle != null) return;
 
             if (isNew) library = ScriptableObject.CreateInstance<VfxLibrary>();
             library.spark = Texture("star_04");
@@ -70,6 +71,11 @@ namespace CuteSurvivors.EditorTools
             library.slash = Texture("slash_02");
             library.electric = Texture("spark_01");
             library.smoke = Texture("smoke_04");
+            library.hitStar = Texture("star_06");
+            library.slashArc = Texture("slash_04");
+            library.scratch = Texture("scratch_01");
+            library.bolt = Texture("spark_05");
+            library.muzzle = Texture("muzzle_02");
 
             EnsureFolder();
             if (isNew) AssetDatabase.CreateAsset(library, LibraryPath);

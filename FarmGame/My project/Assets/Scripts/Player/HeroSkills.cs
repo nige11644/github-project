@@ -507,6 +507,7 @@ namespace CuteSurvivors
                 int pierce = Has("r_pierce") ? 6 : 3;
                 float range = Has("r_far") ? 17f * 1.6f : 17f;
                 float damage = Power(24f) * (Has("r_far") ? 1.25f : 1f);
+                Vfx.Muzzle(Center(), forward, color, 2.2f);
                 for (int i = 0; i < count; i++)
                 {
                     float angle = -spread * 0.5f + spread * i / (count - 1);
@@ -688,6 +689,7 @@ namespace CuteSurvivors
                     Vfx.Streak(from + Vector3.up * 0.8f, to + Vector3.up * 0.8f, color, 0.15f);
                     controller.TeleportTo(to);
                     Vfx.Swing(to + Vector3.up * 0.6f, dir.normalized, 1.8f, color, 160f, null, 0.08f);
+                    Vfx.Scratch(target.transform.position + Vector3.up * 0.8f, color, 1.8f);
                     target.TakeDamage(damage, dir, 3f, "影袭");
                     if (Has("g_drain")) health.Heal(2f);
                     HitStop.Do(0.02f);

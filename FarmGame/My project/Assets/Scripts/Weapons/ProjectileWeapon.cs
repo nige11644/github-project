@@ -52,6 +52,7 @@ namespace CuteSurvivors
 
             Vector3 aim = Flat(target.transform.position - Origin, Facing);
             int count = Amount;
+            Vfx.Muzzle(Origin, aim, Data.color, 1.1f);
             for (int i = 0; i < count; i++)
             {
                 Vector3 direction = Spread(aim, i, count, SpreadAngle);

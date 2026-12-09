@@ -25,6 +25,16 @@ namespace CuteSurvivors
         public Texture2D electric;
         [Tooltip("烟尘")]
         public Texture2D smoke;
+        [Tooltip("打中敌人的四角星光")]
+        public Texture2D hitStar;
+        [Tooltip("近战挥砍时地上的月牙刀光")]
+        public Texture2D slashArc;
+        [Tooltip("爪痕 / 连斩")]
+        public Texture2D scratch;
+        [Tooltip("从天劈下的竖直闪电")]
+        public Texture2D bolt;
+        [Tooltip("远程出手的火舌")]
+        public Texture2D muzzle;
 
         static VfxLibrary cached;
         static bool loaded;

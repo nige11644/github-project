@@ -63,6 +63,7 @@ namespace CuteSurvivors
                 template = new Material(shader);
                 ConfigureAdditive(template);
             }
+            vfxTemplate = template;
 
             dotTexture = MakeDotTexture(64);
             ringTexture = MakeRingTexture(128);
@@ -214,6 +215,7 @@ namespace CuteSurvivors
             }
             if (++hitSparksThisFrame > 14) return;
             Burst(position, new Color(1f, 0.92f, 0.6f), 4, 5f, 0.16f, 0.22f);
+            HitStar(position, new Color(1f, 0.9f, 0.6f), 0.8f);
         }
 
         // ---------------- 拖尾 ----------------
@@ -247,6 +249,7 @@ namespace CuteSurvivors
         public static void Arc(Vector3 position, Vector3 direction, float radius, Color color, float duration = 0.15f)
         {
             Swing(position + Vector3.up * 0.35f, direction, radius * 0.95f, color, 150f, null, Mathf.Clamp(duration * 0.6f, 0.07f, 0.14f));
+            SlashArc(position, direction, radius * 0.9f, color);
         }
 
         // ---------------- 闪电 ----------------
@@ -274,6 +277,7 @@ namespace CuteSurvivors
             line.widthMultiplier = 0.35f;
             fx.Show(0.12f);
 
+            Bolt(target, color);
             Burst(target + Vector3.up * 0.2f, color, 14, 6f, 0.25f, 0.35f, true);
             Flash(target + Vector3.up * 1.5f, color, 7f, 4f, 0.15f);
             GroundDecal(ref electrics, "VFX_Electric", electricMaterial, target, 1.8f, color, 0.18f, false);
