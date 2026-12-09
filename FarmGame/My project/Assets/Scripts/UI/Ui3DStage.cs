@@ -54,6 +54,7 @@ namespace CuteSurvivors
             public Color frameColor;
             public bool shiny;
             public Animator hero;
+            public ShowcaseAnimator showcase;  // 轮播动作（有就用它，没有退回动画触发器）
             public string trigger;
             public bool wasHovered;
         }
@@ -234,7 +235,11 @@ namespace CuteSurvivors
                     Tint(c.frameRenderer, Color.Lerp(c.frameColor, Color.white, 0.15f + 0.3f * pulse));
                 }
 
-                if (c.hero != null && hovered && !c.wasHovered && !string.IsNullOrEmpty(c.trigger)) Trigger(c.hero, c.trigger);
+                if (hovered && !c.wasHovered)
+                {
+                    if (c.showcase != null) c.showcase.PlaySignature();
+                    else if (c.hero != null && !string.IsNullOrEmpty(c.trigger)) Trigger(c.hero, c.trigger);
+                }
                 c.wasHovered = hovered;
             }
         }
@@ -297,8 +302,6 @@ namespace CuteSurvivors
             Solid(card.root, "Outline", RoundedBox(w + 22f, h + 22f, 36f, depth - 8f, 3f, s), P(0, 0, 6f), UiKit.Ink);
             card.frameRenderer = Solid(card.root, "Rim", RoundedBox(w + 12f, h + 12f, 31f, depth - 4f, 4f, s), P(0, 0, 3f), spec.frame);
             Solid(card.root, "Frame", RoundedBox(w, h, 26f, depth, 9f, s), Vector3.zero, stone);
-            // 右上角的南瓜灯
-            AddPumpkin(card.root, P(w * 0.5f - 26f, h * 0.5f - 4f, -depth * 0.5f - 34f), 74f * s, spec.shiny || spec.heroId != null);
 
             bool hero = !string.IsNullOrEmpty(spec.heroId) || spec.rows != null;
             float top = h * 0.5f, bottom = -h * 0.5f;
@@ -324,19 +327,30 @@ namespace CuteSurvivors
                       P(0, (paperTop + paperBottom) * 0.5f, front - 4f), paper);
                 float z = front - 10f;
 
-                if (spec.locked || string.IsNullOrEmpty(spec.heroId) || !SpawnHero(card, spec.heroId, P(0, winBottom + 30f, front - 75f), 215f * s))
+                // 英雄离卡面太远会被透视往屏幕边上推、显得过大，所以只往前站一点，并按透视把位置和大小拉回来，
+                // 保证看上去正好站在舞台窗口正中、整个人都在窗口里
+                const float standOut = 30f;
+                float keep = (CameraDistance - standOut * s) / CameraDistance;
+                Vector3 axis = card.basePos - Origin;
+                Vector3 feet = P(0, winBottom + 16f, front - standOut);
+                feet.x = (feet.x + axis.x) * keep - axis.x;
+                feet.y = (feet.y + axis.y) * keep - axis.y;
+                if (spec.locked || string.IsNullOrEmpty(spec.heroId) || !SpawnHero(card, spec.heroId, feet, (winH - 34f) * s * keep))
                     Label(card.root, "?", P(0, (winTop + winBottom) * 0.5f, front - 8f), 110f, Color.white, TextAnchor.MiddleCenter, true, true);
 
                 float y = paperTop - 26f;
                 Label(card.root, spec.title, P(0, y, z), 34f, UiKit.Brown, TextAnchor.MiddleCenter, true, false);
                 y -= 34f;
-                Label(card.root, Wrap(spec.body, w - 70f, 17f), P(0, y, z), 17f, new Color(0.45f, 0.33f, 0.25f), TextAnchor.UpperCenter, false, false);
-                y -= 52f;
+                string body = Wrap(spec.body, w - 60f, 20f);
+                Label(card.root, body, P(0, y, z), 20f, new Color(0.3f, 0.2f, 0.13f), TextAnchor.UpperCenter, false, false);
+                y -= 26f + 22f * body.Split('\n').Length;
                 if (spec.rows != null)
                     foreach (var row in spec.rows)
                     {
-                        Label(card.root, row, P(-w * 0.5f + 34f, y, z), 19f, UiKit.Brown, TextAnchor.MiddleLeft, true, false);
-                        y -= 27f;
+                        string wrapped = Wrap(row, w - 56f, 21f);
+                        int lines = wrapped.Split('\n').Length;
+                        Label(card.root, wrapped, P(-w * 0.5f + 30f, y - (lines - 1) * 12f, z), 21f, UiKit.Brown, TextAnchor.MiddleLeft, true, false);
+                        y -= 30f + (lines - 1) * 24f;
                     }
                 if (!string.IsNullOrEmpty(spec.footer))
                 {
@@ -429,11 +443,18 @@ namespace CuteSurvivors
             var animator = model.GetComponentInChildren<Animator>();
             if (animator != null)
             {
-                var controller = library.ShowcaseController(heroId);
-                if (controller != null) animator.runtimeAnimatorController = controller;
                 animator.updateMode = AnimatorUpdateMode.UnscaledTime;
                 animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
                 animator.applyRootMotion = false;
+                // 优先用轮播动作（待机 + 随机招牌动作）；没有就退回原来的单个展示动作
+                var set = library.FindShowcase(heroId);
+                if (set != null && set.idle != null)
+                    card.showcase = ShowcaseAnimator.Attach(animator, holder, set.idle, set.actions);
+                else
+                {
+                    var controller = library.ShowcaseController(heroId);
+                    if (controller != null) animator.runtimeAnimatorController = controller;
+                }
             }
             card.hero = animator;
             return true;

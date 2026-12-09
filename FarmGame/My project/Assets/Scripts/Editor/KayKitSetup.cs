@@ -76,6 +76,26 @@ namespace CuteSurvivors.EditorTools
                 library.rangerShowcase = Clip(clips, missing, "Cheering", "Melee_Unarmed_Idle");
                 library.barbarianShowcase = Clip(clips, missing, "Melee_2H_Idle", "Melee_Unarmed_Idle");
                 library.rogueShowcase = Clip(clips, missing, "Sneaking", "Melee_Unarmed_Idle");
+                // 选角色卡上的轮播动作：待机 + 招牌动作（第一个是鼠标悬停时做的）
+                library.showcaseSets.Clear();
+                void Showcase(string id, string idle, params string[] actions)
+                {
+                    var list = new List<AnimationClip>();
+                    foreach (string a in actions)
+                    {
+                        var clip = Clip(clips, missing, a);
+                        if (clip != null) list.Add(clip);
+                    }
+                    library.showcaseSets.Add(new ModelLibrary.ShowcaseSet
+                    {
+                        heroId = id, idle = Clip(clips, missing, idle, "Idle_A"), actions = list.ToArray(),
+                    });
+                }
+                Showcase("knight", "Idle_B", "Melee_1H_Attack_Jump_Chop", "Melee_1H_Attack_Slice_Horizontal", "Melee_Block_Attack", "Cheering");
+                Showcase("mage", "Idle_B", "Ranged_Magic_Summon", "Ranged_Magic_Shoot", "Ranged_Magic_Raise", "Waving");
+                Showcase("ranger", "Ranged_Bow_Idle", "Ranged_Bow_Release", "Dodge_Backward", "Ranged_Bow_Release_Up", "Cheering");
+                Showcase("barbarian", "Melee_2H_Idle", "Melee_2H_Attack_Spin", "Melee_2H_Attack_Chop", "Melee_2H_Attack_Slice", "Cheering");
+                Showcase("rogue", "Melee_Unarmed_Idle", "Melee_Dualwield_Attack_Slice", "Melee_Dualwield_Attack_Stab", "Throw", "Dodge_Right");
                 // 游侠拿弓：游戏里的待机和跑步换成拿弓的版本
                 library.rangerIdle = Clip(clips, missing, "Ranged_Bow_Idle", "Ranged_Bow_Aiming_Idle");
                 library.rangerRun = Clip(clips, missing, "Running_HoldingBow", "Running_A");

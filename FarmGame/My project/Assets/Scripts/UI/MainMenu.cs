@@ -189,7 +189,7 @@ namespace CuteSurvivors
                 CharacterData c = characters[i];
                 bool unlocked = save == null || save.IsUnlocked(c);
                 string start = c.startingWeapon != null ? c.startingWeapon.displayName : "-";
-                const string tag = "<color=#A8692C>";
+                const string tag = "<color=#9A3E0E>";
                 list.Add(new Ui3DStage.CardSpec
                 {
                     frame = unlocked ? c.color : new Color(0.5f, 0.48f, 0.52f),
@@ -199,7 +199,6 @@ namespace CuteSurvivors
                     {
                         $"{tag}特点</color>   {c.traitText}",
                         $"{tag}武器</color>   {start}",
-                        $"{tag}专属</color>   {ExclusiveNames(content, c)}",
                         $"{tag}技能 Q</color>  {HeroSkills.Skill(c.id).name}",
                         $"{tag}大招 R</color>  {HeroSkills.Ultimate(c.id).name}"
                     },

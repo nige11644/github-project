@@ -70,6 +70,23 @@ namespace CuteSurvivors
         public AnimationClip rangerShowcase;
         public AnimationClip barbarianShowcase;
         public AnimationClip rogueShowcase;
+        [Header("选角色卡上的轮播动作（待机 + 几个招牌动作，第一个是鼠标悬停时做的）")]
+        public List<ShowcaseSet> showcaseSets = new List<ShowcaseSet>();
+
+        [System.Serializable]
+        public class ShowcaseSet
+        {
+            public string heroId;
+            public AnimationClip idle;
+            public AnimationClip[] actions;
+        }
+
+        public ShowcaseSet FindShowcase(string heroId)
+        {
+            foreach (var set in showcaseSets) if (set != null && set.heroId == heroId) return set;
+            return null;
+        }
+
         [Header("游侠拿弓的待机和跑步（游戏里用）")]
         public AnimationClip rangerIdle;
         public AnimationClip rangerRun;
