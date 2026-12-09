@@ -114,13 +114,13 @@ namespace CuteSurvivors
                 longbow, 0f, 0f, 0.1f, 0f, "移速 +10%");
             var barbarian = Character("barbarian", "野蛮人", "抡着战锤冲进骷髅堆，越打越凶。", new Color(0.95f, 0.45f, 0.3f),
                 quake, 0.3f, 0f, -0.05f, 0f, "生命 +30%，移速 -5%");
-            var rogue = Character("rogue", "盗贼", "来去无踪的刺客，飞刀加暗杀。", new Color(0.6f, 0.55f, 0.85f),
+            var rogueHero = Character("rogue", "盗贼", "来去无踪的刺客，飞刀加暗杀。", new Color(0.6f, 0.55f, 0.85f),
                 knives, -0.1f, 0.15f, 0.05f, 0f, "伤害 +15%，生命 -10%");
             mage.unlockKills = 1000;
             ranger.unlockByWin = true;
             barbarian.unlockKills = 3000;
-            rogue.unlockByWin = true;
-            db.characters.AddRange(new[] { knight, mage, ranger, barbarian, rogue });
+            rogueHero.unlockByWin = true;
+            db.characters.AddRange(new[] { knight, mage, ranger, barbarian, rogueHero });
 
             slash.exclusiveTo.Add(knight);
             axes.exclusiveTo.Add(knight);
@@ -129,7 +129,7 @@ namespace CuteSurvivors
             longbow.exclusiveTo.Add(ranger);
             poison.exclusiveTo.Add(ranger);
             quake.exclusiveTo.Add(barbarian);
-            knives.exclusiveTo.Add(rogue);
+            knives.exclusiveTo.Add(rogueHero);
             // 回旋镖不再是谁的专属，所有英雄都可能升级到
 
             // ---------- 进化 ----------
