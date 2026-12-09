@@ -109,8 +109,8 @@ namespace CuteSurvivors
         // ------------------------------------------------------------------
         // 程序生成的贴图
         // ------------------------------------------------------------------
-        const int Tex = 64;        // 圆角面板贴图大小
-        const int Slice = 22;      // 九宫格的边
+        const int Tex = 128;       // 圆角面板贴图大小（高分辨率，边缘更细腻）
+        const int Slice = 44;      // 九宫格的边
         static Texture2D panelTex, flatTex, shadowTex, circleTex, ringTex, glowTex, vignetteTex;
         static Material glMaterial;
 
@@ -142,7 +142,7 @@ namespace CuteSurvivors
         {
             var tex = NewTexture(Tex);
             var px = new Color[Tex * Tex];
-            const float radius = 18f, outline = 4.5f;
+            const float radius = 36f, outline = 8f;
             for (int y = 0; y < Tex; y++)
             for (int x = 0; x < Tex; x++)
             {
@@ -156,11 +156,14 @@ namespace CuteSurvivors
                 else
                 {
                     float v = (y + 0.5f) / Tex; // 0 底 1 顶（贴图 y 向上）
-                    float shade = bevel ? Mathf.Lerp(0.74f, 1f, Mathf.SmoothStep(0.18f, 0.62f, v)) : 1f;
+                    float shade = bevel ? Mathf.Lerp(0.66f, 0.9f, Mathf.SmoothStep(0.15f, 0.65f, v)) : 1f;
                     // 石头的斑点质感
-                    if (bevel) shade *= 0.9f + 0.1f * Hash(x, y);
-                    // 顶部内侧高光
-                    if (bevel && d > -outline - 3.5f && v > 0.55f) shade = 1f;
+                    if (bevel) shade *= 0.9f + 0.1f * Hash(x / 2, y / 2);
+                    // 顶部内侧一道高光
+                    if (bevel && d > -outline - 5f && v > 0.55f) shade = 1f;
+                    // 离边一点的地方刻一圈细线（哥特式的双线边框）
+                    if (bevel && d < -outline - 9f && d > -outline - 12f) shade = Mathf.Min(1f, shade + 0.2f);
+                    if (bevel && d <= -outline - 12f && d > -outline - 14f) shade *= 0.7f;
                     c = new Color(shade, shade, shade, 1f);
                     // 描边和填充之间做一点抗锯齿过渡
                     c = Color.Lerp(c, Ink, Mathf.Clamp01(d + outline + 0.5f));
@@ -180,8 +183,8 @@ namespace CuteSurvivors
             for (int y = 0; y < Tex; y++)
             for (int x = 0; x < Tex; x++)
             {
-                float d = RoundRectDistance(x + 0.5f, y + 0.5f, Tex, 22f);
-                float a = 1f - Mathf.SmoothStep(-8f, 6f, d);
+                float d = RoundRectDistance(x + 0.5f, y + 0.5f, Tex, 44f);
+                float a = 1f - Mathf.SmoothStep(-16f, 12f, d);
                 px[y * Tex + x] = new Color(0f, 0f, 0f, a);
             }
             tex.SetPixels(px);
@@ -459,6 +462,15 @@ namespace CuteSurvivors
                 NineSlice(new Rect(r.x, r.y + depth, r.width, r.height), flatTex, corner, side);
             }
             NineSlice(r, panelTex, corner, color);
+            // 大面板四角钉上铁铆钉
+            if (shadow && r.width >= 220f && r.height >= 120f)
+            {
+                float inset = Mathf.Max(10f, corner * 0.55f);
+                var rivet = new Color(0.55f, 0.5f, 0.52f);
+                foreach (var p in new[] { new Vector2(r.x + inset, r.y + inset), new Vector2(r.xMax - inset, r.y + inset),
+                                          new Vector2(r.x + inset, r.yMax - inset), new Vector2(r.xMax - inset, r.yMax - inset) })
+                    Circle(new Rect(p.x - 6f, p.y - 6f, 12f, 12f), rivet, false);
+            }
         }
 
         /// <summary>嵌进面板里的凹槽（卡片里的羊皮纸）：上沿一道内阴影，看起来是往里凹的。</summary>
@@ -536,10 +548,12 @@ namespace CuteSurvivors
         public static void PumpkinIcon(Rect r, float glow = 0f)
         {
             EnsureTextures();
-            if (!Repaint) return;
-            if (glow > 0f)
+            if (glow > 0f && Repaint)
                 Glow(new Rect(r.x - r.width * 0.45f, r.y - r.height * 0.35f, r.width * 1.9f, r.height * 1.9f),
                      new Color(1f, 0.55f, 0.15f, 0.55f * glow));
+            // 优先用 KayKit 的南瓜灯模型（3D 图标）
+            if (IconStudio.Draw(new Rect(r.x - r.width * 0.1f, r.y - r.height * 0.12f, r.width * 1.2f, r.height * 1.2f), "pumpkin_jack")) return;
+            if (!Repaint) return;
             Color old = GUI.color;
             GUI.color = new Color(0f, 0f, 0f, 0.45f * old.a);
             GUI.DrawTexture(new Rect(r.x + 2, r.y + r.height * 0.06f, r.width, r.height), pumpkinTex);
@@ -676,7 +690,7 @@ namespace CuteSurvivors
                 float fw = Mathf.Max(inner.height, inner.width * Mathf.Clamp01(value));
                 Rect fill = new Rect(inner.x, inner.y, fw, inner.height);
                 EnsureTextures();
-                NineSlice(fill, panelTex, ic, color);
+                NineSlice(fill, flatTex, ic, color * new Color(0.85f, 0.85f, 0.85f, 1f));
                 // 填充上半部分一道亮光
                 Flat(new Rect(fill.x + ic * 0.6f, fill.y + 2, Mathf.Max(0f, fill.width - ic * 1.2f), inner.height * 0.28f),
                      new Color(1f, 1f, 1f, 0.35f), inner.height * 0.14f);

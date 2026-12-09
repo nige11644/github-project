@@ -143,6 +143,7 @@ namespace CuteSurvivors.EditorTools
                 library.chest = LoadModel("Dungeon/chest_gold") ?? LoadModel("Dungeon/chest");
                 library.food = LoadModel("Dungeon/plate_food_A");
                 library.axe = LoadModel("Adventurers/Accessories/axe_1handed");
+                library.icons = BuildIcons();
 
                 EditorUtility.SetDirty(library);
                 AssetDatabase.SaveAssets();
@@ -623,6 +624,62 @@ namespace CuteSurvivors.EditorTools
             library = ScriptableObject.CreateInstance<ModelLibrary>();
             AssetDatabase.CreateAsset(library, LibraryPath);
             return library;
+        }
+
+        /// <summary>每个升级/道具用哪个 KayKit 模型当图标（回旋镖是代码生成的，不在这里）。</summary>
+        static readonly string[,] IconModels =
+        {
+            // 武器
+            { "magic_missile", "Adventurers/Accessories/wand" },
+            { "slash", "Adventurers/Accessories/sword_1handed" },
+            { "orbit_axes", "Adventurers/Accessories/axe_1handed" },
+            { "poison_pool", "Dungeon/bottle_A_green" },
+            { "lightning", "Adventurers/Accessories/staff" },
+            { "arcane_barrage", "Adventurers/Accessories/spellbook_open" },
+            { "guardian_storm", "Adventurers/Accessories/axe_2handed" },
+            // 被动
+            { "power_ring", "Dungeon/sword_shield_gold" },
+            { "swift_boots", "Dungeon/bottle_B_green" },
+            { "magnet", "Dungeon/keyring" },
+            { "hourglass", "Halloween/candle_melted" },
+            { "small_shield", "Adventurers/Accessories/shield_round" },
+            { "multi_scroll", "Adventurers/Accessories/spellbook_closed" },
+            { "hawk_eye", "Adventurers/Accessories/crossbow_1handed" },
+            { "whetstone", "Adventurers/Accessories/dagger" },
+            { "clover", "Dungeon/coin_stack_small" },
+            { "heal", "Dungeon/plate_food_A" },
+            // 道具
+            { "item_fang", "Halloween/bone_A" },
+            { "item_rune", "Adventurers/Accessories/smokebomb" },
+            { "item_charm", "Halloween/skull_candle" },
+            { "item_edge", "Adventurers/Accessories/sword_2handed" },
+            { "item_gloves", "Adventurers/Accessories/mug_full" },
+            { "item_feather", "Adventurers/Accessories/arrow_bow" },
+            { "item_clover", "Halloween/pumpkin_yellow_small" },
+            { "item_lodestone", "Dungeon/key" },
+            { "item_thorns", "Adventurers/Accessories/shield_spikes" },
+            { "item_pouch", "Dungeon/coin_stack_medium" },
+            // 界面装饰
+            { "pumpkin_jack", "Halloween/pumpkin_orange_jackolantern" },
+            { "pumpkin_yellow_jack", "Halloween/pumpkin_yellow_jackolantern" },
+            { "skull", "Halloween/skull" },
+            { "skull_candle", "Halloween/skull_candle" },
+            { "chest", "Dungeon/chest_gold" },
+            { "coin", "Dungeon/coin" },
+            { "candle", "Halloween/candle_triple" },
+            { "gravestone", "Halloween/gravestone" },
+        };
+
+        static List<ModelLibrary.Icon> BuildIcons()
+        {
+            var list = new List<ModelLibrary.Icon>();
+            for (int i = 0; i < IconModels.GetLength(0); i++)
+            {
+                var model = LoadModel(IconModels[i, 1]);
+                if (model == null) { Debug.LogWarning($"[KayKit 设置] 图标模型没找到：{IconModels[i, 1]}.fbx"); continue; }
+                list.Add(new ModelLibrary.Icon { id = IconModels[i, 0], model = model });
+            }
+            return list;
         }
 
         static GameObject LoadModel(string relativePathWithoutExtension) =>

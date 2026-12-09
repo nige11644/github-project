@@ -27,7 +27,8 @@ namespace CuteSurvivors
             public Color frame;
             public string header;          // 卡片顶部边框上的白字（稀有度）
             public Color coin;
-            public string glyph;           // 硬币上的字
+            public string glyph;           // 硬币上的字（没有图标模型时用）
+            public string iconId;          // 图标模型 id（见 IconStudio），有的话卡上摆真模型
             public string badge;           // 「新！」「Lv 2 → 3」
             public Color badgeColor;
             public string title;
@@ -48,6 +49,7 @@ namespace CuteSurvivors
             public float delay, hover;
             public Vector2 tilt;
             public Transform coin;
+            public bool model;             // coin 是真模型（整圈慢慢转）
             public Renderer frameRenderer;
             public Color frameColor;
             public bool shiny;
@@ -221,7 +223,9 @@ namespace CuteSurvivors
                 c.root.rotation = Quaternion.Euler(c.tilt.y * 12f, -c.tilt.x * 14f + (1f - flip) * 180f, -c.tilt.x * 2f);
                 c.root.localScale = Vector3.one * (1f + 0.05f * c.hover);
 
-                if (c.coin != null)
+                if (c.coin != null && c.model)
+                    c.coin.localRotation = Quaternion.Euler(12f, now * (35f + 120f * c.hover) + i * 40f, 0f);
+                else if (c.coin != null)
                     c.coin.localRotation = Quaternion.Euler(0f, Mathf.Sin(now * 1.8f + i) * 28f + c.hover * Mathf.Sin(now * 9f) * 12f, 0f);
 
                 if (c.shiny && c.frameRenderer != null)
@@ -349,13 +353,30 @@ namespace CuteSurvivors
                 float z = front - 10f;
 
                 float coinY = paperTop - 70f;
-                card.coin = new GameObject("Coin").transform;
-                card.coin.SetParent(card.root, false);
-                card.coin.localPosition = P(0, coinY, front - 26f);
-                card.coin.gameObject.layer = Layer;
-                Solid(card.coin, "Rim", RoundedBox(112f, 112f, 56f, 16f, 3f, s), P(0, 0, 3f), UiKit.Ink);
-                Solid(card.coin, "Face", RoundedBox(104f, 104f, 52f, 22f, 10f, s), Vector3.zero, spec.coin);
-                Label(card.coin, spec.glyph, P(0, 2f, -13f), 54f, Color.white, TextAnchor.MiddleCenter, true, true);
+                // 图标：优先摆真模型（站在一个发光的小底座前面慢慢转），没有模型才用硬币
+                var iconSpot = new GameObject("IconSpot").transform;
+                iconSpot.SetParent(card.root, false);
+                iconSpot.localPosition = P(0, coinY, front - 60f);
+                iconSpot.gameObject.layer = Layer;
+                var model = IconStudio.SpawnModel(spec.iconId, iconSpot, 128f * s);
+                if (model != null)
+                {
+                    card.coin = model.transform;
+                    card.model = true;
+                    // 背后一块深色圆盘 + 一圈彩色光边，让模型从羊皮纸上跳出来
+                    Solid(card.root, "IconRim", RoundedBox(128f, 128f, 64f, 8f, 3f, s), P(0, coinY, front - 7f), spec.frame);
+                    Solid(card.root, "IconBack", RoundedBox(116f, 116f, 58f, 10f, 4f, s), P(0, coinY, front - 10f), new Color(0.16f, 0.13f, 0.18f));
+                }
+                else
+                {
+                    card.coin = new GameObject("Coin").transform;
+                    card.coin.SetParent(card.root, false);
+                    card.coin.localPosition = P(0, coinY, front - 26f);
+                    card.coin.gameObject.layer = Layer;
+                    Solid(card.coin, "Rim", RoundedBox(112f, 112f, 56f, 16f, 3f, s), P(0, 0, 3f), UiKit.Ink);
+                    Solid(card.coin, "Face", RoundedBox(104f, 104f, 52f, 22f, 10f, s), Vector3.zero, spec.coin);
+                    Label(card.coin, spec.glyph, P(0, 2f, -13f), 54f, Color.white, TextAnchor.MiddleCenter, true, true);
+                }
 
                 float y = coinY - 66f;
                 if (!string.IsNullOrEmpty(spec.badge))
@@ -426,6 +447,13 @@ namespace CuteSurvivors
             root.SetParent(parent, false);
             root.localPosition = localPos;
             root.localRotation = Quaternion.Euler(0f, -18f, 8f);
+            // 有 KayKit 的南瓜灯模型就用它
+            var kaykit = IconStudio.SpawnModel(lit ? "pumpkin_jack" : "pumpkin_yellow_jack", root, size * 1.15f);
+            if (kaykit != null)
+            {
+                kaykit.transform.localRotation = Quaternion.Euler(-8f, 180f, 0f); // 南瓜脸朝镜头
+                return;
+            }
             float r = size * 0.5f;
             Solid(root, "Body", PumpkinMesh(), Vector3.zero, new Color(1f, 0.52f, 0.12f)).transform.localScale = Vector3.one * r;
             var stemR = Solid(root, "Stem", RoundedBox(14f, 26f, 6f, 14f, 3f, 1f), new Vector3(0f, r * 0.82f, 0f), new Color(0.4f, 0.45f, 0.2f));

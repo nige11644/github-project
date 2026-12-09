@@ -150,7 +150,7 @@ namespace CuteSurvivors
             foreach (var w in um.Weapons)
             {
                 if (w == null || w.Data == null) continue;
-                Slot(new Rect(x, y, 58, 58), w.Data.color, w.Data.displayName, $"{w.Level}",
+                Slot(new Rect(x, y, 58, 58), w.Data.id, w.Data.color, w.Data.displayName, $"{w.Level}",
                      $"{w.Data.displayName}  Lv {w.Level}/{w.Data.MaxLevel}", w.Level >= w.Data.MaxLevel);
                 x += 64f;
             }
@@ -163,7 +163,7 @@ namespace CuteSurvivors
                 foreach (var p in um.Stats.Passives)
                 {
                     int lv = um.Stats.GetLevel(p);
-                    Slot(new Rect(x, y, 46, 46), p.color, p.displayName, $"{lv}",
+                    Slot(new Rect(x, y, 46, 46), p.id, p.color, p.displayName, $"{lv}",
                          $"{p.displayName}  Lv {lv}/{p.maxLevel}\n{p.description}", lv >= p.maxLevel);
                     x += 52f;
                 }
@@ -179,8 +179,12 @@ namespace CuteSurvivors
                 foreach (var item in items.Owned)
                 {
                     Rect r = new Rect(x, y, 40, 40);
-                    UiKit.Circle(r, item.color);
-                    UiKit.Text(r, UiKit.Glyph(item.name), glyph, Color.white, 1.5f);
+                    UiKit.Panel(r, UiKit.Plum, 10f, true, 3f);
+                    if (!IconStudio.Draw(new Rect(r.x - 2, r.y - 4, r.width + 4, r.width + 4), IconStudio.IdForItem(item)))
+                    {
+                        UiKit.Circle(r, item.color);
+                        UiKit.Text(r, UiKit.Glyph(item.name), glyph, Color.white, 1.5f);
+                    }
                     UiKit.Text(new Rect(r.x + 18, r.y + 24, 26, 18), $"×{items.Stacks(item)}", tiny, UiKit.Gold, 1.5f);
                     if (r.Contains(Event.current.mousePosition))
                         tooltip = $"{item.name}  ×{items.Stacks(item)}\n每层：{item.perStack}";
@@ -191,12 +195,18 @@ namespace CuteSurvivors
         }
 
         /// <summary>方形图标格：深色底 + 彩色圆形图标 + 名字首字 + 右下角等级。满级金边。</summary>
-        void Slot(Rect r, Color color, string name, string level, string tip, bool maxed)
+        void Slot(Rect r, string iconId, Color color, string name, string level, string tip, bool maxed)
         {
-            UiKit.Panel(r, maxed ? UiKit.Gold : UiKit.PlumLight, 12f);
-            Rect icon = new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12);
-            UiKit.Circle(icon, color, false);
-            UiKit.Text(icon, UiKit.Glyph(name), r.width > 50 ? glyphBig : glyph, Color.white, 2f);
+            UiKit.Panel(r, maxed ? UiKit.Gold : UiKit.Plum, 12f);
+            // 底下一圈物品颜色的微光，上面是转动的 3D 小模型
+            UiKit.Glow(new Rect(r.x - 4, r.y - 2, r.width + 8, r.height + 8), new Color(color.r, color.g, color.b, 0.35f));
+            Rect icon = new Rect(r.x + 2, r.y + 1, r.width - 4, r.height - 4);
+            if (!IconStudio.Draw(icon, iconId))
+            {
+                Rect circle = new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12);
+                UiKit.Circle(circle, color, false);
+                UiKit.Text(circle, UiKit.Glyph(name), r.width > 50 ? glyphBig : glyph, Color.white, 2f);
+            }
             Rect lv = new Rect(r.xMax - 22, r.yMax - 20, 26, 22);
             UiKit.Panel(lv, maxed ? UiKit.Gold : UiKit.Ink, 8f, false);
             UiKit.Text(lv, maxed ? "满" : level, tiny, maxed ? UiKit.Ink : Color.white, 0f);
@@ -485,6 +495,7 @@ namespace CuteSurvivors
                     header = o.RarityName,
                     coin = o.Color,
                     glyph = UiKit.Glyph(o.Title),
+                    iconId = IconStudio.IdFor(o),
                     badge = o.Badge,
                     badgeColor = o.IsNew ? UiKit.Green : UiKit.Gold,
                     title = o.Title,
@@ -520,8 +531,12 @@ namespace CuteSurvivors
 
             // 图标
             Rect icon = new Rect(card.center.x - 52, inner.y + 18, 104, 104);
-            UiKit.Circle(icon, option.Color);
-            UiKit.Text(icon, UiKit.Glyph(option.Title), huge, Color.white, 3f);
+            UiKit.Circle(icon, new Color(0.2f, 0.17f, 0.22f));
+            if (!IconStudio.Draw(new Rect(icon.x - 10, icon.y - 14, icon.width + 20, icon.height + 20), IconStudio.IdFor(option)))
+            {
+                UiKit.Circle(icon, option.Color);
+                UiKit.Text(icon, UiKit.Glyph(option.Title), huge, Color.white, 3f);
+            }
 
             // 「新！」或等级变化
             string badge = option.Badge;

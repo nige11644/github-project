@@ -26,6 +26,25 @@ namespace CuteSurvivors
             public RuntimeAnimatorController controller;
         }
 
+        [Serializable]
+        public class Icon
+        {
+            [Tooltip("武器/被动的 id，道具是 item_ 加道具 id，另外还有 heal、pumpkin_jack 等")]
+            public string id;
+            public GameObject model;
+        }
+
+        [Header("图标模型（升级卡片、道具格子上显示的 3D 小模型）")]
+        public List<Icon> icons = new List<Icon>();
+
+        public GameObject FindIcon(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            foreach (var icon in icons)
+                if (icon != null && icon.id == id) return icon.model;
+            return null;
+        }
+
         [Header("角色")]
         public List<Entry> characters = new List<Entry>();
         [Tooltip("玩家用哪个勇者")]

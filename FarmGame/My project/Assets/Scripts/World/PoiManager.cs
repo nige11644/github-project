@@ -696,8 +696,12 @@ namespace CuteSurvivors
             Rect inner = new Rect(card.x + 10, card.y + 10, card.width - 20, card.height - 20);
             UiKit.Inset(inner, dim ? new Color(0.75f, 0.72f, 0.7f) : UiKit.Parchment, 16f);
             Rect icon = new Rect(card.center.x - 42, inner.y + 16, 84, 84);
-            UiKit.Circle(icon, dim ? Color.gray : item.color);
-            UiKit.Text(icon, UiKit.Glyph(item.name), title, Color.white, 2.5f);
+            UiKit.Circle(icon, new Color(0.2f, 0.17f, 0.22f));
+            if (!IconStudio.Draw(new Rect(icon.x - 10, icon.y - 14, icon.width + 20, icon.width + 20), IconStudio.IdForItem(item)))
+            {
+                UiKit.Circle(icon, dim ? Color.gray : item.color);
+                UiKit.Text(icon, UiKit.Glyph(item.name), title, Color.white, 2.5f);
+            }
             UiKit.Text(new Rect(inner.x, icon.yMax + 10, inner.width, 36), name, cardTitle, UiKit.Brown, 0f);
             GUI.Label(new Rect(inner.x + 16, icon.yMax + 50, inner.width - 32, 60), $"每层：{item.perStack}", text);
             UiKit.Text(new Rect(inner.x, inner.yMax - 70, inner.width, 30), footer, price, Color.white, 2f);
