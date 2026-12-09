@@ -39,7 +39,10 @@ namespace CuteSurvivors
             // 魔法飞弹：发光法球（柔光 + 星芒）+ 拖尾；贴图没生成时退回纯色小球
             go = new GameObject("MagicMissile");
             go.transform.SetParent(container, false);
-            if (!Vfx.GlowOrb(go.transform, Data.color, 0.42f))
+            // 有 Cartoon FX 就用它的发光核心（循环粒子），没有用自己的发光法球，再没有用纯色小球
+            var lib = VfxLibrary.Load();
+            if (Vfx.Attach(lib != null ? lib.cfxMissile : null, go.transform, 0.6f) == null
+                && !Vfx.GlowOrb(go.transform, Data.color, 0.42f))
                 Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, go.transform, "Ball", false);
             Vfx.AddTrail(go, Data.color, 0.35f, 0.22f);
             var missile = go.AddComponent<Projectile>();

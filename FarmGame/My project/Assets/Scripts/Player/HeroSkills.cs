@@ -375,7 +375,9 @@ namespace CuteSurvivors
             if (Has("m_barrier")) health.GrantGrace(2f);
             Color ice = new Color(0.72f, 0.9f, 1f);
             Vfx.Flash(at + Vector3.up * 1.5f, color, 9f, 3f, 0.25f);
-            Vfx.MagicCircle(at, 2.8f, color, 0.9f);
+            // Cartoon FX：脚下一圈旋转冰刃 + 魔法烟雾
+            if (!Vfx.Cfx(l => l.cfxIceSpiral, at + Vector3.up * 0.6f, 2.2f)) Vfx.MagicCircle(at, 2.8f, color, 0.9f);
+            Vfx.Cfx(l => l.cfxMagicPoof, at + Vector3.up * 0.5f, 1.2f);
 
             for (int k = 0; k < radii.Length; k++)
             {
@@ -396,6 +398,12 @@ namespace CuteSurvivors
                     }
                     Vfx.Ring(at, color, inner, r + 0.3f, 0.3f);
                     Vfx.Burst(at + Vector3.up * 0.4f, color, 14 + wave * 8, 4f + wave * 2f, 0.22f, 0.5f);
+                    // 每圈冰刺外缘炸开几朵冰花（Cartoon FX）
+                    for (int f = 0; f < 4 + wave * 2; f++)
+                    {
+                        Vector3 d = Quaternion.Euler(0f, f * 360f / (4 + wave * 2) + wave * 20f, 0f) * Vector3.forward;
+                        Vfx.Cfx(l => l.cfxIceHit, at + d * r + Vector3.up * 0.4f, 0.8f);
+                    }
                     int hit = DamageArea(at, r, Power(30f), 4f, slow: slow, slowSeconds: slowSeconds, exclude: alreadyHit, source: "冰霜新星");
                     if (wave == radii.Length - 1 && Has("m_shards"))
                         for (int d = 0; d < 12; d++)
@@ -473,8 +481,9 @@ namespace CuteSurvivors
                 idleBolts.Push(view);
 
                 Vfx.Flash(target + Vector3.up * 1.2f, color, 9f, 6f, 0.25f);
-                Vfx.Ring(target, Color.white, 0.3f, radius * 0.6f, 0.15f);
-                Vfx.Ring(target, color, 0.5f, radius, 0.35f);
+                // Cartoon FX 火焰爆炸（没有就用烟尘冲击波）
+                if (!Vfx.Cfx(l => l.cfxFireExplosion, target + Vector3.up * 0.3f, radius * 0.5f))
+                    Vfx.Ring(target, color, 0.5f, radius, 0.35f);
                 Vfx.Burst(target + Vector3.up * 0.3f, color, 30, 8f, 0.3f, 0.6f, true);
                 Vfx.Debris(target, new Color(0.36f, 0.3f, 0.27f), 10, 4f);
                 Vfx.ImpactFlash(target, radius, color);

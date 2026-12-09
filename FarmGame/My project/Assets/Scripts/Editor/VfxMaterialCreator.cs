@@ -53,6 +53,14 @@ namespace CuteSurvivors.EditorTools
             Fill(ref library.multiImpactPrefab, free + "Multiple Impact.prefab");
             Fill(ref library.heavySlashDark, heavy + "white-black bolder.prefab");
             Fill(ref library.heavySlashRed, heavy + "white-red bolder.prefab");
+            const string cfx = "Assets/JMO Assets/Cartoon FX Remaster/CFXR Prefabs/";
+            Fill(ref library.cfxMissile, cfx + "Light/CFXR3 LightGlow A (Loop).prefab");
+            Fill(ref library.cfxMagicHit, cfx + "Impacts/CFXR Impact Glowing HDR (Blue).prefab");
+            Fill(ref library.cfxElectricHit, cfx + "Electric/CFXR3 Hit Electric C (Air).prefab");
+            Fill(ref library.cfxIceHit, cfx + "Ice/CFXR3 Hit Ice B (Air).prefab");
+            Fill(ref library.cfxIceSpiral, cfx + "Sword Trails/Ice/CFXR4 Sword Trail ICE (360 Spiral).prefab");
+            Fill(ref library.cfxFireExplosion, cfx + "Explosions/CFXR3 Fire Explosion B.prefab");
+            Fill(ref library.cfxMagicPoof, cfx + "Misc/CFXR Magic Poof.prefab");
             if (library.groundCrack == null || force)
             {
                 var crack = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Free Slash VFX/Textures/Ground Crack.png");

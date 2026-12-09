@@ -58,6 +58,22 @@ namespace CuteSurvivors
         [Tooltip("粗刀光：野蛮人狂暴（白红）")]
         public GameObject heavySlashRed;
 
+        [Header("Cartoon FX Remaster Free（资源商店免费包）：法师的法术特效")]
+        [Tooltip("魔法飞弹的发光核心（循环）")]
+        public GameObject cfxMissile;
+        [Tooltip("魔法飞弹命中")]
+        public GameObject cfxMagicHit;
+        [Tooltip("落雷劈中的电击爆点")]
+        public GameObject cfxElectricHit;
+        [Tooltip("冰霜新星：每圈冰刺炸开的冰花")]
+        public GameObject cfxIceHit;
+        [Tooltip("冰霜新星：脚下一圈旋转冰刃")]
+        public GameObject cfxIceSpiral;
+        [Tooltip("陨石落地的火焰爆炸")]
+        public GameObject cfxFireExplosion;
+        [Tooltip("施法时的魔法烟雾")]
+        public GameObject cfxMagicPoof;
+
         [Header("刀光朝向微调（看了预览截图后调）")]
         [Tooltip("Free Slash 刀光在「面朝 +Z」基础上再转多少度")]
         public Vector3 slashEuler = new Vector3(0f, 90f, 0f);

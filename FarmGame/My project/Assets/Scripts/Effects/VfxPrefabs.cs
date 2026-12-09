@@ -64,6 +64,7 @@ namespace CuteSurvivors
                 {
                     var go = Object.Instantiate(prefab);
                     go.name = prefab.name;
+                    Tame(go);
                     return go;
                 });
                 prefabPools[prefab] = pool;
@@ -88,6 +89,50 @@ namespace CuteSurvivors
                 vfx.Play();
             }
             return true;
+        }
+
+        /// <summary>
+        /// Cartoon FX 的特效脚本默认播完就把自己删掉，还会自己震镜头；
+        /// 我们用对象池反复播、震屏也有自己的一套，所以把它改成「播完什么都不做」、关掉它的震屏。
+        /// 用反射改，不直接引用 Cartoon FX 的代码（没导入这个包也能编译）。
+        /// </summary>
+        static void Tame(GameObject go)
+        {
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+            {
+                if (mb == null) continue;
+                var type = mb.GetType();
+                if (type.Name != "CFXR_Effect") continue;
+                var clear = type.GetField("clearBehavior");
+                if (clear != null) clear.SetValue(mb, System.Enum.ToObject(clear.FieldType, 0)); // None
+                var shake = type.GetField("GlobalDisableCameraShake",
+                    System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
+                if (shake != null) shake.SetValue(null, true);
+            }
+        }
+
+        /// <summary>把一个循环特效（比如飞弹的发光核心）挂到 parent 下面一直播，返回它；没有预制体返回 null。</summary>
+        public static GameObject Attach(GameObject prefab, Transform parent, float scale)
+        {
+            if (prefab == null) return null;
+            var go = Object.Instantiate(prefab, parent);
+            go.transform.localPosition = Vector3.zero;
+            go.transform.localRotation = Quaternion.identity;
+            go.transform.localScale = Vector3.one * scale;
+            Tame(go);
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true))
+            {
+                var main = ps.main;
+                main.loop = true;
+            }
+            return go;
+        }
+
+        /// <summary>按名字在 VfxLibrary 里取一个 Cartoon FX 特效，在 position 播一次。</summary>
+        public static bool Cfx(System.Func<VfxLibrary, GameObject> pick, Vector3 position, float scale = 1f)
+        {
+            var lib = VfxLibrary.Load();
+            return lib != null && PlayPrefab(pick(lib), position, Quaternion.identity, scale);
         }
 
         /// <summary>估算预制体播完要多久：粒子取「时长 + 最长寿命」，VFX Graph 给 1.5 秒。</summary>

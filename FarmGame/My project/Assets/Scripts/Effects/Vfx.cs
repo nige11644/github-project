@@ -280,6 +280,7 @@ namespace CuteSurvivors
             fx.Show(0.12f);
 
             Bolt(target, color);
+            Cfx(l => l.cfxElectricHit, target + Vector3.up * 0.4f, 1f); // Cartoon FX 电击爆点
             Burst(target + Vector3.up * 0.2f, color, 14, 6f, 0.25f, 0.35f, true);
             Flash(target + Vector3.up * 1.5f, color, 7f, 4f, 0.15f);
             GroundDecal(ref electrics, "VFX_Electric", electricMaterial, target, 1.8f, color, 0.18f, false);

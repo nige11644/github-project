@@ -72,9 +72,12 @@ namespace CuteSurvivors
                 enemy.TakeDamage(damage, velocity, knockback, source);
                 if (hitColor.a > 0f)
                 {
-                    // 法球命中：炸开一团同色碎光 + 星芒
-                    Vfx.Burst(transform.position, hitColor, 8, 4f, 0.18f, 0.3f);
-                    Vfx.HitStar(transform.position, hitColor, 1.2f);
+                    // 法球命中：Cartoon FX 的发光撞击；没有就炸一团同色碎光 + 星芒
+                    if (!Vfx.Cfx(l => l.cfxMagicHit, transform.position, 0.7f))
+                    {
+                        Vfx.Burst(transform.position, hitColor, 8, 4f, 0.18f, 0.3f);
+                        Vfx.HitStar(transform.position, hitColor, 1.2f);
+                    }
                 }
 
                 if (pierceLeft <= 0)
