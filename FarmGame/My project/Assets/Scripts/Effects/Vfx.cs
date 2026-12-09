@@ -316,17 +316,26 @@ namespace CuteSurvivors
 
         // ---------------- 光环 ----------------
 
-        /// <summary>地上一圈从 fromRadius 扩散到 toRadius 并淡出的光环。</summary>
+        /// <summary>
+        /// 冲击波：沿着圆周扬起一圈带颜色的烟尘，再向四周飞散一把火星。
+        /// （原来是一张圆环贴图放大淡出，边缘硬、看着廉价，换成了软的烟尘）
+        /// </summary>
         public static void Ring(Vector3 center, Color color, float fromRadius, float toRadius, float duration)
         {
             Init();
-            if (rings == null) rings = new EffectPool(CreateRingObject);
-            TimedHide fx = rings.Get();
-            center.y = 0.08f;
-            fx.transform.position = center;
-            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * fromRadius * 2f, Vector3.one * toRadius * 2f, duration);
-            fx.GetComponent<FadeOverLife>().Play(color, duration);
-            fx.Show(duration);
+            center.y = 0.15f;
+            float radius = Mathf.Lerp(fromRadius, toRadius, 0.65f);
+            int puffs = Mathf.Clamp(Mathf.RoundToInt(toRadius * 2.4f), 6, 18);
+            Color mist = Color.Lerp(color, new Color(0.55f, 0.52f, 0.5f), 0.25f);
+            mist.a = Mathf.Min(color.a, 0.5f);
+            float start = Random.value * 360f;
+            for (int i = 0; i < puffs; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, start + i * 360f / puffs, 0f) * Vector3.forward;
+                Smoke(center + dir * radius, 1, mist, 0.25f + toRadius * 0.04f);
+            }
+            Burst(center, color, Mathf.Clamp(puffs, 6, 14), Mathf.Max(2f, toRadius / Mathf.Max(0.1f, duration) * 0.5f),
+                  0.13f, Mathf.Clamp(duration, 0.25f, 0.6f), false);
         }
 
         static GameObject CreateRingObject()

@@ -234,26 +234,23 @@ namespace CuteSurvivors
         public static void ImpactFlash(Vector3 center, float radius, Color color, float seconds = 0.22f)
         {
             Init();
+            // 有刀光包就用它的撞击特效（光芒 + 碎光），比平铺的光斑贴图立体得多
+            if (ImpactPrefab(center + Vector3.up * 0.25f, Mathf.Max(0.5f, radius * 0.4f))) return;
             GroundDecal(ref impacts, "VFX_Impact", impactMaterial, center, radius, color, seconds, true);
         }
 
-        /// <summary>施法时脚下的旋转魔法阵。</summary>
+        /// <summary>
+        /// 施法 / 召唤：原地升起一团带颜色的雾气和往上飘的光点（原来是脚下旋转的魔法阵贴图，换掉了）。
+        /// </summary>
         public static void MagicCircle(Vector3 center, float radius, Color color, float seconds)
         {
             Init();
-            if (magics == null)
-                magics = new EffectPool(() =>
-                {
-                    var go = CreateFlatObject("VFX_MagicCircle", magicMaterial);
-                    go.AddComponent<Spin>();
-                    return go;
-                });
-            TimedHide fx = magics.Get();
-            center.y = 0.07f;
-            fx.transform.position = center;
-            fx.GetComponent<ScaleOverLife>().Play(Vector3.one * radius * 1.4f, Vector3.one * radius * 2.1f, Mathf.Min(0.25f, seconds));
-            fx.GetComponent<FadeOverLife>().Play(color, seconds * 1.3f);
-            fx.Show(seconds);
+            center.y = 0.1f;
+            Color mist = color;
+            mist.a = Mathf.Min(color.a, 0.45f);
+            Smoke(center, Mathf.Clamp(Mathf.RoundToInt(radius * 2f), 3, 10), mist, radius * 0.7f);
+            Burst(center + Vector3.up * 0.2f, color, Mathf.Clamp(Mathf.RoundToInt(radius * 4f), 6, 20), 2.2f, 0.12f,
+                  Mathf.Clamp(seconds * 0.5f, 0.4f, 1.2f), true);
         }
 
         /// <summary>平铺在地面上的一次性贴花：从 70% 放大到 100%（grow 时到 130%）并淡出。</summary>
