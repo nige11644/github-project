@@ -742,6 +742,7 @@ namespace CuteSurvivors.EditorTools
             { "coin", "Dungeon/coin" },
             { "candle", "Halloween/candle_triple" },
             { "gravestone", "Halloween/gravestone" },
+            { "lantern", "Halloween/lantern_hanging" },
         };
 
         static List<ModelLibrary.Icon> BuildIcons()
