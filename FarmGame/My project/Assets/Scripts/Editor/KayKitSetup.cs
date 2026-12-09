@@ -196,10 +196,10 @@ namespace CuteSurvivors.EditorTools
                     "table_small", "stool", "candle_triple", "sword_shield_broken", "trunk_small_A");
                 library.chest = LoadModel("Dungeon/chest_gold") ?? LoadModel("Dungeon/chest");
                 library.food = LoadModel("Dungeon/plate_food_A");
-                // 经验掉落：魂烛——点着的细蜡烛 / 粗蜡烛 / 骷髅蜡烛
-                library.gemSmall = LoadModel("Dungeon/candle_thin_lit") ?? LoadModel("Halloween/candle_thin");
-                library.gemMedium = LoadModel("Dungeon/candle_lit") ?? LoadModel("Halloween/candle");
-                library.gemLarge = LoadModel("Halloween/skull_candle");
+                // 经验掉落：墓地里的亡者遗骸——小骨头 / 大骨头 / 骷髅头
+                library.gemSmall = LoadModel("Halloween/bone_A");
+                library.gemMedium = LoadModel("Halloween/bone_C");
+                library.gemLarge = LoadModel("Halloween/skull");
                 library.axe = LoadModel("Adventurers/Accessories/axe_1handed");
                 library.icons = BuildIcons();
 

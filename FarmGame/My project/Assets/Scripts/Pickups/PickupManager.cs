@@ -178,21 +178,25 @@ namespace CuteSurvivors
             var root = new GameObject("Gem").transform;
             root.SetParent(container, false);
 
-            // 魂烛：点着的细蜡烛 / 粗蜡烛 / 骷髅蜡烛（KayKit），不加光圈，只有蜡烛自己的火苗
+            // 亡者遗骸：小骨头 / 大骨头 / 骷髅头（KayKit Halloween），掉在地上原地旋转，不加光圈
             var library = ModelLibrary.Load();
             GameObject prefab = library == null ? null : tier == 2 ? library.gemLarge : tier == 1 ? library.gemMedium : library.gemSmall;
             if (prefab != null)
             {
                 var model = Instantiate(prefab, root);
-                model.transform.localPosition = new Vector3(0f, -0.3f, 0f); // 立在地上（根节点在离地 0.35 米处）
-                model.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                float height = tier == 2 ? 0.75f : tier == 1 ? 0.65f : 0.55f;
+                model.transform.localPosition = Vector3.zero;
+                // 骨头斜着、骷髅头正立，转起来能看出形状
+                model.transform.localRotation = tier == 2
+                    ? Quaternion.Euler(0f, Random.Range(0f, 360f), 0f)
+                    : Quaternion.Euler(0f, Random.Range(0f, 360f), 30f);
                 var rends = model.GetComponentsInChildren<Renderer>();
                 if (rends.Length > 0)
                 {
                     Bounds b = rends[0].bounds;
                     foreach (var r in rends) b.Encapsulate(r.bounds);
-                    if (b.size.y > 0.0001f) model.transform.localScale *= height / b.size.y;
+                    float longest = Mathf.Max(b.size.x, b.size.y, b.size.z);
+                    float want = tier == 2 ? 0.6f : tier == 1 ? 0.7f : 0.5f;
+                    if (longest > 0.0001f) model.transform.localScale *= want / longest;
                 }
                 foreach (var r in model.GetComponentsInChildren<Renderer>())
                     r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
