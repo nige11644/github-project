@@ -29,10 +29,13 @@ namespace CuteSurvivors.EditorTools
             ("monster_ghost", "Flying_Ghost", 0.95f),
             ("monster_ghost_skull", "Flying_Ghost_Skull", 1f),
             ("monster_imp", "Flying_Demon", 0.95f),
-            ("monster_dragon", "Flying_Dragon_Evolved", 1.7f),
+            ("monster_dragon", "Flying_Dragon", 1.3f),
             ("monster_orc_skull", "Big_Orc_Skull", 1.3f),
-            ("monster_demon", "Big_Demon", 1.5f),
+            ("monster_blue_demon", "Big_BlueDemon", 1.5f),
             ("monster_mushroom_king", "Big_MushroomKing", 1.6f),
+            // Boss（同一个模型放大，颜色在 EnemyData.tint 里染）
+            ("boss_demon_lord", "Big_Demon", 3.8f),
+            ("boss_shadow_dragon", "Flying_Dragon_Evolved", 3.4f),
         };
 
         static readonly string[] Loops = { "Walk", "Run", "Idle", "Flying_Idle", "Fast_Flying" };
@@ -268,11 +271,11 @@ namespace CuteSurvivors.EditorTools
             var library = Resources.Load<ModelLibrary>("ModelLibrary");
             if (library == null) return;
             const int cell = 256, cols = 4;
-            var list = new List<(string id, ModelLibrary.Entry entry)>();
+            var list = new List<(string id, ModelLibrary.Entry entry, float height)>();
             foreach (var m in Monsters)
             {
                 var e = library.Find(m.id);
-                if (e != null) list.Add((m.id, e));
+                if (e != null) list.Add((m.id, e, m.height));
             }
             if (list.Count == 0) { Debug.LogWarning("还没有怪物预制体，先点「设置 KayKit 模型和动画」"); return; }
             int rows = (list.Count + cols - 1) / cols;
@@ -309,8 +312,10 @@ namespace CuteSurvivors.EditorTools
                     cam.clearFlags = CameraClearFlags.SolidColor;
                     cam.backgroundColor = new Color(0.22f, 0.2f, 0.26f);
                     cam.fieldOfView = 35f;
-                    cam.transform.position = new Vector3(0.6f, 2.2f, 6.5f);
-                    cam.transform.LookAt(new Vector3(0.6f, 1f, 0f));
+                    // Boss 个子大，镜头按身高往后拉
+                    float zoom = Mathf.Max(1f, list[i].height / 1.2f);
+                    cam.transform.position = new Vector3(0.6f, 2.2f * zoom, 6.5f * zoom);
+                    cam.transform.LookAt(new Vector3(0.6f, 1f * zoom, 0f));
                     cam.targetTexture = rt;
                     cam.Render();
                     cam.targetTexture = null;

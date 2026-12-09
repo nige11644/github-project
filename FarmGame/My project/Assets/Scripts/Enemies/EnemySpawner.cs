@@ -17,6 +17,7 @@ namespace CuteSurvivors
         bool[] eventFired = new bool[0];
         float nextEliteMinute;
         bool bossSpawned;
+        int nextMidBoss;
 
         void OnEnable() => GameManager.Restarted += ResetState;
         void OnDisable() => GameManager.Restarted -= ResetState;
@@ -34,6 +35,7 @@ namespace CuteSurvivors
             eventFired = new bool[Waves.events.Length];
             nextEliteMinute = Waves.firstEliteMinute;
             bossSpawned = false;
+            nextMidBoss = 0;
             EarlyBossBonus = 0f;
         }
 
@@ -131,7 +133,21 @@ namespace CuteSurvivors
                 }
             }
 
-            // 4. Boss。
+            // 4. 中期 Boss：到点出场；场上还有别的 Boss 就先等它被打败
+            var mids = Waves.midBosses;
+            if (!bossSpawned && mids != null && nextMidBoss < mids.Length && mids[nextMidBoss] != null
+                && mids[nextMidBoss].enemy != null && minutes >= mids[nextMidBoss].minute && enemies.Boss == null)
+            {
+                EnemyData mb = mids[nextMidBoss++].enemy;
+                Vector3 at = gm.Player.position + Vector3.forward * 11f;
+                float half = GameBootstrap.ArenaHalf - 5f;
+                at.x = Mathf.Clamp(at.x, -half, half);
+                at.z = Mathf.Clamp(at.z, -half, half);
+                float grow = 1f + Waves.healthGrowthPerMinute * minutes * 0.5f;
+                enemies.Spawn(mb, at, mb.health * grow, mb.moveSpeed, mb.contactDamage, mb.experience);
+            }
+
+            // 5. 最终 Boss。
             if (!bossSpawned && Waves.boss != null && minutes >= Waves.bossMinute)
             {
                 // 时间到了还没召唤：Boss 在主角前方不远处强制钻出来

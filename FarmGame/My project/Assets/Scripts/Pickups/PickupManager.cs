@@ -99,7 +99,16 @@ namespace CuteSurvivors
                 }
             }
 
-            if (enemy.IsBoss) return;
+            if (enemy.IsBoss)
+            {
+                // 中期 Boss：掉两个宝箱
+                if (!enemy.Data.finalBoss)
+                {
+                    SpawnItem(ItemKind.Chest, position + new Vector3(1.2f, 0f, 0f));
+                    SpawnItem(ItemKind.Chest, position + new Vector3(-1.2f, 0f, 0.5f));
+                }
+                return;
+            }
             if (enemy.IsElite)
             {
                 SpawnItem(ItemKind.Chest, position + new Vector3(0.8f, 0f, 0f));

@@ -56,6 +56,8 @@ namespace CuteSurvivors
         public float explodeDamageMultiplier = 2f;
         [Tooltip("Summoner：召唤的小兵和每次数量")]
         public EnemyData summon;
+        [Tooltip("最终 Boss：打败它就通关。中期 Boss 打败只掉宝箱和经验")]
+        public bool finalBoss;
         public int summonCount = 3;
     }
 }

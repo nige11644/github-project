@@ -157,8 +157,8 @@ namespace CuteSurvivors
             var skeletonMage = MakeEnemy("skeleton_mage", "骷髅法师", EnemyBehavior.Ranged, 12f, 1.8f, 6f, 5,
                 0.5f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.65f, 0.35f, 0.9f));
             var boss = MakeEnemy("skeleton_king", "骷髅王", EnemyBehavior.Boss, 3000f, 1.5f, 20f, 0,
-                1.9f, PrimitiveType.Sphere, new Vector3(3.6f, 3.6f, 3.6f), new Color(0.35f, 0.2f, 0.45f));
-            // 体型放大（模型在 KayKit 设置里放到 3.4 倍），亡灵召唤叫出小兵
+                2.1f, PrimitiveType.Sphere, new Vector3(3.6f, 3.6f, 3.6f), new Color(0.35f, 0.2f, 0.45f));
+            // 体型放大（模型在 KayKit 设置里放到 4.4 倍，换双手巨剑、染黑紫色），亡灵召唤叫出小兵
             // 第二批：同样是 KayKit 四种骷髅骨架，换上没用过的武器和盾牌，配新的行为
             var archer = MakeEnemy("skeleton_archer", "骷髅弩手", EnemyBehavior.Ranged, 10f, 2f, 5f, 3,
                 0.45f, PrimitiveType.Capsule, new Vector3(0.7f, 0.5f, 0.7f), new Color(0.8f, 0.7f, 0.4f));
@@ -217,7 +217,7 @@ namespace CuteSurvivors
             var orc = MakeEnemy("monster_orc_skull", "骷髅兽人", EnemyBehavior.Chaser, 80f, 1.3f, 11f, 8,
                 0.75f, PrimitiveType.Cube, new Vector3(1.3f, 1.3f, 1.3f), new Color(0.45f, 0.6f, 0.35f));
             orc.knockbackResistance = 0.7f;
-            var demon = MakeEnemy("monster_demon", "红恶魔", EnemyBehavior.Chaser, 130f, 1.5f, 14f, 12,
+            var demon = MakeEnemy("monster_blue_demon", "蓝恶魔", EnemyBehavior.Chaser, 130f, 1.5f, 14f, 12,
                 0.85f, PrimitiveType.Cube, new Vector3(1.5f, 1.5f, 1.5f), new Color(0.85f, 0.2f, 0.2f));
             demon.knockbackResistance = 0.8f;
             var mushKing = MakeEnemy("monster_mushroom_king", "蘑菇王", EnemyBehavior.Summoner, 60f, 1.4f, 8f, 14,
@@ -226,6 +226,20 @@ namespace CuteSurvivors
             mushKing.shootInterval = 6f;
             mushKing.summon = mushnub;
             mushKing.summonCount = 5;
+            // 三个 Boss：第 4 分钟恶魔领主、第 7 分钟暗影巨龙（中期，掉宝箱），第 10 分钟骷髅王（最终，通关）
+            var demonLord = MakeEnemy("boss_demon_lord", "恶魔领主", EnemyBehavior.Boss, 1200f, 1.6f, 16f, 150,
+                2f, PrimitiveType.Sphere, new Vector3(3.6f, 3.6f, 3.6f), new Color(0.7f, 0.2f, 0.2f));
+            demonLord.tint = new Color(0.75f, 0.4f, 0.4f);
+            demonLord.summon = imp;
+            demonLord.summonCount = 4;
+            var shadowDragon = MakeEnemy("boss_shadow_dragon", "暗影巨龙", EnemyBehavior.Boss, 2000f, 1.9f, 18f, 250,
+                2.2f, PrimitiveType.Sphere, new Vector3(4f, 4f, 4f), new Color(0.4f, 0.3f, 0.55f));
+            shadowDragon.tint = new Color(0.55f, 0.45f, 0.75f);
+            shadowDragon.summon = ghost;
+            shadowDragon.summonCount = 5;
+            boss.finalBoss = true;
+            boss.tint = new Color(0.6f, 0.5f, 0.78f);
+
             var dragon = MakeEnemy("monster_dragon", "幼龙", EnemyBehavior.Charger, 60f, 2.2f, 12f, 20,
                 0.9f, PrimitiveType.Sphere, new Vector3(1.6f, 1.6f, 1.6f), new Color(0.95f, 0.55f, 0.2f));
             dragon.dashInterval = 3.5f;
@@ -233,7 +247,8 @@ namespace CuteSurvivors
             dragon.dashSpeedMultiplier = 4f;
 
             db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, archer, guard, charger, bomber, necromancer, boss,
-                                        slime, mushnub, spiky, witch, ghost, ghostSkull, imp, orc, demon, mushKing, dragon });
+                                        slime, mushnub, spiky, witch, ghost, ghostSkull, imp, orc, demon, mushKing, dragon,
+                                        demonLord, shadowDragon });
 
             // ---------- 刷怪时间表（一局 10 分钟） ----------
             var waves = ScriptableObject.CreateInstance<WaveTable>();
@@ -286,6 +301,11 @@ namespace CuteSurvivors
                 MakeEvent(9f, WaveEventKind.Swarm, imp, 20),
             };
             waves.eliteEnemy = dragon; // 每隔几分钟一只金色幼龙，掉宝箱
+            waves.midBosses = new[]
+            {
+                new MidBoss { minute = 4f, enemy = demonLord },
+                new MidBoss { minute = 7f, enemy = shadowDragon },
+            };
             boss.summon = minion;
             boss.summonCount = 5;
             waves.boss = boss;

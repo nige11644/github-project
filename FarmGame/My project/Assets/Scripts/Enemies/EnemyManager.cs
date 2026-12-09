@@ -124,15 +124,15 @@ namespace CuteSurvivors
             Kills++;
             EnemyKilled?.Invoke(enemy);
             bool wasBoss = enemy.IsBoss;
+            bool wasFinal = wasBoss && enemy.Data.finalBoss;
+            bool wasCurrent = enemy == Boss;
             Vector3 deathAt = enemy.transform.position;
             Despawn(enemy);
             if (wasBoss) BossDirector.OnDeath(deathAt);
 
-            if (wasBoss)
-            {
-                Boss = null;
-                BossDefeated?.Invoke();
-            }
+            if (wasCurrent) Boss = null;
+            if (wasBoss && !wasFinal) HUD.Toast("Boss 被击败！宝箱掉落了");
+            if (wasFinal) BossDefeated?.Invoke(); // 只有最终 Boss 打败才通关
         }
 
         void Despawn(Enemy enemy)

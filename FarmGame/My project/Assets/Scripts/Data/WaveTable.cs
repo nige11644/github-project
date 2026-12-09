@@ -29,6 +29,14 @@ namespace CuteSurvivors
         public int count = 20;
     }
 
+    /// <summary>中期 Boss：到点出场，打败掉宝箱，不算通关。</summary>
+    [Serializable]
+    public class MidBoss
+    {
+        public float minute;
+        public EnemyData enemy;
+    }
+
     /// <summary>
     /// 一局的刷怪时间表：什么时候刷什么、刷多快，精英和 Boss 什么时候出现。
     /// </summary>
@@ -47,6 +55,9 @@ namespace CuteSurvivors
         public float eliteSpeedMultiplier = 0.8f;
         public float eliteScale = 1.6f;
         public int eliteExperience = 20;
+
+        [Header("中期 Boss（打败掉宝箱）")]
+        public MidBoss[] midBosses = Array.Empty<MidBoss>();
 
         [Header("Boss（打败即胜利）")]
         public EnemyData boss;

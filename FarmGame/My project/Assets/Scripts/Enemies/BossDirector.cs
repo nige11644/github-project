@@ -18,7 +18,47 @@ namespace CuteSurvivors
     /// </summary>
     public static class BossDirector
     {
-        enum State { Intro, Walk, SlamWindup, ChargeWindup, Charging, Summon, BoneRain, Roar }
+        enum State { Intro, Walk, SlamWindup, BreathWindup, ChargeWindup, Charging, Summon, BoneRain, Roar }
+
+        /// <summary>每个 Boss 的名字、横幅副标题、预警和雾气颜色。巨龙近身用喷火代替砸地。</summary>
+        struct Profile
+        {
+            public string subtitle, rageSubtitle;
+            public Color warn, aura, auraRage, rain;
+            public bool breath;
+        }
+
+        static Profile ProfileFor(Enemy e)
+        {
+            switch (e.Data.id)
+            {
+                case "boss_demon_lord":
+                    return new Profile
+                    {
+                        subtitle = "地狱之门已经打开", rageSubtitle = "地狱火柱从地下喷涌而出",
+                        warn = new Color(1f, 0.35f, 0.08f), aura = new Color(0.5f, 0.08f, 0.04f, 0.5f),
+                        auraRage = new Color(0.95f, 0.3f, 0.05f, 0.55f), rain = new Color(1f, 0.5f, 0.15f),
+                    };
+                case "boss_shadow_dragon":
+                    return new Profile
+                    {
+                        subtitle = "黑暗从天而降", rageSubtitle = "暗影火雨倾泻而下",
+                        warn = new Color(0.8f, 0.3f, 1f), aura = new Color(0.25f, 0.08f, 0.35f, 0.5f),
+                        auraRage = new Color(0.6f, 0.15f, 0.85f, 0.55f), rain = new Color(0.75f, 0.4f, 1f),
+                        breath = true,
+                    };
+                default:
+                    return new Profile
+                    {
+                        subtitle = "亡者之主 · 墓地的最终审判", rageSubtitle = "移动更快，出招更密",
+                        warn = new Color(1f, 0.18f, 0.12f), aura = new Color(0.35f, 0.08f, 0.25f, 0.45f),
+                        auraRage = new Color(0.75f, 0.1f, 0.08f, 0.5f), rain = new Color(0.9f, 0.88f, 0.8f),
+                    };
+            }
+        }
+
+        static Profile profile;
+        static Vector3 breathDir;
 
         static Enemy boss;
         static State state;
@@ -27,7 +67,7 @@ namespace CuteSurvivors
         static int attackCount;
         static Vector3 chargeDir;
         static readonly List<Vector3> rainPoints = new List<Vector3>();
-        static readonly Color Warn = new Color(1f, 0.18f, 0.12f);
+        static Color Warn => profile.warn;
 
         const float SlamRadius = 5f;
         const float RainRadius = 1.8f;
@@ -52,10 +92,11 @@ namespace CuteSurvivors
             state = State.Intro;
             stateUntil = now + 2.8f;          // 从地下钻出来 + 吼一声
             nextAttackAt = stateUntil + 1.5f;
-            e.SetTint(null);
+            profile = ProfileFor(e);
+            e.SetTint(e.Data.tint != Color.white ? e.Data.tint : (Color?)null);
 
             Vector3 at = e.transform.position;
-            HUD.BossIntro(e.Data.displayName, "亡者之主 · 墓地的最终审判");
+            HUD.BossIntro(e.Data.displayName, profile.subtitle);
             CameraFollow.Shake(0.7f, 1.4f);
             Vfx.Ring(at, Warn, 1f, 14f, 0.8f);
             Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 3f, true);
@@ -81,7 +122,12 @@ namespace CuteSurvivors
 
         public static Vector3 Steer(Enemy e, Vector3 pos, Vector3 chase, float distance, float dt, float now)
         {
-            if (e != boss) OnSpawn(e); // 保险：没走 OnSpawn 的 Boss（比如换了场景）
+            if (e != boss)
+            {
+                // 同时有两个 Boss（中期 Boss 还没打完最终 Boss 就到了）：后来的那个只追人，不抢导演
+                if (boss != null && boss.IsAlive && boss.listIndex >= 0) return chase * e.MoveSpeed;
+                OnSpawn(e); // 保险：没走 OnSpawn 的 Boss（比如换了场景）
+            }
             Aura(e, pos, now);
 
             // 血量过半进二阶段：停下来狂吼
@@ -91,9 +137,10 @@ namespace CuteSurvivors
                 EndCharge(e);
                 state = State.Roar;
                 stateUntil = now + 1.6f;
-                e.SetTint(new Color(1f, 0.45f, 0.4f));
+                Color baseTint = e.Data.tint;
+                e.SetTint(new Color(baseTint.r, baseTint.g * 0.5f, baseTint.b * 0.45f));
                 e.PlayCast();
-                HUD.BossIntro(e.Data.displayName + " 狂暴了！", "移动更快，出招更密");
+                HUD.BossIntro(e.Data.displayName + " 狂暴了！", profile.rageSubtitle);
                 CameraFollow.Shake(0.6f, 1.2f);
                 Vfx.Ring(pos, Warn, 1f, 12f, 0.6f);
                 Vfx.Flash(pos + Vector3.up * 2f, Warn, 16f, 8f, 0.4f);
@@ -119,6 +166,16 @@ namespace CuteSurvivors
                 case State.SlamWindup:
                     if (now < stateUntil) return Vector3.zero;
                     Slam(e, pos);
+                    return Finish(now);
+
+                case State.BreathWindup:
+                    if (now < stateUntil)
+                    {
+                        if (Mathf.Repeat(now, 0.12f) < dt)
+                            Vfx.Burst(pos + breathDir * 1.5f + Vector3.up * 2f, profile.warn, 2, 2f, 0.25f, 0.4f, true);
+                        return Vector3.zero;
+                    }
+                    Breath(e, pos);
                     return Finish(now);
 
                 case State.ChargeWindup:
@@ -178,6 +235,18 @@ namespace CuteSurvivors
                 e.PlayCast();
                 return;
             }
+            if (profile.breath && distance < 9f)
+            {
+                // 巨龙：扇形喷火，先在地上铺满三排预警圈
+                state = State.BreathWindup;
+                stateUntil = now + (phase2 ? 0.8f : 1f);
+                breathDir = chase;
+                for (int row = 1; row <= 3; row++)
+                    for (int k = -row; k <= row; k++)
+                        Vfx.Telegraph(pos + Quaternion.Euler(0f, k * 13f, 0f) * chase * (row * 2.7f), 1.3f, Warn, stateUntil - now);
+                e.PlayCast();
+                return;
+            }
             if (distance < 7f)
             {
                 state = State.SlamWindup;
@@ -204,6 +273,32 @@ namespace CuteSurvivors
             CameraFollow.Shake(0.55f, 0.45f);
             Sfx.Boom();
             HitPlayerIfWithin(at, SlamRadius, (phase2 ? 32f : 25f));
+        }
+
+        static void Breath(Enemy e, Vector3 pos)
+        {
+            Color fire = profile.rain;
+            for (int row = 1; row <= 3; row++)
+                for (int k = -row; k <= row; k++)
+                {
+                    Vector3 p = pos + Quaternion.Euler(0f, k * 13f, 0f) * breathDir * (row * 2.7f);
+                    Vfx.Burst(p + Vector3.up * 0.8f, fire, 6, 5f, 0.35f, 0.5f, true);
+                    if ((row + k) % 2 == 0) Vfx.ImpactPrefab(p + Vector3.up * 0.3f, 0.9f);
+                }
+            Vfx.Flash(pos + breathDir * 4f + Vector3.up * 2f, fire, 16f, 8f, 0.35f);
+            Vfx.Scorch(pos + breathDir * 5f, 4f, new Color(0.08f, 0.03f, 0.08f, 0.7f), 4f);
+            CameraFollow.Shake(0.4f, 0.4f);
+            Sfx.Boom();
+
+            var player = GameManager.Instance != null ? GameManager.Instance.Player : null;
+            if (player == null) return;
+            Vector3 d = player.position - pos;
+            d.y = 0f;
+            if (d.magnitude < 9.5f && Vector3.Angle(breathDir, d) < 42f)
+            {
+                var health = player.GetComponent<PlayerHealth>();
+                if (health != null) health.TakeDamage(phase2 ? 28f : 22f);
+            }
         }
 
         static void EndCharge(Enemy e)
@@ -248,7 +343,7 @@ namespace CuteSurvivors
         {
             foreach (var p in rainPoints)
             {
-                Vfx.Streak(p + new Vector3(-1f, 9f, -0.6f), p, new Color(0.9f, 0.88f, 0.8f), 0.18f);
+                Vfx.Streak(p + new Vector3(-1f, 9f, -0.6f), p, profile.rain, 0.18f);
                 Vfx.ImpactPrefab(p + Vector3.up * 0.2f, 1f);
                 Vfx.Debris(p, new Color(0.85f, 0.82f, 0.75f), 6, 4f);
             }
@@ -284,7 +379,7 @@ namespace CuteSurvivors
         {
             if (now < nextAura) return;
             nextAura = now + 0.22f;
-            Color c = phase2 ? new Color(0.75f, 0.1f, 0.08f, 0.5f) : new Color(0.35f, 0.08f, 0.25f, 0.45f);
+            Color c = phase2 ? profile.auraRage : profile.aura;
             Vfx.Smoke(pos + Vector3.up * 0.2f, 2, c, e.Radius * 1.2f);
         }
 

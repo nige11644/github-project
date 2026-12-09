@@ -134,8 +134,9 @@ namespace CuteSurvivors.EditorTools
                              "Adventurers/Accessories/smokebomb.fbx", "Adventurers/Accessories/smokebomb.fbx");
                 AddCharacter(library, "skeleton_necromancer", "Skeletons/Skeleton_Mage.fbx", skeleton, worldScale, 1.1f,
                              "Skeletons/Accessories/Skeleton_Staff.fbx", "Adventurers/Accessories/spellbook_open.fbx");
-                AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 3.4f,
-                             "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
+                // 骷髅王：放大到 4.4 倍、双手巨剑（颜色在 EnemyData.tint 里染成黑紫色）
+                AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 4.4f,
+                             "Adventurers/Accessories/sword_2handed_color.fbx", null);
                 // Quaternius 怪物包（史莱姆、幽灵、恶魔、龙……），没放进项目就自动跳过
                 MonsterSetup.AddAll(library);
 
