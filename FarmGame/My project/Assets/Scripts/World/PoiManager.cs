@@ -238,15 +238,24 @@ namespace CuteSurvivors
                     break;
                 }
                 case Kind.BossAltar:
-                    // 墓地包的地下墓室，门口两根挂头骨的木桩、一圈蜡烛和骨头，上面一团红光
-                    Model(library, poi.root, new Vector3(0f, 0f, 1.2f), 180f, 1.1f, "crypt", "shrine_candles");
-                    Model(library, poi.root, new Vector3(-2.6f, 0f, -1.4f), 0f, 1.2f, "post_skull", "skull");
-                    Model(library, poi.root, new Vector3(2.6f, 0f, -1.4f), 0f, 1.2f, "post_skull", "skull");
-                    Model(library, poi.root, new Vector3(-1.5f, 0f, -2.8f), 0f, 1f, "candle_triple", "candle");
-                    Model(library, poi.root, new Vector3(1.5f, 0f, -2.8f), 0f, 1f, "candle_triple", "candle");
-                    Model(library, poi.root, new Vector3(0.6f, 0f, -3.3f), 70f, 1f, "ribcage", "bone_A");
-                    Model(library, poi.root, new Vector3(-0.8f, 0f, -3.5f), 20f, 1f, "bone_B", "bone_A");
-                    poi.fx.Add(Vfx.CreateGlowOrb(poi.root, new Vector3(0f, 4.2f, 0f), 2.6f, new Color(1f, 0.2f, 0.25f, 0.55f)));
+                    // 骷髅王的棺材：一口华丽的棺材横在中间（骷髅王就是从这里爬出来的），
+                    // 四角立着挂头骨的木桩，周围一圈蜡烛、骨头和头骨，上方一团红光，地上红色魔法阵
+                    Model(library, poi.root, new Vector3(0f, 0f, 0f), 90f, 1.5f, "coffin_decorated", "coffin");
+                    for (int i = 0; i < 4; i++)
+                    {
+                        float a = (45f + i * 90f) * Mathf.Deg2Rad;
+                        Model(library, poi.root, new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 3.1f, i * 90f, 1.2f, "post_skull", "skull");
+                    }
+                    for (int i = 0; i < 6; i++)
+                    {
+                        float a = (i * 60f + 15f) * Mathf.Deg2Rad;
+                        Model(library, poi.root, new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * 2.1f, i * 60f,
+                              i % 2 == 0 ? 1f : 0.9f, i % 2 == 0 ? "candle_triple" : "candle_melted", "candle");
+                    }
+                    Model(library, poi.root, new Vector3(-1.3f, 0f, -3.6f), 70f, 1f, "ribcage", "bone_A");
+                    Model(library, poi.root, new Vector3(1.6f, 0f, 3.4f), 20f, 1f, "bone_B", "bone_A");
+                    Model(library, poi.root, new Vector3(2.2f, 0f, -2.6f), -30f, 1.3f, "skull", "bone_C");
+                    poi.fx.Add(Vfx.CreateGlowOrb(poi.root, new Vector3(0f, 2.6f, 0f), 2.6f, new Color(1f, 0.2f, 0.25f, 0.55f)));
                     poi.fx.Add(Vfx.CreateMagicCircle(poi.root, poi.radius * 0.95f, new Color(1f, 0.2f, 0.25f, 0.75f)));
                     break;
                 case Kind.Chest:
