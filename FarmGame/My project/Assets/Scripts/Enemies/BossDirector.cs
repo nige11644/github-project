@@ -4,28 +4,25 @@ using UnityEngine;
 namespace CuteSurvivors
 {
     /// <summary>
-    /// Boss 导演：管骷髅王的出场演出、招式和二阶段，让 Boss 有压迫感。
+    /// Boss 导演：管三个 Boss 的出场演出、招式和二阶段，让 Boss 有压迫感。
+    /// 每个招式都先在地上出预警，预警画多远、多大，实际就打多远、多大。
     ///
-    /// 出场：画面压暗 + 红色名字横幅，镜头大震，身边的杂兵被震飞，Boss 吼一声才开始动。
-    /// 平时：慢慢逼近，脚步震屏，身上冒暗红雾气。
-    /// 招式（每个都先在地上出红色预警，看得见、躲得开）：
-    ///   裂地猛击 — 原地蓄力，大圈范围砸地
-    ///   亡者冲锋 — 地上画出一条冲锋路线，然后高速冲过去
-    ///   亡灵召唤 — 举手召出一圈骷髅小兵
-    ///   陨骨雨（二阶段）— 主角周围落下一片骨刺，每个落点先有预警圈
-    /// 二阶段（血量低于一半）：停下来狂吼、变红，移动更快、出招更密。
-    /// 死亡：大爆炸 + 震屏。
+    /// 骷髅王（亡者之主）：裂地猛击 / 亡者冲锋（冲到预警线尽头为止）/ 召唤骷髅 / 二阶段陨骨雨
+    /// 恶魔领主（地狱之门）：熔岩践踏 / 地狱火柱（一路朝主角依次喷发）/ 召唤小恶魔 / 二阶段地狱火雨
+    /// 暗影巨龙（从天而降）：暗影吐息 / 暗影俯冲（落在预警圈中心）/ 召唤幽灵 / 二阶段暗影火雨
+    /// 二阶段（血量低于一半）：停下来狂吼、变色，移动更快、出招更密。
     /// </summary>
     public static class BossDirector
     {
-        enum State { Intro, Walk, SlamWindup, BreathWindup, ChargeWindup, Charging, Summon, BoneRain, Roar }
+        enum State { Intro, Walk, SlamWindup, BreathWindup, ChargeWindup, Charging, Summon, BoneRain, Hellfire, Roar }
+        enum Kind { SkeletonKing, DemonLord, ShadowDragon }
 
         /// <summary>每个 Boss 的名字、横幅副标题、预警和雾气颜色。巨龙近身用喷火代替砸地。</summary>
         struct Profile
         {
             public string subtitle, rageSubtitle;
-            public Color warn, aura, auraRage, rain;
-            public bool breath;
+            public Kind kind;
+            public Color warn, aura, auraRage, rain, debris;
         }
 
         static Profile ProfileFor(Enemy e)
@@ -35,6 +32,7 @@ namespace CuteSurvivors
                 case "boss_demon_lord":
                     return new Profile
                     {
+                        kind = Kind.DemonLord, debris = new Color(0.25f, 0.12f, 0.08f),
                         subtitle = "地狱之门已经打开", rageSubtitle = "地狱火柱从地下喷涌而出",
                         warn = new Color(1f, 0.35f, 0.08f), aura = new Color(0.5f, 0.08f, 0.04f, 0.5f),
                         auraRage = new Color(0.95f, 0.3f, 0.05f, 0.55f), rain = new Color(1f, 0.5f, 0.15f),
@@ -42,14 +40,15 @@ namespace CuteSurvivors
                 case "boss_shadow_dragon":
                     return new Profile
                     {
+                        kind = Kind.ShadowDragon, debris = new Color(0.22f, 0.12f, 0.28f),
                         subtitle = "黑暗从天而降", rageSubtitle = "暗影火雨倾泻而下",
                         warn = new Color(0.8f, 0.3f, 1f), aura = new Color(0.25f, 0.08f, 0.35f, 0.5f),
                         auraRage = new Color(0.6f, 0.15f, 0.85f, 0.55f), rain = new Color(0.75f, 0.4f, 1f),
-                        breath = true,
                     };
                 default:
                     return new Profile
                     {
+                        kind = Kind.SkeletonKing, debris = new Color(0.85f, 0.82f, 0.75f),
                         subtitle = "亡者之主 · 墓地的最终审判", rageSubtitle = "移动更快，出招更密",
                         warn = new Color(1f, 0.18f, 0.12f), aura = new Color(0.35f, 0.08f, 0.25f, 0.45f),
                         auraRage = new Color(0.75f, 0.1f, 0.08f, 0.5f), rain = new Color(0.9f, 0.88f, 0.8f),
@@ -66,7 +65,10 @@ namespace CuteSurvivors
             public float stateUntil, nextAttackAt, nextStep, nextAura;
             public bool phase2;
             public int attackCount;
-            public Vector3 chargeDir, breathDir;
+            public Vector3 chargeDir, breathDir, chargeEnd;
+            public float chargeSpeed, pillarStart;
+            public int pillarIdx;
+            public bool dive, chargeHit, pillarHit;
             public readonly List<Vector3> rainPoints = new List<Vector3>();
             public Color Warn => profile.warn;
         }
@@ -91,6 +93,14 @@ namespace CuteSurvivors
 
         const float SlamRadius = 5f;
         const float RainRadius = 1.8f;
+        const float ChargeLength = 14f;    // 冲锋预警 5 个圈 × 2.8 米，冲锋就冲这么远
+        const float ChargeLaneRadius = 1.7f;
+        const float DiveRadius = 3.2f;
+        const float DiveMaxRange = 16f;
+        const int PillarCount = 6;
+        const float PillarSpacing = 2.4f;
+        const float PillarRadius = 1.6f;
+        const float PillarStagger = 0.13f;
 
         static BossDirector()
         {
@@ -205,20 +215,40 @@ namespace CuteSurvivors
                         if (Mathf.Repeat(now, 0.16f) < dt) e.Blink();
                         return Vector3.zero;
                     }
+                {
                     state = State.Charging;
-                    stateUntil = now + 1f;
+                    Vector3 left = cur.chargeEnd - pos;
+                    left.y = 0f;
+                    // 俯冲 0.55 秒落到圈里；冲锋固定速度。超时兜底：被墓碑挡住也不会一直冲
+                    cur.chargeSpeed = cur.dive ? Mathf.Max(12f, left.magnitude / 0.55f) : (phase2 ? 18f : 15f);
+                    stateUntil = now + left.magnitude / cur.chargeSpeed + 0.5f;
                     e.SetDashing(true);
+                    if (cur.dive) e.PlayCast();
                     CameraFollow.Shake(0.25f, 0.3f);
-                    return chargeDir * speed * 4f;
+                    return Vector3.zero;
+                }
 
                 case State.Charging:
-                    if (now < stateUntil)
+                {
+                    Vector3 left = cur.chargeEnd - pos;
+                    left.y = 0f;
+                    bool arrived = left.magnitude < 0.35f || Vector3.Dot(left, chargeDir) <= 0f || now >= stateUntil;
+                    if (!arrived)
                     {
-                        if (Mathf.Repeat(now, 0.1f) < dt) Vfx.Debris(pos, new Color(0.45f, 0.4f, 0.35f), 4, 3f);
-                        return chargeDir * speed * 4f;
+                        if (Mathf.Repeat(now, 0.1f) < dt)
+                        {
+                            if (cur.dive) Vfx.Smoke(pos, 2, profile.aura, 1.2f);
+                            else Vfx.Debris(pos, new Color(0.45f, 0.4f, 0.35f), 4, 3f);
+                        }
+                        if (!cur.dive) ChargeHit(e, pos);
+                        // 最后一帧不冲过头：正好停在预警线尽头
+                        float step = Mathf.Min(cur.chargeSpeed, left.magnitude / Mathf.Max(dt, 0.0001f));
+                        return left.normalized * step;
                     }
                     EndCharge(e);
+                    if (cur.dive) DiveLand(e, pos);
                     return Finish(now);
+                }
 
                 case State.Summon:
                     if (now < stateUntil) return Vector3.zero;
@@ -229,6 +259,13 @@ namespace CuteSurvivors
                     // 骨刺落下前 Boss 还会慢慢逼近，逼着主角一边躲预警圈一边拉开距离
                     if (now < stateUntil) return chase * speed * 0.5f;
                     RainImpact();
+                    return Finish(now);
+
+                case State.Hellfire:
+                    // 火柱从 Boss 脚边一路朝主角依次喷出，每根都落在自己的预警圈上
+                    while (cur.pillarIdx < rainPoints.Count && now >= cur.pillarStart + cur.pillarIdx * PillarStagger)
+                        EruptPillar(rainPoints[cur.pillarIdx++]);
+                    if (cur.pillarIdx < rainPoints.Count) return Vector3.zero;
                     return Finish(now);
             }
             return chase * speed;
@@ -247,7 +284,7 @@ namespace CuteSurvivors
                 state = State.Summon;
                 stateUntil = now + 1.1f;
                 e.PlayCast();
-                Vfx.MagicCircle(pos, 4f, new Color(0.6f, 0.3f, 0.9f), 1.1f);
+                Vfx.MagicCircle(pos, 4f, Warn, 1.1f);
                 return;
             }
             if (phase2 && attackCount % 3 == 0)
@@ -256,32 +293,128 @@ namespace CuteSurvivors
                 e.PlayCast();
                 return;
             }
-            if (profile.breath && distance < 9f)
+            switch (profile.kind)
             {
-                // 巨龙：扇形喷火，先在地上铺满三排预警圈
-                state = State.BreathWindup;
-                stateUntil = now + (phase2 ? 0.8f : 1f);
-                breathDir = chase;
-                for (int row = 1; row <= 3; row++)
-                    for (int k = -row; k <= row; k++)
-                        Vfx.Telegraph(pos + Quaternion.Euler(0f, k * 13f, 0f) * chase * (row * 2.7f), 1.3f, Warn, stateUntil - now);
-                e.PlayCast();
-                return;
+                case Kind.ShadowDragon:
+                    if (distance < 9f) StartBreath(e, pos, chase, now);
+                    else StartDive(e, pos, now);
+                    return;
+                case Kind.DemonLord:
+                    if (distance < 7f) StartSlam(e, pos, now);
+                    else StartHellfire(e, pos, chase, now);
+                    return;
+                default:
+                    if (distance < 7f) StartSlam(e, pos, now);
+                    else StartCharge(e, pos, chase, now);
+                    return;
             }
-            if (distance < 7f)
-            {
-                state = State.SlamWindup;
-                stateUntil = now + (phase2 ? 0.75f : 0.95f);
-                Vfx.Telegraph(pos, SlamRadius, Warn, stateUntil - now);
-                e.PlaySmash();
-                return;
-            }
+        }
+
+        static void StartSlam(Enemy e, Vector3 pos, float now)
+        {
+            state = State.SlamWindup;
+            stateUntil = now + (phase2 ? 0.75f : 0.95f);
+            Vfx.Telegraph(pos, SlamRadius, Warn, stateUntil - now);
+            e.PlaySmash();
+        }
+
+        /// <summary>骷髅王：亡者冲锋。预警画到哪，就冲到哪。</summary>
+        static void StartCharge(Enemy e, Vector3 pos, Vector3 chase, float now)
+        {
             state = State.ChargeWindup;
             stateUntil = now + (phase2 ? 0.6f : 0.85f);
             chargeDir = chase;
-            // 冲锋路线：一串预警圈
+            cur.dive = false;
+            cur.chargeHit = false;
+            cur.chargeEnd = new Vector3(pos.x, 0f, pos.z) + chase * ChargeLength;
+            float hold = stateUntil - now + ChargeLength / (phase2 ? 18f : 15f);
             for (int i = 1; i <= 5; i++)
-                Vfx.Telegraph(pos + chase * (i * 2.8f), 1.7f, Warn, stateUntil - now + 0.25f);
+                Vfx.Telegraph(pos + chase * (i * ChargeLength / 5f), ChargeLaneRadius, Warn, hold);
+        }
+
+        /// <summary>巨龙：扇形吐息，先在地上铺满三排预警圈。</summary>
+        static void StartBreath(Enemy e, Vector3 pos, Vector3 chase, float now)
+        {
+            state = State.BreathWindup;
+            stateUntil = now + (phase2 ? 0.8f : 1f);
+            breathDir = chase;
+            for (int row = 1; row <= 3; row++)
+                for (int k = -row; k <= row; k++)
+                    Vfx.Telegraph(pos + Quaternion.Euler(0f, k * 13f, 0f) * chase * (row * 2.7f), 1.3f, Warn, stateUntil - now);
+            e.PlayCast();
+        }
+
+        /// <summary>巨龙：锁定主角脚下画一个大圈，蓄力后直扑过去，落地正好砸在圈中心。</summary>
+        static void StartDive(Enemy e, Vector3 pos, float now)
+        {
+            var player = GameManager.Instance != null ? GameManager.Instance.Player : null;
+            if (player == null) return;
+            Vector3 from = new Vector3(pos.x, 0f, pos.z);
+            Vector3 to = player.position - from;
+            to.y = 0f;
+            if (to.magnitude > DiveMaxRange) to = to.normalized * DiveMaxRange;
+            if (to.sqrMagnitude < 0.01f) return;
+            state = State.ChargeWindup;
+            stateUntil = now + (phase2 ? 0.75f : 0.95f);
+            chargeDir = to.normalized;
+            cur.dive = true;
+            cur.chargeEnd = from + to;
+            float hold = stateUntil - now + 0.55f;
+            Vfx.Telegraph(cur.chargeEnd, DiveRadius, Warn, hold);
+            e.PlayCast();
+            Vfx.Smoke(pos, 6, profile.aura, 2.5f);
+        }
+
+        /// <summary>恶魔领主：从脚边朝主角一路画出火柱预警，然后一根接一根喷发。</summary>
+        static void StartHellfire(Enemy e, Vector3 pos, Vector3 chase, float now)
+        {
+            state = State.Hellfire;
+            cur.pillarStart = now + (phase2 ? 0.65f : 0.85f);
+            cur.pillarIdx = 0;
+            cur.pillarHit = false;
+            rainPoints.Clear();
+            Vector3 from = new Vector3(pos.x, 0f, pos.z);
+            for (int i = 1; i <= PillarCount; i++)
+            {
+                Vector3 p = from + chase * (i * PillarSpacing);
+                rainPoints.Add(p);
+                Vfx.Telegraph(p, PillarRadius, Warn, cur.pillarStart - now + (i - 1) * PillarStagger);
+            }
+            e.PlayCast();
+            Vfx.Cfx(l => l.cfxFireExplosion, pos + Vector3.up * 0.3f, 1.2f);
+        }
+
+        static void EruptPillar(Vector3 p)
+        {
+            if (!Vfx.Cfx(l => l.cfxFireExplosion, p + Vector3.up * 0.3f, 1.4f)) Vfx.ImpactPrefab(p + Vector3.up * 0.3f, 1.2f);
+            Vfx.Burst(p + Vector3.up * 1.2f, profile.rain, 8, 7f, 0.4f, 0.5f, true);
+            Vfx.Scorch(p, PillarRadius, new Color(0.12f, 0.04f, 0.02f, 0.7f), 3f);
+            Vfx.Flash(p + Vector3.up * 1.5f, profile.rain, 8f, 5f, 0.25f);
+            CameraFollow.Shake(0.15f, 0.15f);
+            Sfx.Boom();
+            if (!cur.pillarHit && HitPlayerIfWithin(p, PillarRadius, phase2 ? 24f : 18f)) cur.pillarHit = true;
+        }
+
+        static void ChargeHit(Enemy e, Vector3 pos)
+        {
+            if (cur.chargeHit) return;
+            if (HitPlayerIfWithin(pos, Mathf.Max(ChargeLaneRadius, e.Radius + 0.6f), phase2 ? 30f : 24f)) cur.chargeHit = true;
+        }
+
+        static void DiveLand(Enemy e, Vector3 pos)
+        {
+            Vector3 at = new Vector3(pos.x, 0f, pos.z);
+            e.PlaySmash();
+            Vfx.Cfx(l => l.cfxExplosion, at + Vector3.up * 0.6f, 2.5f);
+            Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, DiveRadius * 0.6f);
+            Vfx.GroundCrack(at, DiveRadius, Warn, 1.2f);
+            Vfx.Scorch(at, DiveRadius, new Color(0.08f, 0.03f, 0.1f, 0.7f), 4f);
+            Vfx.Debris(at, profile.debris, 18, 6f);
+            Vfx.Flash(at + Vector3.up * 2f, profile.rain, 14f, 7f, 0.35f);
+            CameraFollow.Shake(0.5f, 0.45f);
+            Sfx.Boom();
+            PushAway(at, DiveRadius + 2f, 10f);
+            HitPlayerIfWithin(at, DiveRadius, phase2 ? 32f : 26f);
         }
 
         static void Slam(Enemy e, Vector3 pos)
@@ -289,9 +422,17 @@ namespace CuteSurvivors
             Vector3 at = new Vector3(pos.x, 0f, pos.z);
             Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 2.4f, true);
             Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, SlamRadius * 0.6f);
-            Vfx.Cfx(l => l.cfxExplosion, at + Vector3.up * 0.8f, 2f);
+            if (profile.kind == Kind.DemonLord)
+            {
+                // 熔岩践踏：裂缝里喷火
+                Vfx.Cfx(l => l.cfxFireExplosion, at + Vector3.up * 0.5f, 2.2f);
+                for (int i = 0; i < 5; i++)
+                    Vfx.Cfx(l => l.cfxFireExplosion, at + Quaternion.Euler(0f, i * 72f, 0f) * Vector3.forward * SlamRadius * 0.65f, 0.9f);
+                Vfx.Flash(at + Vector3.up * 2f, profile.rain, 14f, 7f, 0.35f);
+            }
+            else Vfx.Cfx(l => l.cfxExplosion, at + Vector3.up * 0.8f, 2f);
             Vfx.GroundCrack(at, SlamRadius * 0.8f, Warn, 1.2f);
-            Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 24, 6f);
+            Vfx.Debris(at, profile.debris, 24, 6f);
             Vfx.Scorch(at, SlamRadius * 0.8f, new Color(0.1f, 0.05f, 0.04f, 0.7f), 4f);
             CameraFollow.Shake(0.55f, 0.45f);
             Sfx.Boom();
@@ -342,8 +483,8 @@ namespace CuteSurvivors
                 Vector3 p = pos + Quaternion.Euler(0f, i * 360f / count, 0f) * Vector3.forward * 3.5f;
                 manager.Spawn(minion, p, minion.health * 2f, minion.moveSpeed, minion.contactDamage, minion.experience);
             }
-            Vfx.Ring(pos, new Color(0.6f, 0.3f, 0.9f), 1f, 6f, 0.5f);
-            Vfx.Cfx(l => l.cfxSoulsEscape, pos + Vector3.up * 0.5f, 2.5f);   // 亡魂升起
+            if (profile.kind == Kind.DemonLord) Vfx.Cfx(l => l.cfxFireExplosion, pos + Vector3.up * 0.3f, 1.5f); // 地狱之门喷出小恶魔
+            else Vfx.Cfx(l => l.cfxSoulsEscape, pos + Vector3.up * 0.5f, 2.5f);   // 亡魂升起
             CameraFollow.Shake(0.2f, 0.3f);
         }
 
@@ -370,8 +511,15 @@ namespace CuteSurvivors
             foreach (var p in rainPoints)
             {
                 Vfx.Streak(p + new Vector3(-1f, 9f, -0.6f), p, profile.rain, 0.18f);
-                if (!Vfx.Cfx(l => l.cfxExplosion, p + Vector3.up * 0.4f, 0.9f)) Vfx.ImpactPrefab(p + Vector3.up * 0.2f, 1f);
-                Vfx.Debris(p, new Color(0.85f, 0.82f, 0.75f), 6, 4f);
+                bool shown;
+                switch (profile.kind)
+                {
+                    case Kind.DemonLord: shown = Vfx.Cfx(l => l.cfxFireExplosion, p + Vector3.up * 0.3f, 1f); break;   // 地狱火雨
+                    case Kind.ShadowDragon: shown = Vfx.Cfx(l => l.cfxExplosion, p + Vector3.up * 0.4f, 0.9f); break; // 暗影火雨
+                    default: shown = Vfx.Cfx(l => l.cfxGroundHit, p + Vector3.up * 0.2f, 1f); break;                  // 骨刺扎地
+                }
+                if (!shown) Vfx.ImpactPrefab(p + Vector3.up * 0.2f, 1f);
+                Vfx.Debris(p, profile.debris, 6, 4f);
             }
             CameraFollow.Shake(0.35f, 0.35f);
             Sfx.Boom();
