@@ -25,7 +25,9 @@ namespace CuteSurvivors
         protected override bool Fire()
         {
             float radius = Current.area;
-            Vector3 forward = Flat(Facing, Vector3.forward);
+            // 朝最近的敌人砍（背后有怪会回身砍），附近没怪才朝面朝方向
+            Vector3 forward = AimDirection(radius + 2.5f);
+            aimUsed = forward;
             int sides = Amount >= 2 ? 2 : 1;
             for (int i = 0; i < sides; i++)
             {

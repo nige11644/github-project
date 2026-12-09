@@ -44,6 +44,7 @@ namespace CuteSurvivors
             {
                 Enemy target = enemies.FindNearest(transform.position, SearchRange);
                 if (target != null) aim = Flat(target.transform.position - Origin, Facing);
+                aimUsed = aim;
             }
 
             int count = Amount;

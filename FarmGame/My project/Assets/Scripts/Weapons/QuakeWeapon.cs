@@ -23,7 +23,10 @@ namespace CuteSurvivors
 
         protected override bool Fire()
         {
-            Swing(Facing);
+            // 朝最近的敌人砸，附近没怪才朝面朝方向
+            Vector3 dir = AimDirection(Current.area * 1.6f);
+            aimUsed = dir;
+            Swing(dir);
             if (Amount >= 2) nextSwingAt = Time.time + 0.3f;
             return true;
         }
@@ -40,7 +43,7 @@ namespace CuteSurvivors
             if (nextSwingAt > 0f && Time.time >= nextSwingAt)
             {
                 nextSwingAt = -1f;
-                Swing(Quaternion.Euler(0f, 20f, 0f) * Facing);
+                Swing(Quaternion.Euler(0f, 20f, 0f) * impactDir);
             }
         }
 

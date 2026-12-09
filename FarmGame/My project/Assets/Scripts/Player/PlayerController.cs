@@ -27,6 +27,22 @@ namespace CuteSurvivors
         /// <summary>最后一次移动的方向，没在动时也保留，供武器朝前攻击用。</summary>
         public Vector3 FacingDirection { get; private set; } = Vector3.forward;
 
+        Vector3 attackDirection;
+        float attackFaceUntil;
+
+        /// <summary>
+        /// 出手攻击时转向攻击方向，保持一小会儿（边跑边打会侧身 / 回身出招），之后再转回移动方向。
+        /// </summary>
+        public void FaceAttack(Vector3 direction, float hold = 0.4f)
+        {
+            direction.y = 0f;
+            if (direction.sqrMagnitude < 0.001f) return;
+            attackDirection = direction.normalized;
+            attackFaceUntil = Time.time + hold;
+            // 出手瞬间就基本转过去，不然动作和攻击方向对不上
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(attackDirection), 0.85f);
+        }
+
         CharacterController controller;
         PlayerStats stats;
         Vector3 spawnPosition;
@@ -83,7 +99,13 @@ namespace CuteSurvivors
 
             ClampToArena();
 
-            if (direction.sqrMagnitude > 0.001f)
+            if (Time.time < attackFaceUntil && !IsDashing)
+            {
+                // 攻击中：面朝攻击方向
+                Quaternion attackRotation = Quaternion.LookRotation(attackDirection);
+                transform.rotation = Quaternion.RotateTowards(transform.rotation, attackRotation, turnSpeed * 2f * Time.deltaTime);
+            }
+            else if (direction.sqrMagnitude > 0.001f)
             {
                 Quaternion targetRotation = Quaternion.LookRotation(direction);
                 transform.rotation = Quaternion.RotateTowards(transform.rotation, targetRotation, turnSpeed * Time.deltaTime);

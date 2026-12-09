@@ -57,6 +57,7 @@ namespace CuteSurvivors
             if (target == null) return false;
 
             Vector3 aim = Flat(target.transform.position - Origin, Facing);
+            aimUsed = aim;
             int count = Amount;
             Vfx.Muzzle(Origin, aim, Data.color, 1.1f);
             for (int i = 0; i < count; i++)

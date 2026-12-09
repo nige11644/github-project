@@ -47,6 +47,20 @@ namespace CuteSurvivors
             }
         }
 
+        /// <summary>这次出手的攻击方向；子类在 Fire 里设置，出手后主角会转向它。</summary>
+        protected Vector3 aimUsed;
+
+        /// <summary>
+        /// 自动瞄准：range 米内最近的敌人方向；附近没有敌人就用主角面朝的方向。近战武器用它，背后有怪也能回身砍。
+        /// </summary>
+        protected Vector3 AimDirection(float range)
+        {
+            var enemies = EnemyManager.Instance;
+            Enemy target = enemies != null ? enemies.FindNearest(transform.position, range) : null;
+            if (target == null) return Flat(Facing, Vector3.forward);
+            return Flat(target.transform.position - transform.position, Facing);
+        }
+
         /// <summary>主角面朝的方向（站着不动时保留最后一次移动的方向）。</summary>
         protected Vector3 Facing => controller != null ? controller.FacingDirection : transform.forward;
 
@@ -82,9 +96,12 @@ namespace CuteSurvivors
             if (cooldownTimer > 0f) return;
 
             // 没打出去（比如附近没有敌人）就稍后再试，不浪费冷却。
+            aimUsed = Vector3.zero;
             if (Fire())
             {
                 cooldownTimer = Cooldown;
+                // 主角转向这次的攻击方向，动作和攻击方向一致
+                if (controller != null && aimUsed.sqrMagnitude > 0.001f) controller.FaceAttack(aimUsed);
                 if (visual != null && AttackAnimation != null) visual.PlayAttack(AttackAnimation);
             }
             else
