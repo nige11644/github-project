@@ -154,11 +154,10 @@ namespace CuteSurvivors
 
             Vector3 at = e.transform.position;
             HUD.BossIntro(e.Data.displayName, profile.subtitle);
-            CameraFollow.Shake(0.7f, 1.4f);
-            Vfx.Ring(at, Warn, 1f, 14f, 0.8f);
-            Vfx.ImpactPrefab(at + Vector3.up * 0.3f, 3f, true);
-            Vfx.Cfx(l => l.cfxSkullHead, at + Vector3.up * 4f, 3f);      // 骷髅头幽影浮现
-            Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, 3f);
+            // 出场演出收敛一些：震屏短而轻，特效只在 Boss 身边，不糊满整个屏幕
+            CameraFollow.Shake(0.35f, 0.6f);
+            Vfx.Cfx(l => l.cfxSkullHead, at + Vector3.up * 3.5f, 1.8f);      // 骷髅头幽影浮现
+            Vfx.Cfx(l => l.cfxGroundHit, at + Vector3.up * 0.2f, 2f);
             Sfx.Boom();
             PushAway(at, 14f, 16f);
         }
@@ -198,12 +197,11 @@ namespace CuteSurvivors
                 Color baseTint = e.Data.tint;
                 e.SetTint(new Color(baseTint.r, baseTint.g * 0.5f, baseTint.b * 0.45f));
                 e.PlayCast();
-                HUD.BossIntro(e.Data.displayName + " 狂暴了！", profile.rageSubtitle);
-                CameraFollow.Shake(0.6f, 1.2f);
-                Vfx.Ring(pos, Warn, 1f, 12f, 0.6f);
-                Vfx.Flash(pos + Vector3.up * 2f, Warn, 16f, 8f, 0.4f);
-                Vfx.Cfx(l => l.cfxExplosion, pos + Vector3.up * 1.5f, 3f);
-                Vfx.Cfx(l => l.cfxSkullHead, pos + Vector3.up * 4f, 2.5f);
+                HUD.BossIntro(e.Data.displayName + " 狂暴了！", profile.rageSubtitle, 1.8f);
+                CameraFollow.Shake(0.3f, 0.5f);
+                Vfx.Flash(pos + Vector3.up * 2f, Warn, 10f, 4f, 0.3f);
+                Vfx.Cfx(l => l.cfxExplosion, pos + Vector3.up * 1.5f, 1.8f);
+                Vfx.Cfx(l => l.cfxSkullHead, pos + Vector3.up * 3.5f, 1.6f);
                 PushAway(pos, 9f, 14f);
                 Sfx.Boom();
             }

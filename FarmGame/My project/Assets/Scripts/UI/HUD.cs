@@ -41,16 +41,19 @@ namespace CuteSurvivors
 
         static string introTitle, introSubtitle;
         static float introStart, introUntil;
-        const float IntroSeconds = 3.2f;
+        const float IntroSeconds = 2.4f;
         GUIStyle introTitleStyle, introSubStyle;
 
-        /// <summary>Boss 出场 / 狂暴：画面压暗，中间一条暗红横幅写着名字。</summary>
-        public static void BossIntro(string title, string subtitle)
+        /// <summary>
+        /// Boss 出场 / 狂暴：屏幕上方一条半透明暗红横幅写着名字，四周轻微压暗。
+        /// 战斗不暂停，所以不压暗整个画面、不挡住屏幕中间的主角和怪。
+        /// </summary>
+        public static void BossIntro(string title, string subtitle, float seconds = IntroSeconds)
         {
             introTitle = title;
             introSubtitle = subtitle;
             introStart = Time.unscaledTime;
-            introUntil = Time.unscaledTime + IntroSeconds;
+            introUntil = Time.unscaledTime + seconds;
         }
 
         /// <summary>主角受伤时屏幕四周闪一下红。</summary>
@@ -518,28 +521,28 @@ namespace CuteSurvivors
             float t = now - introStart;
             // 进 0.25 秒、停、最后 0.6 秒淡出
             float alpha = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((introUntil - now) / 0.6f);
-            UiKit.Vignette(new Color(0f, 0f, 0f, 0.75f * alpha));
-            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0f, 0.02f, 0.35f * alpha));
+            // 只压暗屏幕四周一点点，中间战场保持清楚
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.3f * alpha));
 
-            // 横幅从中间往两边拉开
+            // 横幅从中间往两边拉开，放在屏幕上方，不挡主角
             float open = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.35f));
-            float bandH = 150f;
-            Rect band = new Rect(W * 0.5f * (1f - open), H * 0.36f, W * open, bandH);
-            UiKit.Fill(band, new Color(0.32f, 0.03f, 0.05f, 0.85f * alpha));
+            float bandH = 104f;
+            Rect band = new Rect(W * 0.5f * (1f - open), H * 0.13f, W * open, bandH);
+            UiKit.Fill(band, new Color(0.32f, 0.03f, 0.05f, 0.6f * alpha));
             UiKit.Fill(new Rect(band.x, band.y, band.width, 4f), new Color(1f, 0.35f, 0.2f, alpha));
             UiKit.Fill(new Rect(band.x, band.yMax - 4f, band.width, 4f), new Color(1f, 0.35f, 0.2f, alpha));
 
             if (introTitleStyle == null)
             {
-                introTitleStyle = UiKit.Style(76, TextAnchor.MiddleCenter, Color.white);
-                introSubStyle = UiKit.Style(28, TextAnchor.MiddleCenter, Color.white);
+                introTitleStyle = UiKit.Style(56, TextAnchor.MiddleCenter, Color.white);
+                introSubStyle = UiKit.Style(22, TextAnchor.MiddleCenter, Color.white);
             }
             // 名字轻微放大落下
             float punch = 1f + 0.25f * (1f - Mathf.Clamp01((t - 0.15f) / 0.3f));
-            introTitleStyle.fontSize = Mathf.RoundToInt(76 * punch);
-            UiKit.Text(new Rect(0, band.y + 10f, W, 96f), introTitle, introTitleStyle,
+            introTitleStyle.fontSize = Mathf.RoundToInt(56 * punch);
+            UiKit.Text(new Rect(0, band.y + 6f, W, 66f), introTitle, introTitleStyle,
                        new Color(1f, 0.85f, 0.75f, alpha), 4f);
-            UiKit.Text(new Rect(0, band.y + 100f, W, 40f), introSubtitle, introSubStyle,
+            UiKit.Text(new Rect(0, band.y + 68f, W, 32f), introSubtitle, introSubStyle,
                        new Color(1f, 0.6f, 0.5f, alpha), 2f);
         }
 
