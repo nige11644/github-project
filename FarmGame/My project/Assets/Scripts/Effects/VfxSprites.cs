@@ -20,6 +20,7 @@ namespace CuteSurvivors
         static Material vfxTemplate;
         static Mesh spriteQuad;
         static readonly Dictionary<Texture2D, EffectPool> spritePools = new Dictionary<Texture2D, EffectPool>();
+        static readonly Dictionary<Texture2D, Material> spriteMaterials = new Dictionary<Texture2D, Material>();
         static Transform cameraTransform;
         static int hitStarFrame, hitStarsThisFrame;
 
@@ -66,7 +67,8 @@ namespace CuteSurvivors
         {
             if (texture == null) return;
             Init();
-            if (!spritePools.TryGetValue(texture, out var pool))
+            // 静态缓存会跨局保留（项目关了「进入播放模式时重载代码」），上一局的材质可能已被销毁，要重建
+            if (!spritePools.TryGetValue(texture, out var pool) || !spriteMaterials.TryGetValue(texture, out var cached) || cached == null)
             {
                 var material = new Material(vfxTemplate) { name = "VFX_" + texture.name };
                 if (material.HasProperty("_BaseMap")) material.SetTexture("_BaseMap", texture);
@@ -74,6 +76,7 @@ namespace CuteSurvivors
                 material.SetFloat("_Cull", 0f);
                 pool = new EffectPool(() => CreateSpriteObject(material));
                 spritePools[texture] = pool;
+                spriteMaterials[texture] = material;
             }
 
             direction.y = 0f;
