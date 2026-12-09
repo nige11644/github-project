@@ -27,12 +27,21 @@ namespace CuteSurvivors
 
         Projectile CreateProjectile()
         {
-            var go = Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, container, "MagicMissile", false);
+            // 长弓射箭、盗贼扔飞刀：用奇幻武器包的箭和匕首模型；魔法飞弹还是发光的球
+            string model = Data.id == "longbow" ? "fw_arrow" : Data.id == "throwing_knives" ? "fw_dagger" : null;
+            var library = model != null ? ModelLibrary.Load() : null;
+            GameObject go = library != null ? library.SpawnAligned(model, container, Data.id == "longbow" ? 1.2f : 0.75f) : null;
+            if (go != null)
+            {
+                Vfx.AddTrail(go, Data.color, 0.12f, 0.12f);
+                return go.AddComponent<Projectile>();
+            }
+            go = Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, container, "MagicMissile", false);
             Vfx.AddTrail(go, Data.color, 0.3f, 0.18f);
             return go.AddComponent<Projectile>();
         }
 
-        protected override string AttackAnimation => PlayerVisual.Shoot;
+        protected override string AttackAnimation => Data != null && Data.id == "throwing_knives" ? PlayerVisual.Throw : PlayerVisual.Shoot;
 
         protected override bool Fire()
         {

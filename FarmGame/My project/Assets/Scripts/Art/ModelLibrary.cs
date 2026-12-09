@@ -68,6 +68,11 @@ namespace CuteSurvivors
         public AnimationClip knightShowcase;
         public AnimationClip mageShowcase;
         public AnimationClip rangerShowcase;
+        public AnimationClip barbarianShowcase;
+        public AnimationClip rogueShowcase;
+        [Header("游侠拿弓的待机和跑步（游戏里用）")]
+        public AnimationClip rangerIdle;
+        public AnimationClip rangerRun;
         public RuntimeAnimatorController skeletonController;
 
         [Header("武器模型")]
@@ -91,31 +96,78 @@ namespace CuteSurvivors
 
         /// <summary>从 Resources 读取模型库，没有就返回 null（继续用几何体）。</summary>
         /// <summary>角色该用的动画控制器：有专用的用专用的，否则用通用勇者控制器。</summary>
-        public RuntimeAnimatorController HeroControllerFor(Entry entry) => heroController;
+        [System.NonSerialized] Dictionary<string, AnimatorOverrideController> overrides;
 
-        [System.NonSerialized] Dictionary<string, AnimatorOverrideController> showcase;
+        /// <summary>游戏里用的控制器：游侠换成拿弓的待机和跑步，其他英雄用通用控制器。</summary>
+        public RuntimeAnimatorController HeroControllerFor(Entry entry)
+        {
+            if (entry == null || entry.id != "hero_ranger") return heroController;
+            return Override("game_ranger", ("Idle_A", rangerIdle), ("Running_A", rangerRun));
+        }
 
         /// <summary>
-        /// 选角色卡用的动画控制器：在通用控制器基础上把待机换成该英雄的展示动作
-        /// （骑士举盾、法师施法、游侠欢呼），其余状态和参数不变。没有展示动作就用通用的。
+        /// 选角色卡用的控制器：待机换成该英雄的展示动作（骑士举盾、法师施法、游侠欢呼、野蛮人双手持锤、盗贼潜行）。
         /// </summary>
         public RuntimeAnimatorController ShowcaseController(string heroId)
         {
             AnimationClip clip = heroId == "knight" ? knightShowcase : heroId == "mage" ? mageShowcase :
-                                 heroId == "ranger" ? rangerShowcase : null;
-            if (clip == null || heroController == null) return heroController;
-            if (showcase == null) showcase = new Dictionary<string, AnimatorOverrideController>();
-            if (showcase.TryGetValue(heroId, out var cached) && cached != null) return cached;
+                                 heroId == "ranger" ? rangerShowcase : heroId == "barbarian" ? barbarianShowcase :
+                                 heroId == "rogue" ? rogueShowcase : null;
+            return Override("showcase_" + heroId, ("Idle_A", clip));
+        }
 
-            var controller = new AnimatorOverrideController(heroController) { name = "Showcase_" + heroId };
+        RuntimeAnimatorController Override(string key, params (string from, AnimationClip to)[] swaps)
+        {
+            if (heroController == null) return null;
+            bool any = false;
+            foreach (var s in swaps) if (s.to != null) any = true;
+            if (!any) return heroController;
+            if (overrides == null) overrides = new Dictionary<string, AnimatorOverrideController>();
+            if (overrides.TryGetValue(key, out var cachedController) && cachedController != null) return cachedController;
+
+            var controller = new AnimatorOverrideController(heroController) { name = key };
             var pairs = new List<KeyValuePair<AnimationClip, AnimationClip>>();
             controller.GetOverrides(pairs);
             for (int i = 0; i < pairs.Count; i++)
-                if (pairs[i].Key != null && pairs[i].Key.name == "Idle_A")
-                    pairs[i] = new KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, clip);
+                foreach (var s in swaps)
+                    if (s.to != null && pairs[i].Key != null && pairs[i].Key.name == s.from)
+                        pairs[i] = new KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, s.to);
             controller.ApplyOverrides(pairs);
-            showcase[heroId] = controller;
+            overrides[key] = controller;
             return controller;
+        }
+
+        /// <summary>
+        /// 生成一个图标模型（武器、箭、飞刀……）并把它最长的一边对准 +Z、长度缩放到 length，
+        /// 中心在返回物体的原点。给飞行物、手持物用。没有这个模型返回 null。
+        /// </summary>
+        public GameObject SpawnAligned(string iconId, Transform parent, float length)
+        {
+            var prefab = FindIcon(iconId);
+            if (prefab == null) return null;
+            var pivot = new GameObject(iconId).transform;
+            pivot.SetParent(parent, false);
+            var model = Instantiate(prefab);
+            model.transform.position = Vector3.zero;
+            model.transform.rotation = Quaternion.identity;
+            var renderers = model.GetComponentsInChildren<Renderer>();
+            Bounds b = renderers.Length > 0 ? renderers[0].bounds : new Bounds(Vector3.zero, Vector3.one);
+            foreach (var r in renderers)
+            {
+                b.Encapsulate(r.bounds);
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Vector3 size = b.size;
+            Vector3 axis = size.x >= size.y && size.x >= size.z ? Vector3.right : size.y >= size.z ? Vector3.up : Vector3.forward;
+            float longest = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            float k = longest > 0.0001f ? length / longest : 1f;
+            Quaternion rot = Quaternion.FromToRotation(axis, Vector3.forward);
+            model.transform.SetParent(pivot, false);
+            model.transform.localRotation = rot;
+            model.transform.localScale = Vector3.one * k;
+            model.transform.localPosition = -(rot * b.center) * k;
+            foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
+            return pivot.gameObject;
         }
 
         public static ModelLibrary Load()

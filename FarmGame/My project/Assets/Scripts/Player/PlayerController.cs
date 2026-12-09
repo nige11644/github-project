@@ -177,6 +177,9 @@ namespace CuteSurvivors
                 Teleport(new Vector3(x, p.y, z));
         }
 
+        /// <summary>瞬移到某处（盗贼影袭用）。</summary>
+        public void TeleportTo(Vector3 position) => Teleport(position);
+
         void Teleport(Vector3 position)
         {
             // CharacterController 开着时直接改 position 会被覆盖，先关再开。

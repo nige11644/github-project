@@ -92,7 +92,6 @@ namespace CuteSurvivors
                 var model = ModelLibrary.Spawn(entry, transform);
                 model.name = "Model";
                 model.transform.localPosition = new Vector3(0f, -1f, 0f);
-                BoomerangModel.EquipHero(model, character.id, library.HeroControllerFor(entry));
                 animator = model.GetComponentInChildren<Animator>();
                 var heroController = library.HeroControllerFor(entry);
                 if (animator != null && heroController != null)

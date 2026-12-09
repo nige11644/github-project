@@ -149,7 +149,6 @@ namespace CuteSurvivors
             holder.position = origin;
             var model = ModelLibrary.Spawn(entry, holder);
             model.transform.localRotation = Quaternion.Euler(0f, entry.yaw + 180f + 18f, 0f); // 正脸稍微侧一点
-            if (heroId == "ranger") BoomerangModel.EquipHero(model, heroId, library.HeroControllerFor(entry));
             SetLayer(holder, Layer);
 
             var renderers = model.GetComponentsInChildren<Renderer>();

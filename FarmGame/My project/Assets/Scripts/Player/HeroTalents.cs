@@ -38,15 +38,35 @@ namespace CuteSurvivors
             T("mage", "m_embers", "余烬", "陨石落点燃烧 3 秒，持续伤害踩进来的敌人", "item_charm"),
             T("mage", "m_cd", "奥术专注", "冰霜新星冷却 -30%", "hourglass"),
 
-            // ---------------- 游侠：回旋连环 / 千刃回旋 ----------------
-            T("ranger", "r_ring", "八方回旋", "回旋连环改成一圈 10 把，朝四面八方扔出", "boomerang"),
-            T("ranger", "r_far", "远投", "回旋镖飞行距离 +60%", "item_feather"),
-            T("ranger", "r_double", "连跳", "回旋连环会连续后跳两次、扔出两轮", "swift_boots"),
-            T("ranger", "r_heavy", "重镖", "回旋连环的回旋镖更大，伤害 +50%", "whetstone"),
-            T("ranger", "r_more", "千刃齐飞", "千刃回旋的巨型回旋镖从 4 把增加到 7 把", "item_edge"),
-            T("ranger", "r_long", "风暴不息", "千刃回旋持续 8 秒", "candle"),
-            T("ranger", "r_wide", "锋刃风暴", "千刃回旋最远转到 9 米", "item_rune"),
-            T("ranger", "r_cd", "灵巧", "回旋连环冷却 -30%", "hourglass"),
+            // ---------------- 游侠：后跳齐射 / 箭雨 ----------------
+            T("ranger", "r_multi", "多重射击", "后跳齐射从 7 支箭增加到 11 支，扇面更宽", "fw_arrow"),
+            T("ranger", "r_pierce", "穿甲箭", "后跳齐射的箭多穿透 3 只敌人", "fw_spear"),
+            T("ranger", "r_far", "远射", "后跳齐射的箭飞行距离 +60%，伤害 +25%", "fw_bow"),
+            T("ranger", "r_double", "连跳", "后跳齐射会连续后跳两次、射出两轮", "swift_boots"),
+            T("ranger", "r_rain_long", "暴雨", "箭雨持续 7 秒", "candle"),
+            T("ranger", "r_rain_wide", "漫天箭雨", "箭雨范围 +50%", "item_feather"),
+            T("ranger", "r_rain_follow", "随身箭雨", "箭雨跟着你移动", "hawk_eye"),
+            T("ranger", "r_cd", "灵巧", "后跳齐射冷却 -30%", "hourglass"),
+
+            // ---------------- 野蛮人：跳砸 / 狂暴 ----------------
+            T("barbarian", "b_far", "飞跃", "跳砸跳得更远（8 米）", "swift_boots"),
+            T("barbarian", "b_wide", "地裂", "跳砸范围 +40%", "fw_hammer"),
+            T("barbarian", "b_double", "二连砸", "跳砸落地 0.5 秒后再砸一次（70% 伤害）", "fw_hammer_b"),
+            T("barbarian", "b_takeoff", "起跳震波", "起跳时也震一下脚下的敌人", "small_shield"),
+            T("barbarian", "b_rage_long", "怒火不熄", "狂暴持续 12 秒", "candle"),
+            T("barbarian", "b_rage_heal", "嗜血", "狂暴期间每击杀一个敌人回复 3 点生命", "item_fang"),
+            T("barbarian", "b_rage_guard", "无畏", "进入狂暴时 3 秒无敌，并把身边的敌人震开", "fw_shield"),
+            T("barbarian", "b_cd", "战吼", "跳砸冷却 -30%", "hourglass"),
+
+            // ---------------- 盗贼：烟雾弹 / 影袭 ----------------
+            T("rogue", "g_big", "浓烟", "烟雾弹范围 +50%", "item_rune"),
+            T("rogue", "g_long", "毒雾", "烟雾弹的毒雾持续 4 秒", "poison_pool"),
+            T("rogue", "g_vanish", "隐匿", "烟雾弹的无敌时间延长到 3 秒", "skull"),
+            T("rogue", "g_knives", "刀雨", "烟雾弹炸开时向四周扔出 10 把飞刀", "fw_dagger"),
+            T("rogue", "g_more", "连环影袭", "影袭的连斩次数从 8 次增加到 14 次", "fw_sword_b"),
+            T("rogue", "g_deadly", "致命", "影袭伤害 +50%", "whetstone"),
+            T("rogue", "g_drain", "吸取", "影袭每斩回复 2 点生命", "item_charm"),
+            T("rogue", "g_cd", "迅捷", "烟雾弹冷却 -30%", "hourglass"),
         };
 
         public static List<Talent> For(string heroId)

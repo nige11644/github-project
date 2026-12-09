@@ -6,7 +6,7 @@ namespace CuteSurvivors
 {
     /// <summary>
     /// 英雄的主动技（Q / 手柄 X）和大招（R / 手柄 Y）。每个英雄一套：
-    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：回旋连环 / 千刃回旋。
+    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：后跳齐射 / 箭雨；野蛮人：跳砸 / 狂暴；盗贼：烟雾弹 / 影袭。
     /// 大招靠击杀充能。伤害随主角伤害加成和等级成长。
     /// </summary>
     public class HeroSkills : MonoBehaviour
@@ -47,7 +47,9 @@ namespace CuteSurvivors
         readonly Stack<Transform> idleBolts = new Stack<Transform>();
         Transform effects;
         float buffUntil, nextBuffSpark;
-        BladeStorm storm;
+        ArrowRain rain;
+        float rageUntil, nextRageSpark;
+        readonly Stack<Transform> idleArrows = new Stack<Transform>();
         readonly List<HeroTalents.Talent> talents = new List<HeroTalents.Talent>();
 
         /// <summary>已经学会的天赋（HUD 显示用）。</summary>
@@ -83,15 +85,15 @@ namespace CuteSurvivors
             public int pierceLeft;
             public string source;
             public bool boomerang, returning;   // 回旋镖：飞到头后掉头飞回主角
+            public bool arrow;                  // 箭（奇幻武器包的箭模型）
             public readonly HashSet<Enemy> hit = new HashSet<Enemy>();
         }
 
-        /// <summary>千刃回旋：几把大回旋镖绕主角转。</summary>
-        class BladeStorm
+        class ArrowRain
         {
-            public float startedAt, endsAt, angle, damage, maxRadius;
-            public Transform[] blades;
-            public float[] nextHit;
+            public Vector3 center;
+            public float radius, endsAt, nextTick, nextRing, damage;
+            public bool follow;
         }
 
         // ---------------- 技能说明（主菜单和界面用） ----------------
@@ -101,7 +103,9 @@ namespace CuteSurvivors
             switch (heroId)
             {
                 case "knight": return new SkillInfo { name = "旋风斩", description = "原地连转三圈，横扫身边的敌人", cooldown = 7f, color = new Color(1f, 0.85f, 0.45f) };
-                case "ranger": return new SkillInfo { name = "回旋连环", description = "向后跃开，同时扇形扔出 6 把回旋镖，飞出去再飞回来，来回都能砍中", cooldown = 6f, color = new Color(1f, 0.72f, 0.3f) };
+                case "ranger": return new SkillInfo { name = "后跳齐射", description = "向后跃开，同时向前射出一排穿透箭", cooldown = 6f, color = new Color(0.55f, 1f, 0.5f) };
+                case "barbarian": return new SkillInfo { name = "跳砸", description = "跃向前方，落地砸出震波并震晕敌人", cooldown = 7f, color = new Color(1f, 0.55f, 0.25f) };
+                case "rogue": return new SkillInfo { name = "烟雾弹", description = "原地炸开烟雾：短暂无敌，毒雾持续伤害并减速敌人", cooldown = 7f, color = new Color(0.65f, 0.6f, 0.9f) };
                 default: return new SkillInfo { name = "冰霜新星", description = "冻结爆发，伤害并减速周围的敌人", cooldown = 8f, color = new Color(0.55f, 0.85f, 1f) };
             }
         }
@@ -111,7 +115,9 @@ namespace CuteSurvivors
             switch (heroId)
             {
                 case "knight": return new SkillInfo { name = "圣盾冲击", description = "跃起砸地震飞一大片，之后 6 秒伤害 +50%", color = new Color(1f, 0.8f, 0.3f) };
-                case "ranger": return new SkillInfo { name = "千刃回旋", description = "4 把巨型回旋镖绕身狂转 5 秒，越转越远，碰到就砍", color = new Color(1f, 0.6f, 0.2f) };
+                case "ranger": return new SkillInfo { name = "箭雨", description = "在敌人最多的地方降下 4 秒箭雨", color = new Color(0.6f, 1f, 0.45f) };
+                case "barbarian": return new SkillInfo { name = "狂暴", description = "8 秒内伤害 +60%，每次击杀回复生命", color = new Color(1f, 0.3f, 0.2f) };
+                case "rogue": return new SkillInfo { name = "影袭", description = "在附近的敌人之间连续闪现，斩杀 8 次", color = new Color(0.75f, 0.5f, 1f) };
                 default: return new SkillInfo { name = "陨石雨", description = "3 秒内砸下十几颗陨石", color = new Color(1f, 0.5f, 0.2f) };
             }
         }
@@ -143,6 +149,8 @@ namespace CuteSurvivors
         void OnEnemyKilled(Enemy enemy)
         {
             if (ultimateCharge < ultimateKills) ultimateCharge++;
+            // 野蛮人狂暴：击杀回血
+            if (Time.time < rageUntil) health.Heal(Has("b_rage_heal") ? 3f : 1f);
         }
 
         void OnRestarted()
@@ -152,7 +160,8 @@ namespace CuteSurvivors
             buffUntil = 0f;
             stats.TempDamageBonus = 0f;
             pending.Clear();
-            EndStorm();
+            rain = null;
+            rageUntil = 0f;
             talents.Clear();
             foreach (var b in bolts) ReleaseBolt(b);
             bolts.Clear();
@@ -170,7 +179,8 @@ namespace CuteSurvivors
 
             RunPending();
             UpdateBolts();
-            UpdateStorm();
+            UpdateRain();
+            UpdateRage();
             UpdateBuff();
         }
 
@@ -214,6 +224,8 @@ namespace CuteSurvivors
             {
                 case "knight": Whirlwind(info.color); break;
                 case "ranger": Volley(info.color); break;
+                case "barbarian": LeapSlam(info.color); break;
+                case "rogue": SmokeBomb(info.color); break;
                 default: FrostNova(info.color); break;
             }
         }
@@ -229,7 +241,9 @@ namespace CuteSurvivors
             switch (HeroId)
             {
                 case "knight": ShieldSlam(info.color); break;
-                case "ranger": StartBladeStorm(info.color); break;
+                case "ranger": StartArrowRain(info.color); break;
+                case "barbarian": StartRage(info.color); break;
+                case "rogue": ShadowStrike(info.color); break;
                 default: MeteorShower(info.color); break;
             }
         }
@@ -476,9 +490,9 @@ namespace CuteSurvivors
 
         // ---------------- 游侠 ----------------
 
-        /// <summary>回旋连环：后跳，扇形扔出一圈回旋镖，飞到头再飞回来。</summary>
         void Volley(Color color) => Volley(color, false);
 
+        /// <summary>后跳齐射：向后跃开，同时向前射出一排穿透箭。</summary>
         void Volley(Color color, bool second)
         {
             if (!second && Has("r_double")) Later(0.3f, () => Volley(color, true));
@@ -486,82 +500,211 @@ namespace CuteSurvivors
             controller.Dash(-forward, 4f, 0.16f, playAnimation: false);
             health.GrantGrace(0.3f);
             visual?.PlaySkill(PlayerVisual.Backstep, 0.35f);
-            visual?.PlayAttack(PlayerVisual.Throw);
             Later(0.08f, () =>
             {
-                bool ring = Has("r_ring");
-                int count = ring ? 10 : 6;
-                float range = Has("r_far") ? 9f * 1.6f : 9f;
-                float damage = Power(20f) * (Has("r_heavy") ? 1.5f : 1f);
-                float size = Has("r_heavy") ? 1.6f : 1.1f;
+                int count = Has("r_multi") ? 11 : 7;
+                float spread = Has("r_multi") ? 80f : 60f;
+                int pierce = Has("r_pierce") ? 6 : 3;
+                float range = Has("r_far") ? 17f * 1.6f : 17f;
+                float damage = Power(24f) * (Has("r_far") ? 1.25f : 1f);
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = ring ? i * 360f / count : -55f + 110f * i / (count - 1);
-                    FireBoomerang(Center(), Quaternion.Euler(0f, angle, 0f) * forward, damage, 18f, range, color, size);
+                    float angle = -spread * 0.5f + spread * i / (count - 1);
+                    FireBolt(Center(), Quaternion.Euler(0f, angle, 0f) * forward, damage, 30f, range, pierce, color, true);
                 }
             });
         }
 
-        /// <summary>千刃回旋：4 把大回旋镖绕身转 5 秒，半径从 2 米涨到 6 米。</summary>
-        void StartBladeStorm(Color color)
+        /// <summary>箭雨：在敌人最多的地方（或身边）降下一阵箭雨。</summary>
+        void StartArrowRain(Color color)
         {
-            EndStorm();
-            visual?.PlaySkill(PlayerVisual.Spin, 0.5f);
-            Vfx.Ring(Center(), color, 1f, 6.5f, 0.5f);
-            CameraFollow.Shake(0.15f, 0.12f);
-            int count = Has("r_more") ? 7 : 4;
-            storm = new BladeStorm
+            visual?.PlaySkill(PlayerVisual.ShootUp, 0.6f);
+            bool follow = Has("r_rain_follow");
+            Vector3 center = transform.position + controller.FacingDirection * 6f;
+            if (!follow && EnemyManager.Instance != null)
             {
-                startedAt = Time.time,
-                endsAt = Time.time + (Has("r_long") ? 8f : 5f),
-                maxRadius = Has("r_wide") ? 9f : 6f,
-                damage = Power(22f),
-                blades = new Transform[count],
-                nextHit = new float[count],
+                Enemy nearest = EnemyManager.Instance.FindNearest(transform.position, 15f);
+                if (nearest != null) center = nearest.transform.position;
+            }
+            if (follow) center = transform.position;
+            center.y = 0f;
+            float radius = Has("r_rain_wide") ? 5.5f * 1.5f : 5.5f;
+            rain = new ArrowRain
+            {
+                center = center, radius = radius, follow = follow,
+                endsAt = Time.time + (Has("r_rain_long") ? 7f : 4f), damage = Power(16f),
             };
-            for (int i = 0; i < count; i++) storm.blades[i] = GetBoomerangView(color, 2.4f);
+            Vfx.MagicCircle(center, radius, color, 1f);
+            rainColor = color;
         }
 
-        void UpdateStorm()
-        {
-            if (storm == null) return;
-            float now = Time.time;
-            if (now >= storm.endsAt) { EndStorm(); return; }
+        Color rainColor;
 
-            float age = now - storm.startedAt;
-            float radius = Mathf.Lerp(2f, storm.maxRadius, Mathf.Clamp01(age / 1.5f)) + Mathf.Sin(age * 3f) * 0.4f;
-            storm.angle += 320f * Time.deltaTime;
-            Vector3 center = Center();
-            for (int i = 0; i < storm.blades.Length; i++)
+        void UpdateRain()
+        {
+            if (rain == null) return;
+            float now = Time.time;
+            if (now >= rain.endsAt) { rain = null; return; }
+            if (rain.follow) { rain.center = transform.position; rain.center.y = 0f; }
+
+            if (now >= rain.nextRing)
             {
-                float a = (storm.angle + i * 360f / storm.blades.Length) * Mathf.Deg2Rad;
-                Vector3 pos = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
-                Transform blade = storm.blades[i];
-                blade.position = pos;
-                blade.Rotate(0f, 1100f * Time.deltaTime, 0f, Space.World);
-                if (now >= storm.nextHit[i])
+                rain.nextRing = now + 0.5f;
+                Vfx.Ring(rain.center, rainColor, rain.radius, rain.radius + 0.3f, 0.5f);
+            }
+            if (now >= rain.nextTick)
+            {
+                rain.nextTick = now + 0.2f;
+                for (int i = 0; i < 6; i++)
                 {
-                    storm.nextHit[i] = now + 0.22f;
-                    DamageArea(pos, 1.5f, storm.damage, 3f, source: "千刃回旋");
+                    Vector2 o = Random.insideUnitCircle * rain.radius;
+                    Vector3 ground = rain.center + new Vector3(o.x, 0.05f, o.y);
+                    Vfx.Streak(ground + new Vector3(-0.8f, 7f, -0.5f), ground, rainColor, 0.12f);
                 }
+                DamageArea(rain.center, rain.radius, rain.damage, 1.5f, source: "箭雨");
             }
         }
 
-        void EndStorm()
+        // ---------------- 野蛮人 ----------------
+
+        /// <summary>跳砸：跃向前方，落地砸出震波，把附近的敌人震晕（极强的减速）。</summary>
+        void LeapSlam(Color color)
         {
-            if (storm == null) return;
-            foreach (var blade in storm.blades) ReleaseBoomerangView(blade);
-            storm = null;
+            Vector3 forward = controller.FacingDirection;
+            float distance = Has("b_far") ? 8f : 5f;
+            float radius = Has("b_wide") ? 4.5f * 1.4f : 4.5f;
+            health.GrantGrace(0.6f);
+            visual?.PlaySkill(PlayerVisual.Leap, 0.5f);
+            if (Has("b_takeoff")) DamageArea(transform.position, 3f, Power(20f), 6f, source: "跳砸");
+            controller.Dash(forward, distance, 0.32f, playAnimation: false);
+            Later(0.34f, () => Slam(color, radius, Power(45f)));
+            if (Has("b_double")) Later(0.84f, () => Slam(color, radius, Power(45f) * 0.7f));
+        }
+
+        void Slam(Color color, float radius, float damage)
+        {
+            Vector3 at = transform.position;
+            at.y = 0f;
+            Vfx.Flash(at + Vector3.up * 1.5f, color, 10f, 5f, 0.25f);
+            Vfx.Ring(at, color, 0.4f, radius * 1.3f, 0.4f);
+            Vfx.ImpactFlash(at, radius, color, 0.25f);
+            Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 16, 5f);
+            Vfx.Smoke(at, 6, new Color(0.35f, 0.32f, 0.3f, 0.55f), radius * 0.5f);
+            Vfx.Scorch(at, radius * 0.7f, new Color(0.1f, 0.07f, 0.04f, 0.6f), 3f);
+            int hit = DamageArea(at, radius, damage, 9f, slow: 0.95f, slowSeconds: 1f, source: "跳砸");
+            if (hit > 0) HitStop.Do(0.06f);
+            CameraFollow.Shake(0.3f, 0.2f);
+            Sfx.Boom();
+        }
+
+        /// <summary>狂暴：一段时间内伤害大增、击杀回血。</summary>
+        void StartRage(Color color)
+        {
+            rageUntil = Time.time + (Has("b_rage_long") ? 12f : 8f);
+            stats.TempDamageBonus = 0.6f;
+            visual?.PlaySkill(PlayerVisual.Spin, 0.4f);
+            Vfx.Flash(Center() + Vector3.up, color, 12f, 5f, 0.4f);
+            Vfx.Ring(Center(), color, 0.5f, 6f, 0.5f);
+            CameraFollow.Shake(0.2f, 0.3f);
+            if (Has("b_rage_guard"))
+            {
+                health.GrantGrace(3f);
+                DamageArea(transform.position, 5f, Power(15f), 12f, source: "狂暴");
+            }
+        }
+
+        void UpdateRage()
+        {
+            if (rageUntil <= 0f) return;
+            if (Time.time >= rageUntil)
+            {
+                rageUntil = 0f;
+                if (buffUntil <= 0f) stats.TempDamageBonus = 0f;
+                return;
+            }
+            if (Time.time >= nextRageSpark)
+            {
+                nextRageSpark = Time.time + 0.12f;
+                Vfx.Burst(transform.position + Vector3.up * 0.4f, new Color(1f, 0.25f, 0.15f), 3, 3f, 0.2f, 0.5f, true);
+            }
+        }
+
+        // ---------------- 盗贼 ----------------
+
+        /// <summary>烟雾弹：原地炸开烟雾，短暂无敌；毒雾持续伤害并减速。</summary>
+        void SmokeBomb(Color color)
+        {
+            Vector3 at = transform.position;
+            at.y = 0f;
+            float radius = Has("g_big") ? 3.5f * 1.5f : 3.5f;
+            float seconds = Has("g_long") ? 4f : 2f;
+            health.GrantGrace(Has("g_vanish") ? 3f : 1.5f);
+            visual?.PlayAttack(PlayerVisual.Throw);
+            Vfx.Smoke(at, 18, new Color(0.45f, 0.42f, 0.55f, 0.7f), radius);
+            Vfx.Ring(at, color, 0.5f, radius, 0.3f);
+            Vfx.MagicCircle(at, radius, new Color(0.5f, 0.85f, 0.4f), seconds);
+            Sfx.Boom();
+            int ticks = Mathf.RoundToInt(seconds / 0.5f);
+            for (int k = 0; k < ticks; k++)
+                Later(k * 0.5f, () =>
+                {
+                    Vfx.Smoke(at, 4, new Color(0.4f, 0.55f, 0.35f, 0.5f), radius * 0.8f);
+                    DamageArea(at, radius, Power(10f), 0f, slow: 0.5f, slowSeconds: 1f, source: "烟雾弹");
+                });
+            if (Has("g_knives"))
+                for (int d = 0; d < 10; d++)
+                    FireBolt(Center(), Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward, Power(14f), 24f, 12f, 1, color);
+        }
+
+        /// <summary>影袭：在附近的敌人之间连续闪现，一次斩一刀。</summary>
+        void ShadowStrike(Color color)
+        {
+            var enemies = EnemyManager.Instance;
+            if (enemies == null) return;
+            int strikes = Has("g_more") ? 14 : 8;
+            float damage = Power(45f) * (Has("g_deadly") ? 1.5f : 1f);
+            health.GrantGrace(strikes * 0.09f + 0.4f);
+            var buffer = new List<Enemy>();
+            for (int i = 0; i < strikes; i++)
+            {
+                Later(i * 0.09f, () =>
+                {
+                    buffer.Clear();
+                    enemies.Query(transform.position, 14f, buffer);
+                    Enemy target = null;
+                    float best = float.MaxValue;
+                    foreach (var e in buffer)
+                    {
+                        if (e == null || !e.IsAlive) continue;
+                        float d = (e.transform.position - transform.position).sqrMagnitude;
+                        if (d < best) { best = d; target = e; }
+                    }
+                    if (target == null) return;
+                    Vector3 from = transform.position;
+                    Vector3 dir = target.transform.position - from;
+                    dir.y = 0f;
+                    Vector3 to = target.transform.position - dir.normalized * 0.8f;
+                    to.y = from.y;
+                    Vfx.Streak(from + Vector3.up * 0.8f, to + Vector3.up * 0.8f, color, 0.15f);
+                    controller.TeleportTo(to);
+                    Vfx.Swing(to + Vector3.up * 0.6f, dir.normalized, 1.8f, color, 160f, null, 0.08f);
+                    target.TakeDamage(damage, dir, 3f, "影袭");
+                    if (Has("g_drain")) health.Heal(2f);
+                    HitStop.Do(0.02f);
+                });
+            }
         }
 
         // ---------------- 飞行物 ----------------
 
-        void FireBolt(Vector3 from, Vector3 direction, float damage, float speed, float range, int pierce, Color color)
+        void FireBolt(Vector3 from, Vector3 direction, float damage, float speed, float range, int pierce, Color color,
+                      bool arrow = false)
         {
             direction.y = 0f;
             var bolt = new Bolt
             {
-                view = GetBoltView(color, 0.35f),
+                view = arrow ? GetArrowView(color) : GetBoltView(color, 0.35f),
+                arrow = arrow,
                 position = from,
                 direction = direction.normalized,
                 speed = speed,
@@ -689,8 +832,39 @@ namespace CuteSurvivors
         {
             if (b.view == null) return;
             if (b.boomerang) { ReleaseBoomerangView(b.view); return; }
+            if (b.arrow && b.view.name == "ArrowBolt")
+            {
+                b.view.gameObject.SetActive(false);
+                idleArrows.Push(b.view);
+                return;
+            }
             b.view.gameObject.SetActive(false);
             idleBolts.Push(b.view);
+        }
+
+        /// <summary>箭的模型（奇幻武器包的 arrow_A），带一道细拖尾；没有模型就用小光球。</summary>
+        Transform GetArrowView(Color color)
+        {
+            Transform t;
+            if (idleArrows.Count > 0) t = idleArrows.Pop();
+            else
+            {
+                var library = ModelLibrary.Load();
+                var go = library != null ? library.SpawnAligned("fw_arrow", effects, 1.1f) : null;
+                if (go == null) return GetBoltView(color, 0.35f);
+                go.name = "ArrowBolt";
+                Vfx.AddTrail(go, Color.white, 0.12f, 0.15f);
+                t = go.transform;
+            }
+            var trail = t.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.Clear();
+                trail.startColor = color;
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
+            }
+            t.gameObject.SetActive(true);
+            return t;
         }
 
         /// <summary>回旋镖模型（和武器回旋镖同一个），带一道拖尾。</summary>

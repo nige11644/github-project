@@ -29,6 +29,7 @@ namespace CuteSurvivors.EditorTools
             "Idle_A", "Idle_B", "Walking_A", "Walking_B", "Walking_C", "Running_A", "Running_B",
             "Skeletons_Idle", "Skeletons_Walking", "Melee_2H_Idle", "Melee_Unarmed_Idle", "Ranged_Bow_Idle",
             "Ranged_Bow_Aiming_Idle", "Cheering", "Melee_Blocking", "Ranged_Magic_Spellcasting",
+            "Sneaking", "Running_HoldingBow",
             "Ranged_Magic_Spellcasting_Long",
         };
 
@@ -73,6 +74,11 @@ namespace CuteSurvivors.EditorTools
                 library.knightShowcase = Clip(clips, missing, "Melee_Blocking", "Melee_2H_Idle");
                 library.mageShowcase = Clip(clips, missing, "Ranged_Magic_Spellcasting", "Ranged_Magic_Spellcasting_Long");
                 library.rangerShowcase = Clip(clips, missing, "Cheering", "Melee_Unarmed_Idle");
+                library.barbarianShowcase = Clip(clips, missing, "Melee_2H_Idle", "Melee_Unarmed_Idle");
+                library.rogueShowcase = Clip(clips, missing, "Sneaking", "Melee_Unarmed_Idle");
+                // 游侠拿弓：游戏里的待机和跑步换成拿弓的版本
+                library.rangerIdle = Clip(clips, missing, "Ranged_Bow_Idle", "Ranged_Bow_Aiming_Idle");
+                library.rangerRun = Clip(clips, missing, "Running_HoldingBow", "Running_A");
                 library.skeletonController = skeleton;
                 library.characters.Clear();
 
@@ -80,8 +86,14 @@ namespace CuteSurvivors.EditorTools
                              "Adventurers/Accessories/sword_1handed.fbx", "Adventurers/Accessories/shield_round.fbx");
                 AddCharacter(library, "hero_mage", "Adventurers/Mage.fbx", hero, worldScale, 1f,
                              "Adventurers/Accessories/staff.fbx", null);
-                // 游侠的武器是回旋镖：不挂弓，右手的回旋镖由 BoomerangModel.EquipHero 在运行时挂上
-                AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f, null, null);
+                // 游侠：左手拿弓（Attach 里会把弓绕长轴翻半圈，弓弦朝向身体）
+                AddCharacter(library, "hero_ranger", "Adventurers/Ranger.fbx", hero, worldScale, 1f,
+                             null, "Adventurers/Accessories/bow_withString.fbx");
+                // 新英雄：野蛮人双手战锤（奇幻武器包），盗贼双持匕首
+                AddCharacter(library, "hero_barbarian", "Adventurers/Barbarian.fbx", hero, worldScale, 1.05f,
+                             AssetDatabase.IsValidFolder($"{Art}/FantasyWeapons") ? "FantasyWeapons/hammer_A.fbx" : "Adventurers/Accessories/axe_2handed.fbx", null);
+                AddCharacter(library, "hero_rogue", "Adventurers/Rogue_Hooded.fbx", hero, worldScale, 0.95f,
+                             "Adventurers/Accessories/dagger.fbx", "Adventurers/Accessories/dagger.fbx");
 
                 AddCharacter(library, "skeleton_minion", "Skeletons/Skeleton_Minion.fbx", skeleton, worldScale, 0.9f,
                              "Skeletons/Accessories/Skeleton_Blade.fbx", null);
@@ -678,6 +690,23 @@ namespace CuteSurvivors.EditorTools
             { "item_lodestone", "Dungeon/key" },
             { "item_thorns", "Adventurers/Accessories/shield_spikes" },
             { "item_pouch", "Dungeon/coin_stack_medium" },
+            // 奇幻武器包（新武器、飞行物、天赋图标）
+            { "fw_bow", "FantasyWeapons/bow_A_withString" },
+            { "fw_arrow", "FantasyWeapons/arrow_A" },
+            { "fw_dagger", "FantasyWeapons/dagger_A" },
+            { "fw_hammer", "FantasyWeapons/hammer_A" },
+            { "fw_hammer_b", "FantasyWeapons/hammer_B" },
+            { "fw_axe", "FantasyWeapons/axe_A" },
+            { "fw_spear", "FantasyWeapons/spear_A" },
+            { "fw_sword", "FantasyWeapons/sword_A" },
+            { "fw_sword_b", "FantasyWeapons/sword_C" },
+            { "fw_shield", "FantasyWeapons/shield_A" },
+            { "fw_staff", "FantasyWeapons/staff_A" },
+            { "fw_fist", "FantasyWeapons/fistweapon_A" },
+            { "fw_halberd", "FantasyWeapons/halberd" },
+            { "longbow", "FantasyWeapons/bow_A_withString" },
+            { "throwing_knives", "FantasyWeapons/dagger_B" },
+            { "quake_hammer", "FantasyWeapons/hammer_A" },
             // 界面装饰
             { "pumpkin_jack", "Halloween/pumpkin_orange_jackolantern" },
             { "pumpkin_yellow_jack", "Halloween/pumpkin_yellow_jackolantern" },

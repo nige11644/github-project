@@ -76,7 +76,31 @@ namespace CuteSurvivors
                 L(30f, 2.2f, 3, 14f, 0f, 0f, 0, "多劈 1 道"),
                 L(40f, 1.8f, 3, 14f, 0f, 0f, 0, "伤害 +10，劈得更快"));
 
-            db.weapons.AddRange(new[] { missile, slash, axes, boomerang, poison, lightning });
+            var longbow = Weapon("longbow", "长弓", "朝最近的敌人放箭，箭能射穿一排敌人。", WeaponKind.Projectile,
+                new Color(0.95f, 0.85f, 0.55f),
+                L(14f, 1.1f, 1, 0f, 0f, 22f, 1, ""),
+                L(14f, 1.1f, 2, 0f, 0f, 22f, 1, "多射 1 支"),
+                L(20f, 1.1f, 2, 0f, 0f, 22f, 2, "伤害 +6，多穿透 1 只"),
+                L(20f, 0.95f, 3, 0f, 0f, 24f, 2, "多射 1 支，射得更快"),
+                L(28f, 0.85f, 3, 0f, 0f, 26f, 3, "伤害 +8，多穿透 1 只"));
+
+            var knives = Weapon("throwing_knives", "飞刀", "快速连扔飞刀，单发伤害低但出手极快。", WeaponKind.Projectile,
+                new Color(0.8f, 0.85f, 0.95f),
+                L(6f, 0.45f, 1, 0f, 0f, 22f, 0, ""),
+                L(6f, 0.45f, 2, 0f, 0f, 22f, 0, "多扔 1 把"),
+                L(9f, 0.45f, 2, 0f, 0f, 24f, 0, "伤害 +3"),
+                L(9f, 0.38f, 3, 0f, 0f, 24f, 1, "多扔 1 把，可穿透 1 只"),
+                L(13f, 0.32f, 3, 0f, 0f, 26f, 1, "伤害 +4，扔得更快"));
+
+            var quake = Weapon("quake_hammer", "战锤", "抡锤砸地，震伤身边一圈的敌人并把它们掀开。", WeaponKind.Quake,
+                new Color(1f, 0.6f, 0.3f),
+                L(22f, 1.6f, 1, 3.2f, 0f, 0f, 0, ""),
+                L(22f, 1.6f, 1, 3.7f, 0f, 0f, 0, "范围变大"),
+                L(30f, 1.6f, 1, 3.7f, 0f, 0f, 0, "伤害 +8"),
+                L(30f, 1.3f, 1, 3.9f, 0f, 0f, 0, "砸得更快"),
+                L(40f, 1.3f, 2, 4.3f, 0f, 0f, 0, "伤害 +10，范围变大，连砸两下"));
+
+            db.weapons.AddRange(new[] { missile, slash, axes, boomerang, poison, lightning, longbow, knives, quake });
             db.startingWeapon = missile;
 
             db.passives.AddRange(new[] { ring, boots, magnet, hourglass, shield, scroll, eye, whetstone, clover });
@@ -86,18 +110,27 @@ namespace CuteSurvivors
                 slash, 0.2f, 0f, 0f, 0f, "生命 +20%");
             var mage = Character("mage", "法师", "远程施法，靠飞弹和落雷清场。", new Color(0.75f, 0.45f, 1f),
                 missile, 0f, 0f, 0f, 0.1f, "冷却 -10%");
-            var ranger = Character("ranger", "游侠", "灵活的游击手，边跑边打。", new Color(0.35f, 0.85f, 0.45f),
-                boomerang, 0f, 0f, 0.1f, 0f, "移速 +10%");
+            var ranger = Character("ranger", "游侠", "百步穿杨的弓手，边跑边射。", new Color(0.35f, 0.85f, 0.45f),
+                longbow, 0f, 0f, 0.1f, 0f, "移速 +10%");
+            var barbarian = Character("barbarian", "野蛮人", "抡着战锤冲进骷髅堆，越打越凶。", new Color(0.95f, 0.45f, 0.3f),
+                quake, 0.3f, 0f, -0.05f, 0f, "生命 +30%，移速 -5%");
+            var rogue = Character("rogue", "盗贼", "来去无踪的刺客，飞刀加暗杀。", new Color(0.6f, 0.55f, 0.85f),
+                knives, -0.1f, 0.15f, 0.05f, 0f, "伤害 +15%，生命 -10%");
             mage.unlockKills = 1000;
             ranger.unlockByWin = true;
-            db.characters.AddRange(new[] { knight, mage, ranger });
+            barbarian.unlockKills = 3000;
+            rogue.unlockByWin = true;
+            db.characters.AddRange(new[] { knight, mage, ranger, barbarian, rogue });
 
             slash.exclusiveTo.Add(knight);
             axes.exclusiveTo.Add(knight);
             missile.exclusiveTo.Add(mage);
             lightning.exclusiveTo.Add(mage);
-            boomerang.exclusiveTo.Add(ranger);
+            longbow.exclusiveTo.Add(ranger);
             poison.exclusiveTo.Add(ranger);
+            quake.exclusiveTo.Add(barbarian);
+            knives.exclusiveTo.Add(rogue);
+            // 回旋镖不再是谁的专属，所有英雄都可能升级到
 
             // ---------- 进化 ----------
             var arcane = Weapon("arcane_barrage", "奥术弹幕", "魔法飞弹的进化：几乎不停的连发，还能穿透。", WeaponKind.Projectile,

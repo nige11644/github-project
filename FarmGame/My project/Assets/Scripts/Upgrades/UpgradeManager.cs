@@ -206,6 +206,7 @@ namespace CuteSurvivors
                 case WeaponKind.Boomerang: return typeof(BoomerangWeapon);
                 case WeaponKind.Area: return typeof(AreaWeapon);
                 case WeaponKind.Strike: return typeof(StrikeWeapon);
+                case WeaponKind.Quake: return typeof(QuakeWeapon);
                 default: return typeof(ProjectileWeapon);
             }
         }

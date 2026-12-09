@@ -13,6 +13,7 @@ namespace CuteSurvivors
         Boomerang,  // 飞出去再飞回来
         Area,       // 脚下留一片持续伤害区域
         Strike,     // 随机劈中附近敌人
+        Quake,      // 抡锤砸地，震伤身边一圈
     }
 
     /// <summary>

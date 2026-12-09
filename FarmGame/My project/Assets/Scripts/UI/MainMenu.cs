@@ -43,6 +43,8 @@ namespace CuteSurvivors
                 if (k.digit1Key.wasPressedThisFrame || k.numpad1Key.wasPressedThisFrame) Pick(0);
                 else if (k.digit2Key.wasPressedThisFrame || k.numpad2Key.wasPressedThisFrame) Pick(1);
                 else if (k.digit3Key.wasPressedThisFrame || k.numpad3Key.wasPressedThisFrame) Pick(2);
+                else if (k.digit4Key.wasPressedThisFrame || k.numpad4Key.wasPressedThisFrame) Pick(3);
+                else if (k.digit5Key.wasPressedThisFrame || k.numpad5Key.wasPressedThisFrame) Pick(4);
                 else if (k.uKey.wasPressedThisFrame) panel = Panel.Shop;
                 else if (k.sKey.wasPressedThisFrame) panel = Panel.Settings;
                 else if (k.escapeKey.wasPressedThisFrame) Quit();
@@ -123,7 +125,10 @@ namespace CuteSurvivors
             List<CharacterData> characters = um.Content.characters;
             float W = UiKit.W;
 
-            float cardW = 320, cardH = 520, gap = 36;
+            // 角色多了卡片自动变窄，五张也能排进一行
+            float gap = characters.Count > 3 ? 24f : 36f;
+            float cardW = Mathf.Min(320f, (W - 60f - gap * (characters.Count - 1)) / Mathf.Max(1, characters.Count));
+            float cardH = 520;
             float totalW = characters.Count * cardW + Mathf.Max(0, characters.Count - 1) * gap;
             float x0 = (W - totalW) / 2f;
             float y0 = 180;
@@ -172,7 +177,8 @@ namespace CuteSurvivors
 
         static readonly Dictionary<string, string> HeroTriggers = new Dictionary<string, string>
         {
-            { "knight", "Spin" }, { "mage", "Nova" }, { "ranger", "Backstep" }
+            { "knight", "Spin" }, { "mage", "Nova" }, { "ranger", "ShootUp" },
+            { "barbarian", "Leap" }, { "rogue", "Dash" }
         };
 
         List<Ui3DStage.CardSpec> CharacterSpecs(ContentDatabase content, List<CharacterData> characters, SaveManager save)
