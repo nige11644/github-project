@@ -106,6 +106,46 @@ namespace CuteSurvivors
             go.AddComponent<FaceCamera>().spin = spin;
         }
 
+        /// <summary>
+        /// 剑气：一弯平躺的发光月牙（slash_04），月牙朝 parent 的前方，再垫一团柔光。挂在飞行物下面跟着飞。
+        /// </summary>
+        public static bool SwordWave(Transform parent, Color color, float size)
+        {
+            var lib = VfxLibrary.Load();
+            if (lib == null || lib.slashArc == null || lib.softGlow == null) return false;
+            Init();
+            var arc = new GameObject("WaveArc");
+            arc.transform.SetParent(parent, false);
+            arc.transform.localRotation = Quaternion.LookRotation(Vector3.down, Vector3.forward);
+            arc.transform.localScale = new Vector3(size * 2.2f, size * 1.6f, 1f);
+            arc.AddComponent<MeshFilter>().sharedMesh = SpriteQuad;
+            var r = arc.AddComponent<MeshRenderer>();
+            r.sharedMaterial = OrbMaterial(lib.slashArc);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            Tint(r, Color.Lerp(color, Color.white, 0.35f));
+            AddBillboard(parent, OrbMaterial(lib.softGlow), color * 0.7f, size * 1.6f, 0f);
+            return true;
+        }
+
+        /// <summary>平铺在地上的一片柔光（边缘渐隐，代替硬边的实心圆盘）。返回挂好的物体，没有贴图返回 null。</summary>
+        public static Transform FlatGlow(Transform parent, Color color)
+        {
+            var lib = VfxLibrary.Load();
+            if (lib == null || lib.softGlow == null) return null;
+            Init();
+            var go = new GameObject("Glow");
+            go.transform.SetParent(parent, false);
+            go.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            go.AddComponent<MeshFilter>().sharedMesh = SpriteQuad;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = OrbMaterial(lib.softGlow);
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            Tint(r, color);
+            return go.transform;
+        }
+
         /// <summary>地裂：以落点为中心裂开一圈发光的裂纹，慢慢熄灭（叠加发光，黑的部分不显示）。</summary>
         public static bool GroundCrack(Vector3 center, float radius, Color color, float seconds = 0.9f)
         {

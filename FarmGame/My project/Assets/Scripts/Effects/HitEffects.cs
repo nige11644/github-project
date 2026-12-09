@@ -104,8 +104,16 @@ namespace CuteSurvivors
         public static void Pillar(Vector3 position)
         {
             if (instance == null) return;
-            TimedHide fx = instance.pillars.Get();
             Vector3 ground = position;
+            // 有 Cartoon FX 就用它的光芒爆点，不再用实心金色圆柱
+            if (Vfx.Cfx(l => l.cfxLightHit, position + Vector3.up * 0.8f, 1.6f))
+            {
+                Vfx.Flash(position + Vector3.up * 2f, instance.pillarColor, 8f, 5f, 0.4f);
+                ground.y = 0.5f;
+                Vfx.Burst(ground, instance.pillarColor, 30, 6f, 0.25f, 0.7f, true);
+                return;
+            }
+            TimedHide fx = instance.pillars.Get();
             position.y = 4f;
             fx.transform.position = position;
             fx.GetComponent<ScaleOverLife>().Play(new Vector3(1.6f, 4f, 1.6f), new Vector3(0.1f, 4f, 0.1f), 0.6f);

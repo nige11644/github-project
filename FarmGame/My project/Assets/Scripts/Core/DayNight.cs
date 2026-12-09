@@ -93,14 +93,14 @@ namespace CuteSurvivors
             float k = NightAmount;
             if (sun != null)
             {
-                sun.intensity = Mathf.Lerp(sunIntensity, sunIntensity * 0.35f, k);
-                sun.color = Color.Lerp(sunColor, new Color(0.9f, 0.4f, 0.5f), k);
+                sun.intensity = Mathf.Lerp(sunIntensity, sunIntensity * 0.62f, k); // 夜里别压太暗：怪和 Boss 要看得清
+                sun.color = Color.Lerp(sunColor, new Color(0.85f, 0.6f, 0.8f), k);
             }
-            Color tint = new Color(0.75f, 0.42f, 0.5f);
-            RenderSettings.ambientSkyColor = Color.Lerp(sky, sky * tint * 0.7f, k);
-            RenderSettings.ambientEquatorColor = Color.Lerp(equator, equator * tint * 0.7f, k);
-            RenderSettings.ambientGroundColor = Color.Lerp(ground, ground * 0.6f, k);
-            RenderSettings.fogColor = Color.Lerp(fog, new Color(0.17f, 0.04f, 0.07f), k);
+            Color tint = new Color(0.85f, 0.62f, 0.8f);
+            RenderSettings.ambientSkyColor = Color.Lerp(sky, sky * tint * 0.95f, k);
+            RenderSettings.ambientEquatorColor = Color.Lerp(equator, equator * tint * 0.95f, k);
+            RenderSettings.ambientGroundColor = Color.Lerp(ground, ground * 0.85f, k);
+            RenderSettings.fogColor = Color.Lerp(fog, new Color(0.26f, 0.17f, 0.3f), k);
             RenderSettings.fogEndDistance = Mathf.Lerp(fogEnd, fogEnd * 0.78f, k);
         }
     }

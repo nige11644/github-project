@@ -44,7 +44,6 @@ namespace CuteSurvivors
         readonly List<Pending> pending = new List<Pending>();
         readonly List<Action> due = new List<Action>();
         readonly List<Bolt> bolts = new List<Bolt>();
-        readonly Stack<Transform> idleBolts = new Stack<Transform>();
         Transform effects;
         float buffUntil, nextBuffSpark;
         ArrowRain rain;
@@ -86,6 +85,7 @@ namespace CuteSurvivors
             public string source;
             public bool boomerang, returning;   // 回旋镖：飞到头后掉头飞回主角
             public bool arrow;                  // 箭（奇幻武器包的箭模型）
+            public BoltLook look;
             public readonly HashSet<Enemy> hit = new HashSet<Enemy>();
         }
 
@@ -277,8 +277,10 @@ namespace CuteSurvivors
                 Later(i * perTurn, () =>
                 {
                     Vector3 center = Center();
-                    Vfx.Swing(center + Vector3.up * 0.2f, startDir, radius, color, 360f, 6f, perTurn,
-                              whirlwindCounterClockwise);
+                    // 旋转刀光：Cartoon FX 的 360° 刀光（原来那圈代码画的黄色光带太粗糙，只在没导入时兜底）
+                    if (!Vfx.Cfx(l => l.cfxSpinPlain, center + Vector3.up * 0.3f, radius * 0.5f))
+                        Vfx.Swing(center + Vector3.up * 0.2f, startDir, radius, color, 360f, 6f, perTurn,
+                                  whirlwindCounterClockwise);
                     // 再加三道现成刀光（Free Slash VFX），每圈错开 40°，转起来像一圈刀浪
                     Vector3 ground = transform.position;
                     ground.y = 0.6f;
@@ -290,7 +292,7 @@ namespace CuteSurvivors
                     if (Has("k_wave"))
                         for (int d = 0; d < 8; d++)
                             FireBolt(center, Quaternion.Euler(0f, d * 45f + spin * 22f, 0f) * Vector3.forward,
-                                     Power(14f), 22f, 10f, 2, color);
+                                     Power(14f), 22f, 10f, 2, color, look: BoltLook.Wave);
                     CameraFollow.Shake(0.12f, 0.1f);
                 });
             }
@@ -408,7 +410,7 @@ namespace CuteSurvivors
                     if (wave == radii.Length - 1 && Has("m_shards"))
                         for (int d = 0; d < 12; d++)
                             FireBolt(at + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 30f, 0f) * Vector3.forward,
-                                     Power(18f), 20f, 12f, 2, ice);
+                                     Power(18f), 20f, 12f, 2, ice, look: BoltLook.Shard);
                     if (hit > 0 && wave == 0) HitStop.Do(0.05f);
                     CameraFollow.Shake(0.08f + wave * 0.05f, 0.1f);
                 });
@@ -461,7 +463,7 @@ namespace CuteSurvivors
             float damage = Power(85f) * (Has("m_big") ? 1.3f : 1f);
             Vfx.Telegraph(target, radius, new Color(1f, 0.35f, 0.15f), fall);
 
-            Transform view = GetBoltView(color, 1.1f);
+            Transform view = GetBoltView(color, BoltLook.Meteor);
             Vector3 from = target + new Vector3(-4f, 14f, -3f);
             view.position = from;
             float start = Time.time;
@@ -478,7 +480,7 @@ namespace CuteSurvivors
                     return;
                 }
                 view.gameObject.SetActive(false);
-                idleBolts.Push(view);
+                idleLooks[BoltLook.Meteor].Push(view);
 
                 Vfx.Flash(target + Vector3.up * 1.2f, color, 9f, 6f, 0.25f);
                 // Cartoon FX 火焰爆炸（没有就用烟尘冲击波）
@@ -757,7 +759,7 @@ namespace CuteSurvivors
                 {
                     for (int d = 0; d < 10; d++)
                         FireBolt(transform.position + Vector3.up * 0.8f, Quaternion.Euler(0f, d * 36f, 0f) * Vector3.forward,
-                                 Power(14f), 24f, 12f, 1, color);
+                                 Power(14f), 24f, 12f, 1, color, look: BoltLook.Knife);
                 });
         }
 
@@ -804,13 +806,17 @@ namespace CuteSurvivors
 
         // ---------------- 飞行物 ----------------
 
+        /// <summary>天赋飞行物的样子：剑气（骑士）/ 冰锥（法师）/ 飞刀（盗贼）。</summary>
+        enum BoltLook { Wave, Shard, Knife, Meteor }
+
         void FireBolt(Vector3 from, Vector3 direction, float damage, float speed, float range, int pierce, Color color,
-                      bool arrow = false)
+                      bool arrow = false, BoltLook look = BoltLook.Shard)
         {
             direction.y = 0f;
             var bolt = new Bolt
             {
-                view = arrow ? GetArrowView(color) : GetBoltView(color, 0.35f),
+                view = arrow ? GetArrowView(color) : GetBoltView(color, look),
+                look = arrow ? BoltLook.Shard : look,   // 箭没有模型时退回冰晶样式，回收也进冰晶的池
                 arrow = arrow,
                 position = from,
                 direction = direction.normalized,
@@ -890,6 +896,8 @@ namespace CuteSurvivors
                         if (d.magnitude > e.Radius + 0.4f) continue;
                         b.hit.Add(e);
                         e.TakeDamage(b.damage, b.direction, 4f, b.source);
+                        if (b.look == BoltLook.Wave && !b.boomerang)
+                            Vfx.Cfx(l => l.cfxSwordHit, e.transform.position + Vector3.up * 0.8f, 0.6f); // 剑气砍中的十字刀痕
                         if (--b.pierceLeft < 0) { done = true; break; }
                     }
                 }
@@ -901,35 +909,51 @@ namespace CuteSurvivors
             }
         }
 
-        Transform GetBoltView(Color color, float size)
+        readonly Dictionary<BoltLook, Stack<Transform>> idleLooks = new Dictionary<BoltLook, Stack<Transform>>();
+
+        /// <summary>
+        /// 天赋飞行物：剑气 = 平躺的发光月牙；冰锥 = 发光冰晶；飞刀 = 匕首模型。都带一道拖尾。
+        /// （原来是一颗纯色小球，看着像粗糙的模型）
+        /// </summary>
+        Transform GetBoltView(Color color, BoltLook look)
         {
+            if (!idleLooks.TryGetValue(look, out var idle)) idleLooks[look] = idle = new Stack<Transform>();
             Transform t;
-            if (idleBolts.Count > 0)
-            {
-                t = idleBolts.Pop();
-            }
+            if (idle.Count > 0) t = idle.Pop();
             else
             {
-                var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                go.name = "SkillBolt";
-                Destroy(go.GetComponent<Collider>());
-                var r = go.GetComponent<Renderer>();
-                r.sharedMaterial = Vfx.SolidMaterial;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                go.transform.SetParent(effects, false);
-                Vfx.AddTrail(go, Color.white, 0.4f, 0.2f);
-                t = go.transform;
+                t = new GameObject("SkillBolt_" + look).transform;
+                t.SetParent(effects, false);
+                bool built = false;
+                switch (look)
+                {
+                    case BoltLook.Wave:
+                        built = Vfx.SwordWave(t, color, 1.1f);
+                        break;
+                    case BoltLook.Knife:
+                        var library = ModelLibrary.Load();
+                        var knife = library != null ? library.SpawnAligned("fw_dagger", t, 0.8f) : null;
+                        built = knife != null;
+                        if (built) Vfx.GlowOrb(t, color, 0.18f);
+                        break;
+                }
+                if (look == BoltLook.Meteor)
+                {
+                    // 陨石：一团火球（Cartoon FX 发光核心 + 柔光），拖一道长火尾
+                    Vfx.Attach(VfxLibrary.Load() != null ? VfxLibrary.Load().cfxMissile : null, t, 1.4f);
+                    built = Vfx.GlowOrb(t, color, 0.9f);
+                }
+                if (!built && !Vfx.GlowOrb(t, color, look == BoltLook.Wave ? 0.45f : 0.3f))
+                    Prims.Create(PrimitiveType.Sphere, color, Vector3.one * 0.35f, t, "Ball", false);
+                float width = look == BoltLook.Wave ? 0.9f : look == BoltLook.Meteor ? 1.1f : 0.25f;
+                Vfx.AddTrail(t.gameObject, Color.white, width, look == BoltLook.Meteor ? 0.3f : look == BoltLook.Wave ? 0.12f : 0.18f);
             }
-            t.localScale = Vector3.one * size;
-            var renderer = t.GetComponent<Renderer>();
-            Vfx.Tint(renderer, color);
             var trail = t.GetComponent<TrailRenderer>();
             if (trail != null)
             {
                 trail.Clear();
                 trail.startColor = color;
                 trail.endColor = new Color(color.r, color.g, color.b, 0f);
-                trail.widthMultiplier = size;
             }
             t.gameObject.SetActive(true);
             return t;
@@ -946,7 +970,8 @@ namespace CuteSurvivors
                 return;
             }
             b.view.gameObject.SetActive(false);
-            idleBolts.Push(b.view);
+            if (!idleLooks.TryGetValue(b.look, out var idle)) idleLooks[b.look] = idle = new Stack<Transform>();
+            idle.Push(b.view);
         }
 
         /// <summary>箭的模型（奇幻武器包的 arrow_A），带一道细拖尾；没有模型就用小光球。</summary>
@@ -958,7 +983,7 @@ namespace CuteSurvivors
             {
                 var library = ModelLibrary.Load();
                 var go = library != null ? library.SpawnAligned("fw_arrow", effects, 1.1f) : null;
-                if (go == null) return GetBoltView(color, 0.35f);
+                if (go == null) return GetBoltView(color, BoltLook.Shard);
                 go.name = "ArrowBolt";
                 Vfx.AddTrail(go, Color.white, 0.12f, 0.15f);
                 t = go.transform;

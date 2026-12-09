@@ -83,6 +83,14 @@ namespace CuteSurvivors
         public GameObject cfxSoulsEscape;
         [Tooltip("Boss：出场时浮现的骷髅头幽影")]
         public GameObject cfxSkullHead;
+        [Tooltip("骑士旋风斩：一圈旋转的刀光（白色）")]
+        public GameObject cfxSpinPlain;
+        [Tooltip("剑气命中的十字刀痕")]
+        public GameObject cfxSwordHit;
+        [Tooltip("毒池：冒起来的毒雾")]
+        public GameObject cfxPoisonCloud;
+        [Tooltip("开宝箱的光芒")]
+        public GameObject cfxLightHit;
 
         [Header("刀光朝向微调（看了预览截图后调）")]
         [Tooltip("Free Slash 刀光在「面朝 +Z」基础上再转多少度")]

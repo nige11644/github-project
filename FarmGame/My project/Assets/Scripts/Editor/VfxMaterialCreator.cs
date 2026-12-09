@@ -66,6 +66,10 @@ namespace CuteSurvivors.EditorTools
             Fill(ref library.cfxFireBreath, cfx + "Fire/CFXR Fire Breath.prefab");
             Fill(ref library.cfxSoulsEscape, cfx + "Eerie/CFXR2 Souls Escape.prefab");
             Fill(ref library.cfxSkullHead, cfx + "Eerie/CFXR2 Skull Head Alt.prefab");
+            Fill(ref library.cfxSpinPlain, cfx + "Sword Trails/Plain/CFXR4 Sword Trail PLAIN (360 Spiral).prefab");
+            Fill(ref library.cfxSwordHit, cfx + "Sword Trails/Plain/CFXR4 Sword Hit PLAIN (Cross).prefab");
+            Fill(ref library.cfxPoisonCloud, cfx + "Misc/CFXR2 Poison Cloud.prefab");
+            Fill(ref library.cfxLightHit, cfx + "Light/CFXR3 Hit Light B (Air).prefab");
             if (library.groundCrack == null || force)
             {
                 var crack = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Free Slash VFX/Textures/Ground Crack.png");

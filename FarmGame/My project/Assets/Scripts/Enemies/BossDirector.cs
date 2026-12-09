@@ -71,6 +71,7 @@ namespace CuteSurvivors
             public bool dive, chargeHit, pillarHit;
             public readonly List<Vector3> rainPoints = new List<Vector3>();
             public Color Warn => profile.warn;
+            public Light glow;   // 照亮 Boss 的点光，夜里更亮，免得只看到一团黑影
         }
 
         static readonly Dictionary<Enemy, Ctx> active = new Dictionary<Enemy, Ctx>();
@@ -104,7 +105,11 @@ namespace CuteSurvivors
 
         static BossDirector()
         {
-            GameManager.Restarted += () => active.Clear();
+            GameManager.Restarted += () =>
+            {
+                foreach (var c in active.Values) if (c.glow != null) Object.Destroy(c.glow.gameObject);
+                active.Clear();
+            };
         }
 
         /// <summary>Boss 这一帧该朝哪看：蓄力冲锋、冲锋、俯冲、吐息时朝出招方向，其余时候看着主角。</summary>
@@ -137,6 +142,14 @@ namespace CuteSurvivors
             stateUntil = now + 2.8f;          // 从地下钻出来 + 吼一声
             nextAttackAt = stateUntil + 1.5f;
             cur.profile = ProfileFor(e);
+            var lightGo = new GameObject("BossGlow");
+            lightGo.transform.SetParent(e.transform, false);
+            lightGo.transform.localPosition = Vector3.up * Mathf.Max(3f, e.Radius * 2.5f);
+            cur.glow = lightGo.AddComponent<Light>();
+            cur.glow.type = LightType.Point;
+            cur.glow.shadows = LightShadows.None;
+            cur.glow.range = Mathf.Max(10f, e.Radius * 7f);
+            cur.glow.color = Color.Lerp(profile.warn, Color.white, 0.55f);
             e.SetTint(e.Data.tint != Color.white ? e.Data.tint : (Color?)null);
 
             Vector3 at = e.transform.position;
@@ -152,6 +165,7 @@ namespace CuteSurvivors
 
         public static void OnDeath(Enemy e, Vector3 at)
         {
+            if (active.TryGetValue(e, out var dead) && dead.glow != null) Object.Destroy(dead.glow.gameObject);
             active.Remove(e);
             Vfx.ImpactPrefab(at + Vector3.up * 0.5f, 4f, true);
             Vfx.ImpactPrefab(at + Vector3.up * 1.5f, 3f);
@@ -565,6 +579,7 @@ namespace CuteSurvivors
 
         static void Aura(Enemy e, Vector3 pos, float now)
         {
+            if (cur.glow != null) cur.glow.intensity = Mathf.Lerp(1.2f, 4f, DayNight.NightAmount) * (phase2 ? 1.3f : 1f);
             if (now < nextAura) return;
             nextAura = now + 0.22f;
             Color c = phase2 ? profile.auraRage : profile.aura;

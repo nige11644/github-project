@@ -49,8 +49,13 @@ namespace CuteSurvivors
                 Transform model = idle.Count > 0 ? idle.Pop() : CreateModel();
                 model.gameObject.SetActive(true);
                 model.position = center;
-                // 第一个子物体是发光圆盘，第二个是冒泡粒子。
-                model.GetChild(0).localScale = new Vector3(radius * 2f, 0.02f, radius * 2f);
+                // 第一个子物体是地上的柔光（或旧的实心圆盘），第二个是冒泡粒子。
+                Transform glow = model.GetChild(0);
+                glow.localScale = glow.name == "Glow" && glow.GetComponent<MeshFilter>().sharedMesh.name == "VfxSpriteQuad"
+                    ? new Vector3(radius * 2.6f, radius * 2.6f, 1f)
+                    : new Vector3(radius * 2f, 0.02f, radius * 2f);
+                // 冒起一团毒雾（Cartoon FX）
+                Vfx.Cfx(l => l.cfxPoisonCloud, center + Vector3.up * 0.2f, Mathf.Max(0.6f, radius * 0.45f));
                 var bubbles = model.GetComponentInChildren<ParticleSystem>();
                 if (bubbles != null)
                 {
@@ -103,6 +108,14 @@ namespace CuteSurvivors
             var root = new GameObject("PoisonPool").transform;
             root.SetParent(container, false);
 
+            // 地上一片边缘渐隐的柔光；没有贴图清单时才退回硬边的实心圆盘
+            Color soft = Data.color;
+            soft.a = 0.55f;
+            if (Vfx.FlatGlow(root, soft) != null)
+            {
+                Vfx.CreateBubbles(root, Data.color, Current.area);
+                return root;
+            }
             var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             disc.name = "Glow";
             DestroyImmediate(disc.GetComponent<Collider>());
