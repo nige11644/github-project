@@ -1,0 +1,13 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!221 &22100000
+AnimatorOverrideController:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: HeroRanger
+  m_Controller: {fileID: 9100000, guid: d0dd77ff35b84fc42987b1056ce9563c, type: 2}
+  m_Clips:
+  - m_OriginalClip: {fileID: -5624545281902316504, guid: 42af36934533fa643b0a2e25f7a25f45, type: 3}
+    m_OverrideClip: {fileID: 1916961860785133836, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}

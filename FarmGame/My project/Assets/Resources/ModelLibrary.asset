@@ -12,39 +12,252 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c9d38414d0d3ac840b383b67eba15028, type: 3}
   m_Name: ModelLibrary
   m_EditorClassIdentifier: Assembly-CSharp::CuteSurvivors.ModelLibrary
+  icons:
+  - id: magic_missile
+    model: {fileID: 919132149155446097, guid: 0ead3fbbf0940864684fc58420527e46, type: 3}
+  - id: slash
+    model: {fileID: 919132149155446097, guid: 1723971edb38fe44eaf399d582c143de, type: 3}
+  - id: orbit_axes
+    model: {fileID: 919132149155446097, guid: 93a540a80805fbe43934ed43f0b0ea7d, type: 3}
+  - id: poison_pool
+    model: {fileID: 919132149155446097, guid: bdc529001c37e2f43bcc918dcad6f87e, type: 3}
+  - id: lightning
+    model: {fileID: 919132149155446097, guid: 12854e5ce0140874d9dcb0d23719679b, type: 3}
+  - id: arcane_barrage
+    model: {fileID: 919132149155446097, guid: e0fac14a0d791b347a593bbda9974120, type: 3}
+  - id: guardian_storm
+    model: {fileID: 919132149155446097, guid: 09b774ef75c714443b672c7563e21b0e, type: 3}
+  - id: power_ring
+    model: {fileID: 919132149155446097, guid: 838422b113aafb64cb45b1ee7aa3b57b, type: 3}
+  - id: swift_boots
+    model: {fileID: 919132149155446097, guid: 0362035097e887f4781d722d9986d16b, type: 3}
+  - id: magnet
+    model: {fileID: 919132149155446097, guid: 7b91b3c03c0b2bd4f8b7e0e4d6329ac7, type: 3}
+  - id: hourglass
+    model: {fileID: 919132149155446097, guid: 8b3074ca209e0bf4dbfe82955a1e8888, type: 3}
+  - id: small_shield
+    model: {fileID: 919132149155446097, guid: c4fd78cdcfa1ec7498b772a5c4868b62, type: 3}
+  - id: multi_scroll
+    model: {fileID: 919132149155446097, guid: 2706ea06760b03d46a1f3ecaf39fbe6e, type: 3}
+  - id: hawk_eye
+    model: {fileID: 919132149155446097, guid: 724d4446477aae94cbe608c8daa782e3, type: 3}
+  - id: whetstone
+    model: {fileID: 919132149155446097, guid: 9cbeecb4fcda97844b367df147ae6430, type: 3}
+  - id: clover
+    model: {fileID: 919132149155446097, guid: b1e8ffd3fd6a845429a9f3b62860d0e1, type: 3}
+  - id: heal
+    model: {fileID: 919132149155446097, guid: 47b913691472b874b897a7c777182b9d, type: 3}
+  - id: item_fang
+    model: {fileID: 919132149155446097, guid: df7d439f726fcd2458a4282daf5b8473, type: 3}
+  - id: item_rune
+    model: {fileID: 919132149155446097, guid: a8bcab29e70906245b8e153c247a83ed, type: 3}
+  - id: item_charm
+    model: {fileID: 919132149155446097, guid: d052c151674dc29479a0c35f975b4b68, type: 3}
+  - id: item_edge
+    model: {fileID: 919132149155446097, guid: 1e32474296d78a34a970173aee4cd5be, type: 3}
+  - id: item_gloves
+    model: {fileID: 919132149155446097, guid: b34ee2730071753438764d818f0432b4, type: 3}
+  - id: item_feather
+    model: {fileID: 919132149155446097, guid: 162a93ec738e42043b62570c17bb6200, type: 3}
+  - id: item_clover
+    model: {fileID: 919132149155446097, guid: 499c51a021e91604ea096f7667501f5f, type: 3}
+  - id: item_lodestone
+    model: {fileID: 919132149155446097, guid: 5f61f6885a0ba1d46b2840626b6ed87d, type: 3}
+  - id: item_thorns
+    model: {fileID: 919132149155446097, guid: f53c9f982ceae044c9c1ff7fdea08c9f, type: 3}
+  - id: item_pouch
+    model: {fileID: 919132149155446097, guid: 2bb7308d863551040aa359bda6b64e5b, type: 3}
+  - id: fw_bow
+    model: {fileID: 919132149155446097, guid: 9a8bbfd681c0033448ed91a85eddbd88, type: 3}
+  - id: fw_arrow
+    model: {fileID: 919132149155446097, guid: af21ef18c04df6e4f8518aedd1dfcd0a, type: 3}
+  - id: fw_dagger
+    model: {fileID: 919132149155446097, guid: c51ffe8f20dd5fd46bb925bbb816bae2, type: 3}
+  - id: fw_hammer
+    model: {fileID: 919132149155446097, guid: f237434ca2683a646ad32a218ba660bb, type: 3}
+  - id: fw_hammer_b
+    model: {fileID: 919132149155446097, guid: fb97d4a4424f1f04e9a6c1e4ef1ad33e, type: 3}
+  - id: fw_axe
+    model: {fileID: 919132149155446097, guid: 885f3f37b58aa5341971d64c2dda0d84, type: 3}
+  - id: fw_spear
+    model: {fileID: 919132149155446097, guid: 7e3bd146b2715bf4ebcc3baa6fbd54a1, type: 3}
+  - id: fw_sword
+    model: {fileID: 919132149155446097, guid: 1ea6a5bdc943ecd4b8dd5f0413044bd5, type: 3}
+  - id: fw_sword_b
+    model: {fileID: 919132149155446097, guid: 2037416485fe2b343be493af0c56f76c, type: 3}
+  - id: fw_shield
+    model: {fileID: 919132149155446097, guid: e3975660fd662334ba9b29af0c5dac75, type: 3}
+  - id: fw_staff
+    model: {fileID: 919132149155446097, guid: 6d552e384542fb540bdfb888d817a152, type: 3}
+  - id: fw_fist
+    model: {fileID: 919132149155446097, guid: c8068d3d66d4353438610888821d0df6, type: 3}
+  - id: fw_halberd
+    model: {fileID: 919132149155446097, guid: 0974168398fb440429c70d33fd8e5d64, type: 3}
+  - id: longbow
+    model: {fileID: 919132149155446097, guid: 9a8bbfd681c0033448ed91a85eddbd88, type: 3}
+  - id: throwing_knives
+    model: {fileID: 919132149155446097, guid: 5645067de35e50643b1b26cea9497419, type: 3}
+  - id: quake_hammer
+    model: {fileID: 919132149155446097, guid: f237434ca2683a646ad32a218ba660bb, type: 3}
+  - id: pumpkin_jack
+    model: {fileID: 919132149155446097, guid: 259ad1159038de845bc92230450e4ce0, type: 3}
+  - id: pumpkin_yellow_jack
+    model: {fileID: 919132149155446097, guid: e2c75cda6e0e47244ab185e4a9802943, type: 3}
+  - id: skull
+    model: {fileID: 919132149155446097, guid: 0e7c178298a3ed44db14a0e1df7cae3d, type: 3}
+  - id: skull_candle
+    model: {fileID: 919132149155446097, guid: d052c151674dc29479a0c35f975b4b68, type: 3}
+  - id: chest
+    model: {fileID: 919132149155446097, guid: 10625af10378d7f4fb49d802bd573360, type: 3}
+  - id: coin
+    model: {fileID: 919132149155446097, guid: 451159f00ffd49e4f8bcc52220dc6621, type: 3}
+  - id: candle
+    model: {fileID: 919132149155446097, guid: 56a73a570f8d00d4fb9bbd34118605dd, type: 3}
+  - id: gravestone
+    model: {fileID: 919132149155446097, guid: ca25c8f4762cf5b49a49d34910624d21, type: 3}
+  - id: lantern
+    model: {fileID: 919132149155446097, guid: 78d183cd8a7cbf949b4ec4655157453e, type: 3}
   characters:
   - id: hero_knight
     prefab: {fileID: 5749217932677697824, guid: 5a938b23a65a1f7428d480844d74c500, type: 3}
     scale: 0.63551897
     yaw: 0
+    controller: {fileID: 0}
   - id: hero_mage
     prefab: {fileID: 9185347317607695381, guid: c447e583b50ba8f4a889ac654da93cbd, type: 3}
     scale: 0.63551897
     yaw: 0
+    controller: {fileID: 0}
   - id: hero_ranger
     prefab: {fileID: 7909182589703012464, guid: 152f0dc4204c63e4aabe0f6d5aba3c9f, type: 3}
     scale: 0.63551897
     yaw: 0
+    controller: {fileID: 0}
+  - id: hero_barbarian
+    prefab: {fileID: 7439253308809805676, guid: 30b7456e45782bf449f779f85df6b3b5, type: 3}
+    scale: 0.66729486
+    yaw: 0
+    controller: {fileID: 0}
+  - id: hero_rogue
+    prefab: {fileID: 5909764482990565515, guid: 2491b67765a411149b1f7ddc93949307, type: 3}
+    scale: 0.603743
+    yaw: 0
+    controller: {fileID: 0}
   - id: skeleton_minion
     prefab: {fileID: 314773214894224276, guid: 0d5055b4eadb8504e9ff752c3de37db1, type: 3}
     scale: 0.57196707
     yaw: 0
+    controller: {fileID: 0}
   - id: skeleton_rogue
     prefab: {fileID: 1662015664769402739, guid: 29d9cc03d75a1c94ea16a2a57e54ed39, type: 3}
     scale: 0.5401911
     yaw: 0
+    controller: {fileID: 0}
   - id: skeleton_warrior
     prefab: {fileID: 747157327026313376, guid: bf36d4562a6938f4ea297a55a0d4e461, type: 3}
     scale: 0.6990709
     yaw: 0
+    controller: {fileID: 0}
   - id: skeleton_mage
     prefab: {fileID: 5115267848765697594, guid: 4bfde70b99ddb69439e0272fe053a567, type: 3}
     scale: 0.603743
     yaw: 0
+    controller: {fileID: 0}
+  - id: skeleton_archer
+    prefab: {fileID: 2016199779757188927, guid: cf79172e1dfedca48b26328b4bf1512e, type: 3}
+    scale: 0.57196707
+    yaw: 0
+    controller: {fileID: 0}
+  - id: skeleton_guard
+    prefab: {fileID: 937701819726026036, guid: 94c63e2c0de9c794da882797df67d741, type: 3}
+    scale: 0.7943987
+    yaw: 0
+    controller: {fileID: 0}
+  - id: skeleton_charger
+    prefab: {fileID: 6867031457546232312, guid: 61f1f6423308b0c45ba89357fb213566, type: 3}
+    scale: 0.66729486
+    yaw: 0
+    controller: {fileID: 0}
+  - id: skeleton_bomber
+    prefab: {fileID: 8135718767700951552, guid: dbbdfdb312da9bd4abe461034b314701, type: 3}
+    scale: 0.50841516
+    yaw: 0
+    controller: {fileID: 0}
+  - id: skeleton_necromancer
+    prefab: {fileID: 2264507809138035813, guid: fb1c7d83ae4075448b4bc67197f5da2c, type: 3}
+    scale: 0.6990709
+    yaw: 0
+    controller: {fileID: 0}
   - id: skeleton_king
     prefab: {fileID: 9117140532829726348, guid: 365877da97c62d945b64508a1d6288ed, type: 3}
-    scale: 1.4616936
+    scale: 2.7962835
     yaw: 0
+    controller: {fileID: 0}
+  - id: monster_slime
+    prefab: {fileID: 3390422108845710887, guid: 19330321d97ebe3468536fb2a7f088a4, type: 3}
+    scale: 0.57776976
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_spiky
+    prefab: {fileID: 1744398247105814001, guid: 321d4f71545d30b4286ae71db829ce76, type: 3}
+    scale: 0.32435334
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_mushnub
+    prefab: {fileID: 4661301783889749698, guid: 9a00a68f28e50b444adcd71371908fc2, type: 3}
+    scale: 0.3259285
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_witch
+    prefab: {fileID: 1531364191234532347, guid: 89fb6dec3c0702343a9aa3e79895ca87, type: 3}
+    scale: 0.51569486
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_ghost
+    prefab: {fileID: 8587612463581084901, guid: 23b6773747775734ea69b9bc1d655b6b, type: 3}
+    scale: 0.5174732
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_ghost_skull
+    prefab: {fileID: 1586903280578379479, guid: 4b413c3a2e165d84daaef5dc02c9a426, type: 3}
+    scale: 0.5564157
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_imp
+    prefab: {fileID: 1217395914546749009, guid: 437575db79e7bfe4ea30ef555a4b6ca9, type: 3}
+    scale: 0.6120996
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_dragon
+    prefab: {fileID: 4387018853167142262, guid: b0356d66b91bc9742803cb181cf01fac, type: 3}
+    scale: 1.0830624
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_orc_skull
+    prefab: {fileID: 6072630679033881835, guid: 2e6726fcfa6327746b84c6ba120b6d9c, type: 3}
+    scale: 0.68745244
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_blue_demon
+    prefab: {fileID: 5317867326688683638, guid: f709db1dd40cfac4aab2bbd2ad99fcdb, type: 3}
+    scale: 0.893959
+    yaw: 0
+    controller: {fileID: 0}
+  - id: monster_mushroom_king
+    prefab: {fileID: 2935103875713352676, guid: 06562e292d68ca84f85b53e3131e5928, type: 3}
+    scale: 0.7516969
+    yaw: 0
+    controller: {fileID: 0}
+  - id: boss_demon_lord
+    prefab: {fileID: 4666135426681103165, guid: ba72a683c0f66ec4989dd5060cc31524, type: 3}
+    scale: 2.117172
+    yaw: 0
+    controller: {fileID: 0}
+  - id: boss_shadow_dragon
+    prefab: {fileID: 5516855602156406642, guid: 705ae50140841bf49b928a8afe5fc4b6, type: 3}
+    scale: 1.9065921
+    yaw: 0
+    controller: {fileID: 0}
   playerHero: hero_mage
   worldScale: 0.63551897
   floorTiles:
@@ -69,6 +282,98 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 01d4a5f5dc75e944da41a2053b7a0856, type: 3}
   - {fileID: 919132149155446097, guid: 6a7c1a9fe3751ba4c86a470992f027b4, type: 3}
   - {fileID: 919132149155446097, guid: d1c0c2023f8fcd54488b8e0558af9081, type: 3}
+  graveyardParts:
+  - {fileID: 919132149155446097, guid: 667172d8e2a70a746832b3ce990ec4ef, type: 3}
+  - {fileID: 919132149155446097, guid: 27e3d3faf22e04446816c9aa7cb5856b, type: 3}
+  - {fileID: 919132149155446097, guid: 104db799bba0ce94daf1589e9cf54df1, type: 3}
+  - {fileID: 919132149155446097, guid: add6dc4ee9a0e894dac0392f4ea8744e, type: 3}
+  - {fileID: 919132149155446097, guid: 658fae00c9016744d89a8811798814e9, type: 3}
+  - {fileID: 919132149155446097, guid: 9b15c5a0a15ef7c43b5cc94e575c75d8, type: 3}
+  - {fileID: 919132149155446097, guid: 5f3bc803b01e7df41bed640df39fb7d7, type: 3}
+  - {fileID: 919132149155446097, guid: e5bb0bbdaa9247b43955c5cef4a7d24b, type: 3}
+  - {fileID: 919132149155446097, guid: 753b4b1409042c24bb46f8cd90c1edb9, type: 3}
+  - {fileID: 919132149155446097, guid: 78e701414f8d91546b43f2c4f2e7c562, type: 3}
+  - {fileID: 919132149155446097, guid: 243e3183514aef244a2e595cc4ce5125, type: 3}
+  - {fileID: 919132149155446097, guid: 44cbe190a9761f04cb9f788695515a2b, type: 3}
+  - {fileID: 919132149155446097, guid: dd88864b3d1898c4587b767df4802a74, type: 3}
+  - {fileID: 919132149155446097, guid: 5c66c365c4cf9cd4f8100897eef34025, type: 3}
+  - {fileID: 919132149155446097, guid: 741579d467293614682ef607da166a14, type: 3}
+  - {fileID: 919132149155446097, guid: 85e133b1e8939da45a597f9862437ce0, type: 3}
+  - {fileID: 919132149155446097, guid: ff4eb08c366792c4791c51335916cef4, type: 3}
+  - {fileID: 919132149155446097, guid: 5cdabaa6e197b374690561fbeff290f4, type: 3}
+  - {fileID: 919132149155446097, guid: 9ce7c1ee87fbc6d4ab8d37ee9208a522, type: 3}
+  - {fileID: 919132149155446097, guid: 3f513d6080757414688674d9bf4ab37f, type: 3}
+  - {fileID: 919132149155446097, guid: 69a418c2766b9694191338d492d02118, type: 3}
+  - {fileID: 919132149155446097, guid: ea83c8cc082a8574cbc519c89cf5cde0, type: 3}
+  - {fileID: 919132149155446097, guid: c6229caceb2babd44b2c00218c5536c7, type: 3}
+  - {fileID: 919132149155446097, guid: 736a77c9034808945aae55219b331f64, type: 3}
+  - {fileID: 919132149155446097, guid: 059389ca3059f0d4d9efd10695e2e229, type: 3}
+  - {fileID: 919132149155446097, guid: 2333149ec96006d46b56b470a2ef003b, type: 3}
+  - {fileID: 919132149155446097, guid: 666bffef9a25f7a44b75e53e8832c7c0, type: 3}
+  - {fileID: 919132149155446097, guid: ca25c8f4762cf5b49a49d34910624d21, type: 3}
+  - {fileID: 919132149155446097, guid: 7234783802e7efd4eb10b2c59ee33f33, type: 3}
+  - {fileID: 919132149155446097, guid: 8fea9a90f280e214c8e5a80503c5e10b, type: 3}
+  - {fileID: 919132149155446097, guid: 9659f29affc71674e8d6643357dff53b, type: 3}
+  - {fileID: 919132149155446097, guid: 95251170ffac5fb42acefba897dbd42f, type: 3}
+  - {fileID: 919132149155446097, guid: 7bd87bd2bfe4edc40953943e053f74e2, type: 3}
+  - {fileID: 919132149155446097, guid: 78d183cd8a7cbf949b4ec4655157453e, type: 3}
+  - {fileID: 919132149155446097, guid: a228b0cb64f89a04c86cbda2387fe290, type: 3}
+  - {fileID: 919132149155446097, guid: ae6ab231e57cf9d48b95d93e8bd4f15a, type: 3}
+  - {fileID: 919132149155446097, guid: 8a9f8c17fdd373e428a57fb8bfd0ac3c, type: 3}
+  - {fileID: 919132149155446097, guid: 65bd6414220854f4abf2b63a38b92c98, type: 3}
+  - {fileID: 919132149155446097, guid: 8b3074ca209e0bf4dbfe82955a1e8888, type: 3}
+  - {fileID: 919132149155446097, guid: b5d7b37b7b486de4a9ba933c0178f4a6, type: 3}
+  - {fileID: 919132149155446097, guid: 56a73a570f8d00d4fb9bbd34118605dd, type: 3}
+  - {fileID: 919132149155446097, guid: 0e7c178298a3ed44db14a0e1df7cae3d, type: 3}
+  - {fileID: 919132149155446097, guid: d052c151674dc29479a0c35f975b4b68, type: 3}
+  - {fileID: 919132149155446097, guid: df7d439f726fcd2458a4282daf5b8473, type: 3}
+  - {fileID: 919132149155446097, guid: 727fb541ad1ed124691028037a18ae64, type: 3}
+  - {fileID: 919132149155446097, guid: 25ea1988a6b93384a9480445a8f7ab41, type: 3}
+  - {fileID: 919132149155446097, guid: 68132d0badbc74e46b1c5807e2b38b05, type: 3}
+  - {fileID: 919132149155446097, guid: 562e46eb719e0c24c955d76e6a58a343, type: 3}
+  - {fileID: 919132149155446097, guid: 259ad1159038de845bc92230450e4ce0, type: 3}
+  - {fileID: 919132149155446097, guid: f5a25f58899c7084187acb32c3896056, type: 3}
+  - {fileID: 919132149155446097, guid: 31dbbbbd4d90977469a71e12f881f18f, type: 3}
+  - {fileID: 919132149155446097, guid: e2c75cda6e0e47244ab185e4a9802943, type: 3}
+  - {fileID: 919132149155446097, guid: 499c51a021e91604ea096f7667501f5f, type: 3}
+  - {fileID: 919132149155446097, guid: 11d85df99b695ea479d886c0e4d04b40, type: 3}
+  - {fileID: 919132149155446097, guid: 40534d9828b828b4e954203d3efe8ccc, type: 3}
+  - {fileID: 919132149155446097, guid: 2f4d1de36fa171645aa0e88f622b17e2, type: 3}
+  - {fileID: 919132149155446097, guid: 729db41b0aeaeea49a8d71d33662bf32, type: 3}
+  - {fileID: 919132149155446097, guid: cae513c861d660b45a994df9ed61db1e, type: 3}
+  - {fileID: 919132149155446097, guid: 2f272d68460a0f447859ac2373228feb, type: 3}
+  - {fileID: 919132149155446097, guid: 4dc54587e6f73a947867e0b3ae7e3d6e, type: 3}
+  - {fileID: 919132149155446097, guid: e293af03d498cee42a29efff4000ef67, type: 3}
+  - {fileID: 919132149155446097, guid: c9ca5c1f4bef3394fbd4fbf1c8963712, type: 3}
+  - {fileID: 919132149155446097, guid: d24ee00eddc3f8d459a96e5dc4796fbc, type: 3}
+  - {fileID: 919132149155446097, guid: 4d3cb51a6ba06ff4c9a653e2372a62cb, type: 3}
+  - {fileID: 919132149155446097, guid: 2625b2b2d01937c4bb8a5aaf231b7efb, type: 3}
+  - {fileID: 919132149155446097, guid: 73ecda2ae0275d042b72a73a757638b9, type: 3}
+  - {fileID: 919132149155446097, guid: 6697c5b328c09c64cabfe594413f1abc, type: 3}
+  - {fileID: 919132149155446097, guid: bf7514625d486e8418e267e42bf804c0, type: 3}
+  - {fileID: 919132149155446097, guid: ca4e035710082df459d035576c1c041a, type: 3}
+  - {fileID: 919132149155446097, guid: aceba931bd39fe14298813abf8e642e2, type: 3}
+  - {fileID: 919132149155446097, guid: 239a0758333ca4d4bb6fd5b36662af10, type: 3}
+  - {fileID: 919132149155446097, guid: f549fa747b859504ab7d925c98ffd049, type: 3}
+  - {fileID: 919132149155446097, guid: 8c72b836a2100e54e8f0b756a9ce49fe, type: 3}
+  - {fileID: 919132149155446097, guid: 176a1b8ba18774549b1da3d2cb6f7ef8, type: 3}
+  - {fileID: 919132149155446097, guid: bd154b19c03e9444bbc18c1a7c0523a7, type: 3}
+  - {fileID: 919132149155446097, guid: a1936ef1665646942a5dc7dce210b9cb, type: 3}
+  - {fileID: 919132149155446097, guid: 013460cd335937f48b9815f087a10f22, type: 3}
+  - {fileID: 919132149155446097, guid: b808cf9abbf17524e9d6b9817fe5130a, type: 3}
+  - {fileID: 919132149155446097, guid: 34f1f986a76ca804d87e157377d056bf, type: 3}
+  - {fileID: 919132149155446097, guid: 26934a63bef186a4ea7d464e02342365, type: 3}
+  - {fileID: 919132149155446097, guid: 8ff9f406e756a26438c1933c22ad3302, type: 3}
+  - {fileID: 919132149155446097, guid: 15a5d762fc312cd4abca787f14bf1c98, type: 3}
+  - {fileID: 919132149155446097, guid: 81a6102dc23f01a458b21156cede4a82, type: 3}
+  - {fileID: 919132149155446097, guid: 916918daf5c8647439dd9d89b26db408, type: 3}
+  - {fileID: 919132149155446097, guid: 9ee684138e7327346b336ae8d1373fcd, type: 3}
+  - {fileID: 919132149155446097, guid: 71ae9971b47954a4c93e644ceec78809, type: 3}
+  - {fileID: 919132149155446097, guid: f3254c909682bc24da2069211914da81, type: 3}
+  - {fileID: 919132149155446097, guid: cf6fcaf3402f475489fa115f47cb92a4, type: 3}
+  - {fileID: 919132149155446097, guid: 1a7aefb6f139157439f4769e25d7d66a, type: 3}
+  - {fileID: 919132149155446097, guid: e559a9401eced244584b014e3f94aa4d, type: 3}
+  - {fileID: 919132149155446097, guid: 2578a634131f1bd42b3de30e8ce0fe0c, type: 3}
   dungeonParts:
   - {fileID: 919132149155446097, guid: 8ca4eca0187fa7c4bb44f94c9eef6fc6, type: 3}
   - {fileID: 919132149155446097, guid: 6a184b2a346d68c40b77ba729413ae22, type: 3}
@@ -136,7 +441,53 @@ MonoBehaviour:
   - {fileID: 919132149155446097, guid: 945f4b8f403b3d441811e0456828fce2, type: 3}
   - {fileID: 919132149155446097, guid: 5edf1e7d4dc9aa14490b6ef04dc86651, type: 3}
   heroController: {fileID: 9100000, guid: d0dd77ff35b84fc42987b1056ce9563c, type: 2}
+  knightShowcase: {fileID: 6824622970789808875, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+  mageShowcase: {fileID: 5420664022460959746, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+  rangerShowcase: {fileID: -3554408864086334942, guid: 6c87f32cb80aa0646964cd3ca333c34e, type: 3}
+  barbarianShowcase: {fileID: -1623133897597549358, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+  rogueShowcase: {fileID: -2142295610736234269, guid: 5a67fb7d27a1e3b40a6633d4f862d143, type: 3}
+  showcaseSets:
+  - heroId: knight
+    idle: {fileID: 345275505875579249, guid: 42af36934533fa643b0a2e25f7a25f45, type: 3}
+    actions:
+    - {fileID: 4995259511414573042, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -8653722278162725603, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -2762736084733417904, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -3554408864086334942, guid: 6c87f32cb80aa0646964cd3ca333c34e, type: 3}
+  - heroId: mage
+    idle: {fileID: 345275505875579249, guid: 42af36934533fa643b0a2e25f7a25f45, type: 3}
+    actions:
+    - {fileID: 3076280148986900518, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    - {fileID: 4467039709948147482, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    - {fileID: 7719806121101089419, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    - {fileID: 3848355206397108983, guid: 6c87f32cb80aa0646964cd3ca333c34e, type: 3}
+  - heroId: ranger
+    idle: {fileID: 1916961860785133836, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    actions:
+    - {fileID: 1020120997136478934, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    - {fileID: 650242174318006946, guid: 5a67fb7d27a1e3b40a6633d4f862d143, type: 3}
+    - {fileID: -763324781632951077, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+    - {fileID: -3554408864086334942, guid: 6c87f32cb80aa0646964cd3ca333c34e, type: 3}
+  - heroId: barbarian
+    idle: {fileID: -1623133897597549358, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    actions:
+    - {fileID: -302032850544529770, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -3183232228448455838, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: 6561345739285688216, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -3554408864086334942, guid: 6c87f32cb80aa0646964cd3ca333c34e, type: 3}
+  - heroId: rogue
+    idle: {fileID: -252589354938087612, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    actions:
+    - {fileID: 1231959210303231270, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -4620666395454361804, guid: 553aa2fd36ba66244b9dcc3876c13406, type: 3}
+    - {fileID: -6185155371445809522, guid: 42af36934533fa643b0a2e25f7a25f45, type: 3}
+    - {fileID: 2188323905074769703, guid: 5a67fb7d27a1e3b40a6633d4f862d143, type: 3}
+  rangerIdle: {fileID: 1916961860785133836, guid: 3975692c93bc285419eae7fd56303b6e, type: 3}
+  rangerRun: {fileID: -8238821394337881913, guid: 5a67fb7d27a1e3b40a6633d4f862d143, type: 3}
   skeletonController: {fileID: 9100000, guid: 980f3544bc947ce4b9bdac895226655d, type: 2}
   axe: {fileID: 919132149155446097, guid: 93a540a80805fbe43934ed43f0b0ea7d, type: 3}
   chest: {fileID: 919132149155446097, guid: 10625af10378d7f4fb49d802bd573360, type: 3}
+  gemSmall: {fileID: 919132149155446097, guid: e2c75cda6e0e47244ab185e4a9802943, type: 3}
+  gemMedium: {fileID: 919132149155446097, guid: 259ad1159038de845bc92230450e4ce0, type: 3}
+  gemLarge: {fileID: 919132149155446097, guid: 259ad1159038de845bc92230450e4ce0, type: 3}
   food: {fileID: 919132149155446097, guid: 47b913691472b874b897a7c777182b9d, type: 3}

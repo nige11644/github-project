@@ -20,3 +20,38 @@ MonoBehaviour:
   slash: {fileID: 2800000, guid: 146e18b09fb6cc743a3a1b6c7e094677, type: 3}
   electric: {fileID: 2800000, guid: 4e2ddda823f689e449f1ff913d9d635c, type: 3}
   smoke: {fileID: 2800000, guid: abc71db13e38cfe44911d962da436770, type: 3}
+  hitStar: {fileID: 2800000, guid: 5a2d1bf6d840ca94aa78c30f4f3507cc, type: 3}
+  slashArc: {fileID: 2800000, guid: 0dfe6964226c0554889c693431a5f4ac, type: 3}
+  scratch: {fileID: 2800000, guid: e1dde5454d6968640ad3f04277e7d259, type: 3}
+  bolt: {fileID: 2800000, guid: 31b1a3b6292d03647bb7cafc41bd49a2, type: 3}
+  muzzle: {fileID: 2800000, guid: 3cb855bcb74d7ce41a43100740df9fa9, type: 3}
+  groundCrack: {fileID: 2800000, guid: 3df8546ec8d8fb54faf6f1db8880afac, type: 3}
+  softGlow: {fileID: 2800000, guid: 123e3a83b49decc4abf78acb81a6faad, type: 3}
+  dashIcon: {fileID: 2800000, guid: 1cba830e56822fa4998f9a05c09bba17, type: 3}
+  slashPrefab: {fileID: 5545173171955001552, guid: 7ac879c2caac1ca41b6c438e77d8b25d, type: 3}
+  slashFirePrefab: {fileID: 5313456068782518071, guid: 50f1354827c77ef4b99c4dca0ee3411d, type: 3}
+  slashElectricPrefab: {fileID: 9177886612219991525, guid: f90fc7acf1ef2fa4c85896a9afc17028, type: 3}
+  impactPrefab: {fileID: 1035977224672214417, guid: 057aa477789506a44bd206e9c5acad19, type: 3}
+  multiImpactPrefab: {fileID: 2183146480622160771, guid: 131ad0e894ecda14eac32155d82d6c3d, type: 3}
+  heavySlashDark: {fileID: 6445826192643391251, guid: 9b6701af468904645b8ef67e0e326bb5, type: 3}
+  heavySlashRed: {fileID: 6445826192643391251, guid: 60d310309985b9d4e9917e6e851e63c9, type: 3}
+  cfxMissile: {fileID: 1590415177872986601, guid: acdb90624a404aa438447006f1026065, type: 3}
+  cfxMagicHit: {fileID: 2708598583397607911, guid: 6398d43fe79ea0140913dc5530c646af, type: 3}
+  cfxElectricHit: {fileID: 1141330259687333427, guid: 6718dc24203da53468af9ada8fef7d6d, type: 3}
+  cfxIceHit: {fileID: 5112403345868107898, guid: 6f34ef0d986e9db4199cf75805f79753, type: 3}
+  cfxIceSpiral: {fileID: 5318118474938795680, guid: 69d8f05fda8421849a84b27b8c0d773d, type: 3}
+  cfxFireExplosion: {fileID: 8194992990867289339, guid: 99bc28c0d45f51c4fbac01080b73edc7, type: 3}
+  cfxMagicPoof: {fileID: 9157105887711914197, guid: c4f829cb7dd4b864caf8832ec5b1ee55, type: 3}
+  cfxGroundHit: {fileID: 3432958286849152088, guid: 87ee7299dd44ed747af24dbb91bcd33b, type: 3}
+  cfxExplosion: {fileID: 2433282508537954060, guid: 3ef3ae421f71c5c4e97fe12dc2fc6312, type: 3}
+  cfxFireBreath: {fileID: 8764043878647920493, guid: c4ed38c72957f2241ad144a1614956d9, type: 3}
+  cfxSoulsEscape: {fileID: 5642766282230003982, guid: b5c8ca7ed10b61e499cce8ec3b6e2e4c, type: 3}
+  cfxSkullHead: {fileID: 5985634496115995773, guid: 463cf9f7af4680240898f6aeba3fe3e6, type: 3}
+  cfxSpinPlain: {fileID: 6710139492206580332, guid: 95b8d3d65b5d7f1409c4ed1723887826, type: 3}
+  cfxSwordHit: {fileID: 8525990746615576120, guid: b85d21f3b8fed714bacf0c4fd50fa512, type: 3}
+  cfxPoisonCloud: {fileID: 4425129568585013132, guid: bbeeb0ddc21369746aaaae5c5c1c09cf, type: 3}
+  cfxLightHit: {fileID: 8771972552311404799, guid: bbf9e36a48d6c5648a13889afab076fd, type: 3}
+  slashEuler: {x: 0, y: 90, z: 0}
+  slashScalePerMeter: 0.5
+  heavyEuler: {x: 0, y: 0, z: 0}
+  heavyScalePerMeter: 0.5
