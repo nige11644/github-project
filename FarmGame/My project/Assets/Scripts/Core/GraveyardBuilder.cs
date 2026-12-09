@@ -43,6 +43,7 @@ namespace CuteSurvivors
                 if (p != null) parts[p.name] = p;
             roads.Clear();
             occupied.Clear();
+            Obstacles.Clear();
             edge = groundSize * 0.5f - 2f;
             RingRadius = edge * 0.53f;
             density = Mathf.Max(1f, (edge / 98f) * (edge / 98f));
@@ -720,7 +721,33 @@ namespace CuteSurvivors
             var go = Object.Instantiate(prefab, position, rotation, root);
             go.transform.localScale = Vector3.one * scale * extraScale;
             foreach (var c in go.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+            AddObstacle(prefab, position, rotation, extraScale);
             return go;
+        }
+
+        /// <summary>
+        /// 实心的东西登记成障碍（主角和骷髅都绕着走）：墓碑、陵墓、树干、石头、围栏、柱子、长椅、棺材……
+        /// 能走过去的（路面、地面、门洞、蜡烛、骨头、小南瓜）和很矮的东西不挡路。
+        /// </summary>
+        static void AddObstacle(GameObject prefab, Vector3 position, Quaternion rotation, float extraScale)
+        {
+            string n = prefab.name.ToLowerInvariant();
+            if (n.StartsWith("floor") || n.StartsWith("path") || n.StartsWith("candle") || n.StartsWith("bone") ||
+                n.StartsWith("skull") || n.StartsWith("bush") || n.StartsWith("grass") || n.StartsWith("ribcage") ||
+                n.StartsWith("pumpkin") || n.StartsWith("lantern_hanging") || n.Contains("arch") || n.Contains("gate") ||
+                n.EndsWith("_small"))
+                return;
+            Bounds b = Measure(prefab);
+            if (b.size.y < 0.45f) return;
+            b = new Bounds(b.center * extraScale, b.size * extraScale);
+            if (n.Contains("tree"))
+            {
+                // 树只挡树干
+                Obstacles.AddCircle(position + rotation * new Vector3(b.center.x, 0f, b.center.z) * 0.3f,
+                                    Mathf.Clamp(Mathf.Min(b.extents.x, b.extents.z) * 0.18f, 0.35f, 0.9f));
+                return;
+            }
+            Obstacles.AddFootprint(position, rotation, b, n.Contains("rock") ? 0.75f : 0.85f);
         }
 
         static Bounds Measure(GameObject prefab)

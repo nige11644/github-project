@@ -217,6 +217,7 @@ namespace CuteSurvivors
 
                 pos += velocity * dt;
                 pos.y = 0f;
+                Obstacles.Resolve(ref pos, e.Radius * 0.8f); // 绕开墓碑、树干、石头
                 t.position = pos;
                 if (chase != Vector3.zero) t.rotation = Quaternion.LookRotation(chase);
 

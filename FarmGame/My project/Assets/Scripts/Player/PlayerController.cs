@@ -77,6 +77,9 @@ namespace CuteSurvivors
             }
             motion.y = verticalVelocity;
             controller.Move(motion * Time.deltaTime);
+            // 被墓碑、树干、石头挡住：推出来（贴着障碍物滑过去）
+            Vector3 here = transform.position, pushed = here;
+            if (Obstacles.Resolve(ref pushed, 0.45f)) controller.Move(pushed - here);
 
             ClampToArena();
 
