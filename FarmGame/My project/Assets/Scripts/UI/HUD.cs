@@ -276,7 +276,7 @@ namespace CuteSurvivors
         {
             Color rim = gold ? UiKit.Gold : Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f);
             UiKit.Panel(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), rim, 9f, true, 3f);
-            UiKit.Panel(r, Color.Lerp(UiKit.Stone, UiKit.Ink, 0.6f), 7f, false);
+            UiKit.Panel(r, Color.Lerp(UiKit.Stone, UiKit.Ink, 0.3f), 7f, false);
             UiKit.Glow(new Rect(r.x - 4, r.y - 2, r.width + 8, r.height + 8), new Color(glow.r, glow.g, glow.b, 0.3f));
         }
 
@@ -407,48 +407,70 @@ namespace CuteSurvivors
 
             var skill = HeroSkills.Skill(skills.HeroId);
             var ult = HeroSkills.Ultimate(skills.HeroId);
+            var (qIcon, rIcon) = SkillIcons(skills.HeroId);
 
-            float cx = W / 2f, baseY = H - 26f;
-            SkillSlot(new Vector2(cx - 140, baseY), 84, "空格", "冲刺", new Color(0.62f, 0.86f, 1f),
+            float cx = W / 2f, bottom = H - 22f;
+            SkillSlot(new Vector2(cx - 132, bottom), 70, "空格", "冲刺", "swift_boots", new Color(0.62f, 0.86f, 1f),
                       controller.DashCooldown01, controller.DashCooldown01 * controller.dashCooldown, false);
-            SkillSlot(new Vector2(cx, baseY), 100, "Q", skill.name, skill.color,
+            SkillSlot(new Vector2(cx, bottom), 84, "Q", skill.name, qIcon, skill.color,
                       skills.SkillCooldown01, skills.SkillCooldownSeconds, false);
-            SkillSlot(new Vector2(cx + 150, baseY), 112, "R", ult.name, ult.color,
+            SkillSlot(new Vector2(cx + 140, bottom), 92, "R", ult.name, rIcon, ult.color,
                       1f - skills.UltimateCharge01, 0f, true);
         }
 
-        /// <summary>圆形技能格：bottomCenter 是格子底边中点。</summary>
-        void SkillSlot(Vector2 bottomCenter, float size, string keyName, string name, Color color,
+        /// <summary>每个英雄 Q / R 用哪个 3D 图标（都是图标库里现成的 KayKit 模型）。</summary>
+        static (string q, string r) SkillIcons(string heroId)
+        {
+            switch (heroId)
+            {
+                case "knight": return ("orbit_axes", "small_shield");
+                case "mage": return ("lightning", "arcane_barrage");
+                case "ranger": return ("fw_bow", "fw_arrow");
+                case "barbarian": return ("fw_hammer", "item_edge");
+                case "rogue": return ("fw_dagger", "throwing_knives");
+                default: return ("slash", "skull");
+            }
+        }
+
+        /// <summary>
+        /// 技能格：石框方格 + 3D 图标，名字写在格子下面，键帽压在右下角。
+        /// 冷却 / 充能时一层暗色遮罩从上往下退去（不用 GL，编辑器缩放下也不会画错位置）；好了就发技能颜色的光。
+        /// </summary>
+        void SkillSlot(Vector2 bottomCenter, float size, string keyName, string name, string iconId, Color color,
                        float remaining, float seconds, bool isCharge)
         {
             bool ready = remaining <= 0.001f;
-            Rect r = new Rect(bottomCenter.x - size / 2f, bottomCenter.y - size - 22f, size, size);
+            Rect r = new Rect(bottomCenter.x - size / 2f, bottomCenter.y - size - 26f, size, size);
 
             if (ready)
             {
-                float pulse = 0.55f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
-                UiKit.Glow(new Rect(r.x - size * 0.35f, r.y - size * 0.35f, size * 1.7f, size * 1.7f),
+                float pulse = 0.5f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
+                UiKit.Glow(new Rect(r.x - size * 0.3f, r.y - size * 0.3f, size * 1.6f, size * 1.6f),
                            new Color(color.r, color.g, color.b, pulse * (isCharge ? 1f : 0.6f)));
             }
 
-            // 外圈一圈风化石边
-            UiKit.Circle(new Rect(r.x - 7, r.y - 7, r.width + 14, r.height + 14), Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f));
-            UiKit.Circle(r, ready ? color : Color.Lerp(color, UiKit.Plum, 0.55f));
-            UiKit.Text(new Rect(r.x - 10, r.y, r.width + 20, r.height), name,
-                       size > 100 ? normalCenter : smallCenter, Color.white, 2f);
+            // 石框：外圈风化石，就绪时换成技能颜色描边
+            Color rim = ready ? Color.Lerp(color, Color.white, 0.2f) : Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f);
+            UiKit.Panel(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), rim, 12f, true, 4f);
+            UiKit.Panel(r, Color.Lerp(Color.Lerp(UiKit.Stone, UiKit.Ink, 0.35f), color, 0.18f), 10f, false);
+            if (!IconStudio.Draw(new Rect(r.x - 4, r.y - 6, r.width + 8, r.height + 8), iconId))
+                UiKit.Text(r, UiKit.Glyph(name), glyphBig, Color.white, 2f);
 
-            // 冷却 / 充能：扇形暗影
-            UiKit.Pie(r, remaining, new Color(0.06f, 0.03f, 0.09f, 0.62f));
+            // 冷却遮罩：只盖住上面 remaining 这一截，像暗影慢慢退去
             if (!ready)
             {
+                GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(remaining)));
+                UiKit.Panel(new Rect(0, 0, r.width, r.height), new Color(0.04f, 0.02f, 0.06f, 0.72f), 10f, false);
+                GUI.EndGroup();
                 string text = isCharge ? $"{Mathf.RoundToInt((1f - remaining) * 100f)}%" : seconds > 0.05f ? $"{seconds:0.0}" : "";
-                UiKit.Text(new Rect(r.x, r.y + r.height * 0.55f, r.width, r.height * 0.4f), text, normalCenter, Color.white, 2f);
+                UiKit.Text(r, text, normalCenter, Color.white, 2.5f);
             }
-            UiKit.Ring(r);
 
-            // 键帽
-            float kw = Mathf.Max(34f, key.CalcSize(new GUIContent(keyName)).x + 18f);
-            UiKit.KeyCap(new Rect(r.center.x - kw / 2f, r.yMax - 12f, kw, 30), keyName, key);
+            // 名字在格子下面，键帽压在右下角
+            UiKit.Text(new Rect(r.x - 30, r.yMax + 2, r.width + 60, 24), name, smallCenter,
+                       ready ? Color.white : new Color(1f, 1f, 1f, 0.6f), 2f);
+            float kw = Mathf.Max(30f, key.CalcSize(new GUIContent(keyName)).x + 14f);
+            UiKit.KeyCap(new Rect(r.xMax - kw + 8f, r.yMax - 20f, kw, 26), keyName, key);
         }
 
         // ==================================================================
