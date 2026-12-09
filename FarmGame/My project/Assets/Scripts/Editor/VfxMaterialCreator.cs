@@ -53,6 +53,12 @@ namespace CuteSurvivors.EditorTools
             Fill(ref library.multiImpactPrefab, free + "Multiple Impact.prefab");
             Fill(ref library.heavySlashDark, heavy + "white-black bolder.prefab");
             Fill(ref library.heavySlashRed, heavy + "white-red bolder.prefab");
+            // 预览截图确认：Free Slash 刀光默认砍在主角左侧（-X），绕竖轴转 90° 才是正前方
+            if (library.slashEuler == Vector3.zero)
+            {
+                library.slashEuler = new Vector3(0f, 90f, 0f);
+                changed = true;
+            }
             if (!changed) return;
             EditorUtility.SetDirty(library);
             AssetDatabase.SaveAssets();

@@ -54,7 +54,7 @@ namespace CuteSurvivors
 
         [Header("刀光朝向微调（看了预览截图后调）")]
         [Tooltip("Free Slash 刀光在「面朝 +Z」基础上再转多少度")]
-        public Vector3 slashEuler = Vector3.zero;
+        public Vector3 slashEuler = new Vector3(0f, 90f, 0f);
         [Tooltip("Free Slash 刀光：攻击半径 1 米对应的缩放")]
         public float slashScalePerMeter = 0.5f;
         [Tooltip("粗刀光（VFX Graph）在「面朝 +Z」基础上再转多少度")]
