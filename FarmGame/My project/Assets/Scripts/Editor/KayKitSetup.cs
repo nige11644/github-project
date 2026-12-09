@@ -606,11 +606,14 @@ namespace CuteSurvivors.EditorTools
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
 
-            // 弓：KayKit 的弓挂到手上后弓弦朝外、弓背朝里（拿反了），绕弓身的长轴转半圈
+            // 弓：KayKit 的弓直接挂上去是弓弦朝外、弓背朝向身体（拿反了）。
+            // 用「预览游侠拿弓」截图对比过 4 种朝向：绕「第二根轴」转半圈（方案 C）才是弓弦朝身体、弓背朝前。
+            // （原来绕最长轴转半圈的写法和不转看起来一样，等于没改。）
             if (itemPath.ToLowerInvariant().Contains("bow"))
             {
-                Vector3 axis = LongestAxis(instance.transform);
-                instance.transform.localRotation = Quaternion.AngleAxis(180f, axis);
+                Vector3 longAxis = LongestAxis(instance.transform);
+                Vector3 second = longAxis == Vector3.right ? Vector3.up : Vector3.right;
+                instance.transform.localRotation = Quaternion.AngleAxis(180f, second);
             }
         }
 
