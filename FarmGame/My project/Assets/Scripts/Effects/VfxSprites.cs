@@ -54,6 +54,17 @@ namespace CuteSurvivors
                    color, height, height, 0.14f, Random.value < 0.5f ? 0f : 180f);
         }
 
+        /// <summary>地裂：以落点为中心裂开一圈发光的裂纹，慢慢熄灭（叠加发光，黑的部分不显示）。</summary>
+        public static bool GroundCrack(Vector3 center, float radius, Color color, float seconds = 0.9f)
+        {
+            var lib = VfxLibrary.Load();
+            if (lib == null || lib.groundCrack == null) return false;
+            Vector3 randomDir = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+            Sprite(lib.groundCrack, center + Vector3.up * 0.04f, randomDir, Facing.Ground, color,
+                   radius * 1.7f, radius * 2.1f, seconds, 0f);
+            return true;
+        }
+
         public static void Muzzle(Vector3 position, Vector3 direction, Color color, float size = 1.3f)
         {
             var lib = VfxLibrary.Load();
@@ -87,7 +98,7 @@ namespace CuteSurvivors
                 case Facing.Ground:
                     // 平躺在地上，贴图的「上」朝攻击方向
                     rotation = Quaternion.LookRotation(Vector3.down, direction.normalized);
-                    position.y = Mathf.Max(position.y, 0.12f);
+                    position.y = Mathf.Max(position.y, 0.03f);
                     break;
                 case Facing.Upright:
                     Vector3 toCamera = CameraForward();

@@ -35,6 +35,8 @@ namespace CuteSurvivors
         public Texture2D bolt;
         [Tooltip("远程出手的火舌")]
         public Texture2D muzzle;
+        [Tooltip("地裂（Free Slash VFX 的 Ground Crack），野蛮人锤子砸地用")]
+        public Texture2D groundCrack;
 
         [Header("现成刀光预制体（Free Slash VFX / Stylized Slash VFX，资源商店免费包）")]
         [Tooltip("普通挥砍（骑士剑）")]

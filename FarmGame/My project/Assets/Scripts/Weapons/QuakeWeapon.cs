@@ -44,21 +44,16 @@ namespace CuteSurvivors
             }
         }
 
-        /// <summary>抡锤：身前一道从上往下的粗刀光，落地在 ImpactDelay 秒后。</summary>
+        /// <summary>抡锤：挥锤靠角色动作本身，锤子在 ImpactDelay 秒后落地。</summary>
         void Swing(Vector3 dir)
         {
             dir.y = 0f;
             if (dir.sqrMagnitude < 0.001f) dir = Vector3.forward;
-            dir.Normalize();
-            float radius = Current.area;
-            Vector3 front = transform.position + dir * radius * 0.45f + Vector3.up * 1.1f;
-            if (!Vfx.HeavySlash(front, dir, radius * 0.8f, false))
-                Vfx.Swing(transform.position + Vector3.up * 0.6f, dir, radius * 0.9f, Data.color, 120f, null, 0.1f);
-            impactDir = dir;
+            impactDir = dir.normalized;
             impactAt = Time.time + ImpactDelay;
         }
 
-        /// <summary>锤子落地：落点在身前，范围伤害 + 撞击特效。</summary>
+        /// <summary>锤子落地：身前的地面裂开、碎石飞溅、尘土扬起，范围伤害。</summary>
         void Impact(Vector3 dir)
         {
             float radius = Current.area;
@@ -66,13 +61,13 @@ namespace CuteSurvivors
             at.y = 0f;
             float blast = radius * 0.7f;
 
-            if (!Vfx.ImpactPrefab(at + Vector3.up * 0.25f, blast * 0.45f))
-                Vfx.ImpactFlash(at, blast, Data.color, 0.18f);
-            Vfx.Ring(at, Data.color, 0.3f, blast, 0.25f);
-            Vfx.Scorch(at, blast * 0.6f, new Color(0.08f, 0.06f, 0.05f, 0.7f), 2.5f);
-            Vfx.Debris(at, new Color(0.42f, 0.37f, 0.33f), 10, 4.5f);
-            Vfx.Smoke(at, 4, new Color(0.38f, 0.34f, 0.3f, 0.55f), blast * 0.5f);
-            CameraFollow.Shake(0.12f, 0.12f);
+            // 发着余火的地裂 + 砸黑的地面 + 碎石 + 尘土
+            Vfx.GroundCrack(at, blast, new Color(1f, 0.45f, 0.15f), 0.9f);
+            Vfx.Scorch(at, blast * 0.75f, new Color(0.07f, 0.05f, 0.04f, 0.75f), 2.5f);
+            Vfx.Debris(at, new Color(0.45f, 0.4f, 0.34f), 14, 5.5f);
+            Vfx.Smoke(at, 7, new Color(0.5f, 0.44f, 0.36f, 0.6f), blast * 0.7f);
+            Vfx.Burst(at + Vector3.up * 0.2f, new Color(1f, 0.6f, 0.25f), 6, 4f, 0.18f, 0.35f, true);
+            CameraFollow.Shake(0.14f, 0.12f);
 
             var enemies = EnemyManager.Instance;
             if (enemies == null) return;

@@ -598,6 +598,7 @@ namespace CuteSurvivors
             Vfx.ImpactFlash(at, radius, color, 0.25f);
             Vfx.Debris(at, new Color(0.45f, 0.4f, 0.35f), 16, 5f);
             Vfx.ImpactPrefab(at + Vector3.up * 0.3f, radius * 0.35f, true);
+            Vfx.GroundCrack(at, radius * 0.75f, new Color(1f, 0.45f, 0.15f), 1.2f);
             Vfx.Smoke(at, 6, new Color(0.35f, 0.32f, 0.3f, 0.55f), radius * 0.5f);
             Vfx.Scorch(at, radius * 0.7f, new Color(0.1f, 0.07f, 0.04f, 0.6f), 3f);
             int hit = DamageArea(at, radius, damage, 9f, slow: 0.95f, slowSeconds: 1f, source: "跳砸");

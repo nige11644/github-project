@@ -53,6 +53,11 @@ namespace CuteSurvivors.EditorTools
             Fill(ref library.multiImpactPrefab, free + "Multiple Impact.prefab");
             Fill(ref library.heavySlashDark, heavy + "white-black bolder.prefab");
             Fill(ref library.heavySlashRed, heavy + "white-red bolder.prefab");
+            if (library.groundCrack == null || force)
+            {
+                var crack = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Free Slash VFX/Textures/Ground Crack.png");
+                if (crack != null && crack != library.groundCrack) { library.groundCrack = crack; changed = true; }
+            }
             // 预览截图确认：Free Slash 刀光默认砍在主角左侧（-X），绕竖轴转 90° 才是正前方
             if (library.slashEuler == Vector3.zero)
             {
