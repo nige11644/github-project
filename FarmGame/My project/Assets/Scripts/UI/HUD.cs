@@ -138,14 +138,10 @@ namespace CuteSurvivors
                        DayNight.IsNight ? $"天亮 {left / 60}:{left % 60:00}" : $"入夜 {left / 60}:{left % 60:00}",
                        smallCenter, DayNight.IsNight ? new Color(1f, 0.65f, 0.55f) : new Color(1f, 0.9f, 0.7f), 2f);
 
-            // ---- 经验：屏幕最底下一根细条 ----
-            Rect xpBar = new Rect(0, H - 12, W, 12);
-            UiKit.Fill(xpBar, new Color(0.05f, 0.04f, 0.06f, 0.85f));
-            UiKit.Fill(new Rect(0, H - 12, W * progress, 12), UiKit.Xp);
-            UiKit.Fill(new Rect(0, H - 12, W * progress, 3), new Color(0.85f, 1f, 0.9f, 0.8f));
+            // 经验条在左下角头像面板里、血条下面（DrawPlayerPanel）
 
             // 等级：右下角一块小墓碑，碑面写等级
-            Rect stoneRect = new Rect(W - 92, H - 104, 84, 84);
+            Rect stoneRect = new Rect(W - 92, H - 96, 84, 84);
             IconStudio.Draw(stoneRect, "gravestone");
             UiKit.Text(new Rect(stoneRect.x, stoneRect.y + 40, stoneRect.width, 30), $"Lv {level}", normalCenter, UiKit.Gold, 3f);
         }
@@ -369,14 +365,25 @@ namespace CuteSurvivors
             // 血条
             bool low = ratio < 0.3f;
             Color hpColor = low ? Color.Lerp(UiKit.Hp, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 10f)) : UiKit.Hp;
-            Rect bar = new Rect(plate.x + 66, plate.y + 14, plate.width - 82, 34);
+            Rect bar = new Rect(plate.x + 66, plate.y + 10, plate.width - 82, 30);
             UiKit.Bar(bar, ratio, hpColor, hpGhost);
             UiKit.Text(bar, $"{current:0} / {max:0}", normalCenter, Color.white, 2f);
+
+            // 经验条：血条正下方一根细的幽绿色条
+            var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
+            float progress = exp != null ? exp.Progress : 0f;
+            Rect xp = new Rect(bar.x + 4, bar.yMax + 6, bar.width - 8, 12);
+            UiKit.Panel(new Rect(xp.x - 2, xp.y - 2, xp.width + 4, xp.height + 4), UiKit.Ink, 6f, false);
+            if (progress > 0.001f)
+            {
+                UiKit.Panel(new Rect(xp.x, xp.y, Mathf.Max(10f, xp.width * progress), xp.height), UiKit.Xp, 5f, false);
+                UiKit.Fill(new Rect(xp.x + 3, xp.y + 2, Mathf.Max(4f, xp.width * progress - 6), 3), new Color(0.9f, 1f, 0.92f, 0.7f));
+            }
 
             // 暴击 / 幸运 小字
             if (stats != null)
             {
-                UiKit.Text(new Rect(plate.x + 70, plate.y + 54, 320, 28),
+                UiKit.Text(new Rect(plate.x + 70, plate.y + 62, 320, 26),
                     $"<color=#FFC84A>暴击 {stats.CritChance * 100f:0}%</color>  ×{stats.CritMultiplier:0.#}     " +
                     $"<color=#7CE07A>幸运 {stats.Luck * 100f:0}%</color>", small, Color.white, 1.5f);
             }
@@ -412,7 +419,7 @@ namespace CuteSurvivors
             // 三个一样大的方格一字排开，间距相同（萌物求生、Soulstone Survivors 都是这种排法）
             const float size = 64f, gap = 14f;
             float cx = W / 2f, bottom = H - 30f, step = size + gap;
-            SkillSlot(new Vector2(cx - step, bottom), size, "空格", "冲刺", "swift_boots", new Color(0.62f, 0.86f, 1f),
+            SkillSlot(new Vector2(cx - step, bottom), size, "空格", "冲刺", "dash", new Color(0.62f, 0.86f, 1f),
                       controller.DashCooldown01, controller.DashCooldown01 * controller.dashCooldown, false);
             SkillSlot(new Vector2(cx, bottom), size, "Q", skill.name, qIcon, skill.color,
                       skills.SkillCooldown01, skills.SkillCooldownSeconds, false);
@@ -455,7 +462,16 @@ namespace CuteSurvivors
             Color rim = ready ? Color.Lerp(color, Color.white, 0.2f) : Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f);
             UiKit.Panel(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), rim, 12f, true, 4f);
             UiKit.Panel(r, Color.Lerp(Color.Lerp(UiKit.Stone, UiKit.Ink, 0.35f), color, 0.18f), 10f, false);
-            if (!IconStudio.Draw(new Rect(r.x - 4, r.y - 6, r.width + 8, r.height + 8), iconId))
+            var dashTex = iconId == "dash" ? VfxLibrary.Load()?.dashIcon : null;
+            if (dashTex != null)
+            {
+                // 冲刺：一团旋风（Kenney 粒子贴图），染成技能色
+                var old = GUI.color;
+                GUI.color = Color.Lerp(color, Color.white, 0.35f);
+                GUI.DrawTexture(new Rect(r.x + 6, r.y + 6, r.width - 12, r.height - 12), dashTex, ScaleMode.ScaleToFit, true);
+                GUI.color = old;
+            }
+            else if (!IconStudio.Draw(new Rect(r.x - 4, r.y - 6, r.width + 8, r.height + 8), iconId))
                 UiKit.Text(r, UiKit.Glyph(name), glyphBig, Color.white, 2f);
 
             // 冷却遮罩：只盖住上面 remaining 这一截，像暗影慢慢退去

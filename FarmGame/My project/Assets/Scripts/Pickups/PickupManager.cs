@@ -178,31 +178,8 @@ namespace CuteSurvivors
             var root = new GameObject("Gem").transform;
             root.SetParent(container, false);
 
-            // 有 KayKit 矿石块就用它（按档位染成青 / 蓝 / 红，像发光的魂晶），没有再用斜放的小方块
-            var library = ModelLibrary.Load();
-            GameObject prefab = library == null ? null : tier == 2 ? library.gemLarge : tier == 1 ? library.gemMedium : library.gemSmall;
-            if (prefab != null)
-            {
-                var model = Instantiate(prefab, root);
-                model.transform.localPosition = Vector3.zero;
-                model.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                // 统一成想要的大小
-                var rends = model.GetComponentsInChildren<Renderer>();
-                if (rends.Length > 0)
-                {
-                    Bounds b = rends[0].bounds;
-                    foreach (var r in rends) b.Encapsulate(r.bounds);
-                    float longest = Mathf.Max(b.size.x, b.size.y, b.size.z);
-                    if (longest > 0.0001f) model.transform.localScale *= size * 1.5f / longest;
-                }
-                Color glow = Color.Lerp(color, Color.white, 0.25f);
-                foreach (var r in model.GetComponentsInChildren<Renderer>())
-                {
-                    r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    Vfx.Tint(r, glow * 1.6f);
-                }
-                return root;
-            }
+            // 魂晶：一团柔光 + 中间转动的星芒，按档位青 / 蓝 / 红（贴图清单没生成时退回小方块）
+            if (Vfx.GlowOrb(root, color, size)) return root;
 
             // 一颗斜放的小方块，看起来像菱形宝石。
             var cube = Prims.Create(PrimitiveType.Cube, color, Vector3.one * size, root, "Shape", false);

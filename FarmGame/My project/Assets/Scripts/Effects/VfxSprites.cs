@@ -54,6 +54,47 @@ namespace CuteSurvivors
                    color, height, height, 0.14f, Random.value < 0.5f ? 0f : 180f);
         }
 
+        static readonly Dictionary<Texture2D, Material> orbMaterials = new Dictionary<Texture2D, Material>();
+
+        /// <summary>
+        /// 发光法球 / 魂晶：外面一团柔光，中间一颗慢慢转的四角星，永远正对镜头（不是方块，暗处一眼能看见）。
+        /// 挂在 parent 下面，返回 false 表示贴图清单还没生成。
+        /// </summary>
+        public static bool GlowOrb(Transform parent, Color color, float size)
+        {
+            var lib = VfxLibrary.Load();
+            if (lib == null || lib.softGlow == null || lib.hitStar == null) return false;
+            Init();
+            AddBillboard(parent, OrbMaterial(lib.softGlow), color * 0.9f, size * 2.2f, 0f);
+            AddBillboard(parent, OrbMaterial(lib.hitStar), Color.Lerp(color, Color.white, 0.5f), size * 1.3f, 40f);
+            return true;
+        }
+
+        static Material OrbMaterial(Texture2D texture)
+        {
+            if (orbMaterials.TryGetValue(texture, out var m) && m != null) return m;
+            m = new Material(vfxTemplate) { name = "VFX_Orb_" + texture.name };
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", texture);
+            m.mainTexture = texture;
+            m.SetFloat("_Cull", 0f);
+            orbMaterials[texture] = m;
+            return m;
+        }
+
+        static void AddBillboard(Transform parent, Material material, Color color, float size, float spin)
+        {
+            var go = new GameObject(material.name);
+            go.transform.SetParent(parent, false);
+            go.transform.localScale = Vector3.one * size;
+            go.AddComponent<MeshFilter>().sharedMesh = SpriteQuad;
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = material;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            Tint(r, color);
+            go.AddComponent<FaceCamera>().spin = spin;
+        }
+
         /// <summary>地裂：以落点为中心裂开一圈发光的裂纹，慢慢熄灭（叠加发光，黑的部分不显示）。</summary>
         public static bool GroundCrack(Vector3 center, float radius, Color color, float seconds = 0.9f)
         {

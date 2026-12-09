@@ -70,6 +70,12 @@ namespace CuteSurvivors
                 if (!enemy.IsAlive || alreadyHit.Contains(enemy)) continue;
                 alreadyHit.Add(enemy);
                 enemy.TakeDamage(damage, velocity, knockback, source);
+                if (hitColor.a > 0f)
+                {
+                    // 法球命中：炸开一团同色碎光 + 星芒
+                    Vfx.Burst(transform.position, hitColor, 8, 4f, 0.18f, 0.3f);
+                    Vfx.HitStar(transform.position, hitColor, 1.2f);
+                }
 
                 if (pierceLeft <= 0)
                 {
@@ -79,6 +85,9 @@ namespace CuteSurvivors
                 pierceLeft--;
             }
         }
+
+        /// <summary>命中时炸开的颜色（魔法飞弹用；透明表示不额外放特效）。</summary>
+        public Color hitColor = new Color(0f, 0f, 0f, 0f);
 
         void Release()
         {
