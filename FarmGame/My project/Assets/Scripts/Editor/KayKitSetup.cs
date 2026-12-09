@@ -196,6 +196,9 @@ namespace CuteSurvivors.EditorTools
                     "table_small", "stool", "candle_triple", "sword_shield_broken", "trunk_small_A");
                 library.chest = LoadModel("Dungeon/chest_gold") ?? LoadModel("Dungeon/chest");
                 library.food = LoadModel("Dungeon/plate_food_A");
+                library.gemSmall = LoadModel("ResourceBits/Silver_Nugget_Small");
+                library.gemMedium = LoadModel("ResourceBits/Silver_Nugget_Medium");
+                library.gemLarge = LoadModel("ResourceBits/Silver_Nugget_Large");
                 library.axe = LoadModel("Adventurers/Accessories/axe_1handed");
                 library.icons = BuildIcons();
 

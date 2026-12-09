@@ -409,12 +409,14 @@ namespace CuteSurvivors
             var ult = HeroSkills.Ultimate(skills.HeroId);
             var (qIcon, rIcon) = SkillIcons(skills.HeroId);
 
-            float cx = W / 2f, bottom = H - 22f;
-            SkillSlot(new Vector2(cx - 132, bottom), 70, "空格", "冲刺", "swift_boots", new Color(0.62f, 0.86f, 1f),
+            // 三个一样大的方格一字排开，间距相同（萌物求生、Soulstone Survivors 都是这种排法）
+            const float size = 64f, gap = 14f;
+            float cx = W / 2f, bottom = H - 30f, step = size + gap;
+            SkillSlot(new Vector2(cx - step, bottom), size, "空格", "冲刺", "swift_boots", new Color(0.62f, 0.86f, 1f),
                       controller.DashCooldown01, controller.DashCooldown01 * controller.dashCooldown, false);
-            SkillSlot(new Vector2(cx, bottom), 84, "Q", skill.name, qIcon, skill.color,
+            SkillSlot(new Vector2(cx, bottom), size, "Q", skill.name, qIcon, skill.color,
                       skills.SkillCooldown01, skills.SkillCooldownSeconds, false);
-            SkillSlot(new Vector2(cx + 140, bottom), 92, "R", ult.name, rIcon, ult.color,
+            SkillSlot(new Vector2(cx + step, bottom), size, "R", ult.name, rIcon, ult.color,
                       1f - skills.UltimateCharge01, 0f, true);
         }
 
@@ -440,13 +442,13 @@ namespace CuteSurvivors
                        float remaining, float seconds, bool isCharge)
         {
             bool ready = remaining <= 0.001f;
-            Rect r = new Rect(bottomCenter.x - size / 2f, bottomCenter.y - size - 26f, size, size);
+            Rect r = new Rect(bottomCenter.x - size / 2f, bottomCenter.y - size - 14f, size, size);
 
             if (ready)
             {
-                float pulse = 0.5f + 0.25f * Mathf.Sin(Time.unscaledTime * 5f);
-                UiKit.Glow(new Rect(r.x - size * 0.3f, r.y - size * 0.3f, size * 1.6f, size * 1.6f),
-                           new Color(color.r, color.g, color.b, pulse * (isCharge ? 1f : 0.6f)));
+                float pulse = 0.35f + 0.2f * Mathf.Sin(Time.unscaledTime * 5f);
+                UiKit.Glow(new Rect(r.x - size * 0.18f, r.y - size * 0.18f, size * 1.36f, size * 1.36f),
+                           new Color(color.r, color.g, color.b, pulse * (isCharge ? 1f : 0.7f)));
             }
 
             // 石框：外圈风化石，就绪时换成技能颜色描边
@@ -466,11 +468,10 @@ namespace CuteSurvivors
                 UiKit.Text(r, text, normalCenter, Color.white, 2.5f);
             }
 
-            // 名字在格子下面，键帽压在右下角
-            UiKit.Text(new Rect(r.x - 30, r.yMax + 2, r.width + 60, 24), name, smallCenter,
-                       ready ? Color.white : new Color(1f, 1f, 1f, 0.6f), 2f);
+            // 键帽居中压在格子下沿；技能名放到鼠标悬停提示里，画面更干净
             float kw = Mathf.Max(30f, key.CalcSize(new GUIContent(keyName)).x + 14f);
-            UiKit.KeyCap(new Rect(r.xMax - kw + 8f, r.yMax - 20f, kw, 26), keyName, key);
+            UiKit.KeyCap(new Rect(r.center.x - kw / 2f, r.yMax - 10f, kw, 24), keyName, key);
+            if (r.Contains(Event.current.mousePosition)) tooltip = $"{name}（{keyName}）";
         }
 
         // ==================================================================
