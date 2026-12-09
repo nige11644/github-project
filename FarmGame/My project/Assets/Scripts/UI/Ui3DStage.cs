@@ -429,11 +429,14 @@ namespace CuteSurvivors
             SetLayer(model.transform);
 
             // 按包围盒缩放到想要的高度，脚踩在 feet
-            var renderers = model.GetComponentsInChildren<Renderer>();
+            // 只按身体（蒙皮网格）量大小和中心，手里的弓、锤子不算，不然人会被往武器反方向挪
+            foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = ShadowCastingMode.Off;
+            Renderer[] renderers = model.GetComponentsInChildren<SkinnedMeshRenderer>();
+            if (renderers.Length == 0) renderers = model.GetComponentsInChildren<Renderer>();
             if (renderers.Length > 0)
             {
                 Bounds b = renderers[0].bounds;
-                foreach (var r in renderers) { b.Encapsulate(r.bounds); r.shadowCastingMode = ShadowCastingMode.Off; }
+                foreach (var r in renderers) b.Encapsulate(r.bounds);
                 float k = b.size.y > 0.01f ? height / b.size.y : 1f;
                 Vector3 offset = model.transform.position - new Vector3(b.center.x, b.min.y, b.center.z);
                 model.transform.localScale *= k;

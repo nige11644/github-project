@@ -52,6 +52,23 @@ namespace CuteSurvivors
             yawSeed = Random.value * 10f;
             nextActionAt = Time.unscaledTime + Random.Range(0.8f, 2.2f);
             graph.Play();
+            graph.Evaluate(0f);
+            CenterOnHips();
+        }
+
+        /// <summary>
+        /// 有的待机是侧身站（游侠拉弓），身体会偏离模型原点。按待机第一帧时髋部骨骼的位置，
+        /// 把模型平移到转身节点正上方，人就站在舞台正中，左右转身也是绕着身体转。
+        /// </summary>
+        void CenterOnHips()
+        {
+            if (pivot == null) return;
+            Transform hips = null;
+            foreach (var t in animator.GetComponentsInChildren<Transform>())
+                if (t.name.ToLowerInvariant().Contains("hips")) { hips = t; break; }
+            if (hips == null) return;
+            Vector3 local = pivot.InverseTransformPoint(hips.position);
+            animator.transform.position -= pivot.TransformVector(new Vector3(local.x, 0f, local.z));
         }
 
         /// <summary>立刻做一个招牌动作（鼠标悬停时调用）。</summary>
