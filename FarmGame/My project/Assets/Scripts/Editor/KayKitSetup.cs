@@ -136,6 +136,8 @@ namespace CuteSurvivors.EditorTools
                              "Skeletons/Accessories/Skeleton_Staff.fbx", "Adventurers/Accessories/spellbook_open.fbx");
                 AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 3.4f,
                              "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
+                // Quaternius 怪物包（史莱姆、幽灵、恶魔、龙……），没放进项目就自动跳过
+                MonsterSetup.AddAll(library);
 
                 EditorUtility.DisplayProgressBar("KayKit 设置", "整理地牢模型…", 0.85f);
                 library.floorTiles = LoadModels("Dungeon", "floor_tile_large");

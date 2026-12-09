@@ -191,45 +191,101 @@ namespace CuteSurvivors
             necromancer.summonCount = 4;
             necromancer.tint = new Color(0.8f, 0.65f, 1f);
 
-            db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, archer, guard, charger, bomber, necromancer, boss });
+            // ---------- 第三批：Quaternius 怪物（CC0），和骷髅轮流登场，每个阶段面孔不一样 ----------
+            // 没跑「设置 KayKit 模型和动画」时没有模型，会先用几何体代替
+            var slime = MakeEnemy("monster_slime", "史莱姆", EnemyBehavior.Chaser, 7f, 2.2f, 4f, 1,
+                0.45f, PrimitiveType.Sphere, new Vector3(0.9f, 0.7f, 0.9f), new Color(0.45f, 0.85f, 0.35f));
+            var mushnub = MakeEnemy("monster_mushnub", "蘑菇仔", EnemyBehavior.Chaser, 5f, 3.2f, 3f, 1,
+                0.38f, PrimitiveType.Capsule, new Vector3(0.6f, 0.4f, 0.6f), new Color(0.55f, 0.75f, 0.95f));
+            var spiky = MakeEnemy("monster_spiky", "毒刺史莱姆", EnemyBehavior.Chaser, 18f, 1.8f, 7f, 3,
+                0.5f, PrimitiveType.Sphere, new Vector3(1f, 0.8f, 1f), new Color(0.3f, 0.6f, 0.3f));
+            var witch = MakeEnemy("monster_witch", "巫师团子", EnemyBehavior.Ranged, 14f, 1.9f, 5f, 4,
+                0.45f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.5f, 0.8f), new Color(0.5f, 0.35f, 0.75f));
+            witch.preferredDistance = 8f;
+            witch.shootInterval = 2.6f;
+            witch.projectileDamage = 6f;
+            witch.projectileSpeed = 8f;
+            var ghost = MakeEnemy("monster_ghost", "幽灵", EnemyBehavior.Chaser, 12f, 3f, 6f, 2,
+                0.45f, PrimitiveType.Capsule, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.85f, 0.9f, 1f));
+            var ghostSkull = MakeEnemy("monster_ghost_skull", "骷髅幽灵", EnemyBehavior.Exploder, 10f, 3.4f, 9f, 2,
+                0.45f, PrimitiveType.Sphere, new Vector3(0.8f, 0.8f, 0.8f), new Color(0.9f, 0.85f, 0.75f));
+            var imp = MakeEnemy("monster_imp", "小恶魔", EnemyBehavior.Charger, 20f, 2.6f, 8f, 4,
+                0.5f, PrimitiveType.Sphere, new Vector3(0.9f, 0.9f, 0.9f), new Color(0.6f, 0.3f, 0.7f));
+            imp.dashInterval = 4f;
+            imp.dashDuration = 0.4f;
+            imp.dashSpeedMultiplier = 4.5f;
+            var orc = MakeEnemy("monster_orc_skull", "骷髅兽人", EnemyBehavior.Chaser, 80f, 1.3f, 11f, 8,
+                0.75f, PrimitiveType.Cube, new Vector3(1.3f, 1.3f, 1.3f), new Color(0.45f, 0.6f, 0.35f));
+            orc.knockbackResistance = 0.7f;
+            var demon = MakeEnemy("monster_demon", "红恶魔", EnemyBehavior.Chaser, 130f, 1.5f, 14f, 12,
+                0.85f, PrimitiveType.Cube, new Vector3(1.5f, 1.5f, 1.5f), new Color(0.85f, 0.2f, 0.2f));
+            demon.knockbackResistance = 0.8f;
+            var mushKing = MakeEnemy("monster_mushroom_king", "蘑菇王", EnemyBehavior.Summoner, 60f, 1.4f, 8f, 14,
+                0.85f, PrimitiveType.Cylinder, new Vector3(1.4f, 1f, 1.4f), new Color(0.55f, 0.7f, 0.95f));
+            mushKing.preferredDistance = 8f;
+            mushKing.shootInterval = 6f;
+            mushKing.summon = mushnub;
+            mushKing.summonCount = 5;
+            var dragon = MakeEnemy("monster_dragon", "幼龙", EnemyBehavior.Charger, 60f, 2.2f, 12f, 20,
+                0.9f, PrimitiveType.Sphere, new Vector3(1.6f, 1.6f, 1.6f), new Color(0.95f, 0.55f, 0.2f));
+            dragon.dashInterval = 3.5f;
+            dragon.dashDuration = 0.5f;
+            dragon.dashSpeedMultiplier = 4f;
+
+            db.enemies.AddRange(new[] { minion, rogue, warrior, skeletonMage, archer, guard, charger, bomber, necromancer, boss,
+                                        slime, mushnub, spiky, witch, ghost, ghostSkull, imp, orc, demon, mushKing, dragon });
 
             // ---------- 刷怪时间表（一局 10 分钟） ----------
             var waves = ScriptableObject.CreateInstance<WaveTable>();
             waves.name = "WaveTable";
+            // 0~2 分：史莱姆、蘑菇仔（软萌开场）→ 2~4 分：骷髅大军登场 → 4~6 分：幽灵、巫师、小恶魔
+            // → 6~8 分：骷髅兽人、蘑菇王、盾卫 → 8~10 分：红恶魔压阵、全员混战 → 10 分以后：Boss 战
             waves.entries = new[]
             {
-                Entry(0f, 1f, minion, 0.6f),     // 开局放慢，先熟悉操作
-                Entry(1f, 2f, minion, 1.0f),
-                Entry(2f, 5f, minion, 1.6f),
-                Entry(5f, 8f, minion, 3f),
-                Entry(8f, 10f, minion, 4f),
-                Entry(10f, 999f, minion, 2f),   // Boss 战期间的杂兵
+                Entry(0f, 1f, slime, 0.8f),       // 开局放慢，先熟悉操作
+                Entry(1f, 3f, slime, 1.4f),
+                Entry(3f, 10f, slime, 0.7f),
+                Entry(0.5f, 3f, mushnub, 0.5f),
+                Entry(3f, 6f, mushnub, 0.9f),
+                Entry(2f, 5f, minion, 1.2f),
+                Entry(5f, 8f, minion, 2f),
+                Entry(8f, 10f, minion, 2.5f),
+                Entry(10f, 999f, minion, 1.5f),   // Boss 战期间的杂兵
                 Entry(2f, 5f, rogue, 0.4f),
-                Entry(5f, 10f, rogue, 1.5f),
-                Entry(3f, 6f, warrior, 0.3f),
-                Entry(6f, 10f, warrior, 1f),
-                Entry(7f, 10f, skeletonMage, 0.5f),
-                // 第二批兵种：一种一种登场，玩家每隔一两分钟见到新面孔
-                Entry(1.5f, 10f, bomber, 0.25f),
-                Entry(5f, 10f, bomber, 0.5f),
-                Entry(2.5f, 10f, archer, 0.3f),
-                Entry(3.5f, 10f, charger, 0.25f),
-                Entry(5.5f, 10f, guard, 0.2f),
-                Entry(6.5f, 10f, necromancer, 0.08f),
+                Entry(5f, 10f, rogue, 1f),
+                Entry(2.5f, 10f, spiky, 0.35f),
+                Entry(1.5f, 10f, bomber, 0.2f),
+                Entry(5f, 10f, bomber, 0.35f),
+                Entry(2.5f, 10f, archer, 0.25f),
+                Entry(3.5f, 10f, ghost, 0.5f),
+                Entry(4.5f, 10f, ghostSkull, 0.25f),
+                Entry(4f, 10f, witch, 0.3f),
+                Entry(5f, 10f, imp, 0.3f),
+                Entry(3.5f, 10f, charger, 0.15f),
+                Entry(6f, 10f, warrior, 0.6f),
+                Entry(6f, 10f, orc, 0.3f),
+                Entry(5.5f, 10f, guard, 0.15f),
+                Entry(7.5f, 10f, demon, 0.2f),
+                Entry(7f, 10f, skeletonMage, 0.35f),
+                Entry(6.5f, 10f, necromancer, 0.06f),
+                Entry(5f, 10f, mushKing, 0.05f),
                 Entry(10f, 999f, archer, 0.4f),
                 Entry(10f, 999f, bomber, 0.6f),
+                Entry(10f, 999f, ghost, 0.6f),
             };
             waves.events = new[]
             {
-                MakeEvent(4f, WaveEventKind.Ring, minion, 30),
-                MakeEvent(6f, WaveEventKind.Swarm, rogue, 25),
-                MakeEvent(8f, WaveEventKind.Ring, warrior, 20),
-                MakeEvent(9f, WaveEventKind.Swarm, rogue, 35),
+                MakeEvent(2f, WaveEventKind.Ring, slime, 30),
                 MakeEvent(3f, WaveEventKind.Swarm, bomber, 15),
+                MakeEvent(4f, WaveEventKind.Ring, minion, 30),
+                MakeEvent(5f, WaveEventKind.Swarm, ghost, 30),
+                MakeEvent(6f, WaveEventKind.Swarm, rogue, 25),
                 MakeEvent(7f, WaveEventKind.Ring, guard, 10),
+                MakeEvent(8f, WaveEventKind.Ring, orc, 12),
                 MakeEvent(8.5f, WaveEventKind.Ring, archer, 16),
+                MakeEvent(9f, WaveEventKind.Swarm, imp, 20),
             };
-            waves.eliteEnemy = warrior;
+            waves.eliteEnemy = dragon; // 每隔几分钟一只金色幼龙，掉宝箱
             boss.summon = minion;
             boss.summonCount = 5;
             waves.boss = boss;
