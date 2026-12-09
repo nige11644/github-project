@@ -43,6 +43,8 @@ namespace CuteSurvivors
         /// <summary>以某点为中心缩放接下来画的东西（弹出、悬停放大用），用完调用 EndPop。</summary>
         public static void BeginPop(Vector2 pivot, float scale)
         {
+            // 缩放为 0 时矩阵不可逆，Unity 会报错并忽略，所以最小留一点点
+            scale = Mathf.Max(0.01f, scale);
             GUI.matrix = BaseMatrix * Matrix4x4.TRS(pivot, Quaternion.identity, Vector3.one) *
                          Matrix4x4.Scale(new Vector3(scale, scale, 1f)) *
                          Matrix4x4.TRS(-pivot, Quaternion.identity, Vector3.one);

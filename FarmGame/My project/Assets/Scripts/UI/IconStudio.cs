@@ -190,7 +190,8 @@ namespace CuteSurvivors
             // 每个图标斜着摆、轻轻左右转
             float t = Time.unscaledTime;
             for (int i = 0; i < holders.Count; i++)
-                holders[i].localRotation = Quaternion.Euler(14f, 28f + Mathf.Sin(t * 0.9f + i * 0.7f) * 22f, -6f);
+                // KayKit 模型正面朝 +Z，相机从 -Z 看过来，所以先转 180° 让正面（南瓜脸、头骨脸）朝镜头
+                holders[i].localRotation = Quaternion.Euler(14f, 180f + 28f + Mathf.Sin(t * 0.9f + i * 0.7f) * 22f, -6f);
         }
 
         void OnDestroy()
