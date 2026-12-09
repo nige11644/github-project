@@ -70,6 +70,16 @@ namespace CuteSurvivors
             return true;
         }
 
+        /// <summary>掉落物底下的一圈柔光（经验遗骸用），颜色区分档位，暗处也看得见。</summary>
+        public static bool GlowHalo(Transform parent, Color color, float size)
+        {
+            var lib = VfxLibrary.Load();
+            if (lib == null || lib.softGlow == null) return false;
+            Init();
+            AddBillboard(parent, OrbMaterial(lib.softGlow), color * 0.75f, size, 0f);
+            return true;
+        }
+
         static Material OrbMaterial(Texture2D texture)
         {
             if (orbMaterials.TryGetValue(texture, out var m) && m != null) return m;

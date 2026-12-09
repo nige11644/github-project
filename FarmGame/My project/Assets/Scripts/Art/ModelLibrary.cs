@@ -98,7 +98,7 @@ namespace CuteSurvivors
 
         [Header("拾取物")]
         public GameObject chest;
-        [Tooltip("经验掉落：小 / 中 / 大（KayKit Resource Bits 的矿石块，游戏里按档位染色）")]
+        [Tooltip("经验掉落：小 / 中 / 大（KayKit Halloween 的小骨头 / 大骨头 / 骷髅头）")]
         public GameObject gemSmall, gemMedium, gemLarge;
         public GameObject food;
 
