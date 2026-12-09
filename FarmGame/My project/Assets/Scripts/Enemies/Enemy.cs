@@ -139,6 +139,12 @@ namespace CuteSurvivors
             animator.SetBool(DashHash, false);
         }
 
+        /// <summary>双手重劈（Boss 招式用，不受普通攻击冷却限制）。</summary>
+        internal void PlaySmash()
+        {
+            if (animator != null && animator.layerCount >= 2) animator.SetTrigger(SmashHash);
+        }
+
         internal void PlayCast()
         {
             if (animator != null) animator.SetTrigger(CastHash);

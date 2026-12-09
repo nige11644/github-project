@@ -39,6 +39,20 @@ namespace CuteSurvivors
             toastUntil = Time.unscaledTime + ToastSeconds;
         }
 
+        static string introTitle, introSubtitle;
+        static float introStart, introUntil;
+        const float IntroSeconds = 3.2f;
+        GUIStyle introTitleStyle, introSubStyle;
+
+        /// <summary>Boss 出场 / 狂暴：画面压暗，中间一条暗红横幅写着名字。</summary>
+        public static void BossIntro(string title, string subtitle)
+        {
+            introTitle = title;
+            introSubtitle = subtitle;
+            introStart = Time.unscaledTime;
+            introUntil = Time.unscaledTime + IntroSeconds;
+        }
+
         /// <summary>主角受伤时屏幕四周闪一下红。</summary>
         public static void FlashHurt() => hurtUntil = Time.unscaledTime + HurtFlashSeconds;
 
@@ -49,6 +63,7 @@ namespace CuteSurvivors
         {
             toastUntil = 0f;
             hurtUntil = 0f;
+            introUntil = 0f;
         }
 
         void OnGUI()
@@ -80,6 +95,7 @@ namespace CuteSurvivors
             DrawPlayerPanel(gm);
             DrawSkillBar(gm);
             DrawToast();
+            DrawBossIntro();
             DrawTooltip();
 
             if (gm.Current == GameManager.State.LevelUp) DrawLevelUp();
@@ -135,7 +151,9 @@ namespace CuteSurvivors
 
             float width = Mathf.Min(680f, W * 0.45f);
             Rect bar = new Rect((W - width) / 2f, 160, width, 34);
-            UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth), new Color(0.78f, 0.32f, 0.95f));
+            // 二阶段血条变红
+            UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth),
+                      BossDirector.InPhase2 ? new Color(0.95f, 0.22f, 0.18f) : new Color(0.78f, 0.32f, 0.95f));
             // 两边的骷髅角标
             UiKit.Circle(new Rect(bar.x - 26, bar.y - 9, 52, 52), new Color(0.85f, 0.82f, 0.78f));
             UiKit.Text(new Rect(bar.x - 26, bar.y - 9, 52, 52), "王", normalCenter, UiKit.Ink, 0f);
@@ -409,6 +427,38 @@ namespace CuteSurvivors
             UiKit.Text(r, toastText, toastStyle, 2.5f);
             UiKit.EndPop();
             GUI.color = old;
+        }
+
+        void DrawBossIntro()
+        {
+            float now = Time.unscaledTime;
+            if (now >= introUntil || string.IsNullOrEmpty(introTitle)) return;
+            float t = now - introStart;
+            // 进 0.25 秒、停、最后 0.6 秒淡出
+            float alpha = Mathf.Clamp01(t / 0.25f) * Mathf.Clamp01((introUntil - now) / 0.6f);
+            UiKit.Vignette(new Color(0f, 0f, 0f, 0.75f * alpha));
+            UiKit.Fill(new Rect(0, 0, W, H), new Color(0.05f, 0f, 0.02f, 0.35f * alpha));
+
+            // 横幅从中间往两边拉开
+            float open = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.35f));
+            float bandH = 150f;
+            Rect band = new Rect(W * 0.5f * (1f - open), H * 0.36f, W * open, bandH);
+            UiKit.Fill(band, new Color(0.32f, 0.03f, 0.05f, 0.85f * alpha));
+            UiKit.Fill(new Rect(band.x, band.y, band.width, 4f), new Color(1f, 0.35f, 0.2f, alpha));
+            UiKit.Fill(new Rect(band.x, band.yMax - 4f, band.width, 4f), new Color(1f, 0.35f, 0.2f, alpha));
+
+            if (introTitleStyle == null)
+            {
+                introTitleStyle = UiKit.Style(76, TextAnchor.MiddleCenter, Color.white);
+                introSubStyle = UiKit.Style(28, TextAnchor.MiddleCenter, Color.white);
+            }
+            // 名字轻微放大落下
+            float punch = 1f + 0.25f * (1f - Mathf.Clamp01((t - 0.15f) / 0.3f));
+            introTitleStyle.fontSize = Mathf.RoundToInt(76 * punch);
+            UiKit.Text(new Rect(0, band.y + 10f, W, 96f), introTitle, introTitleStyle,
+                       new Color(1f, 0.85f, 0.75f, alpha), 4f);
+            UiKit.Text(new Rect(0, band.y + 100f, W, 40f), introSubtitle, introSubStyle,
+                       new Color(1f, 0.6f, 0.5f, alpha), 2f);
         }
 
         void DrawHurtFlash()

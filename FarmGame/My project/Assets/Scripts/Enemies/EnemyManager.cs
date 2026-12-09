@@ -63,6 +63,7 @@ namespace CuteSurvivors
 
             if (enemy.IsBoss) Boss = enemy;
             enemy.Emerge();
+            if (enemy.IsBoss) BossDirector.OnSpawn(enemy);
             return enemy;
         }
 
@@ -123,7 +124,9 @@ namespace CuteSurvivors
             Kills++;
             EnemyKilled?.Invoke(enemy);
             bool wasBoss = enemy.IsBoss;
+            Vector3 deathAt = enemy.transform.position;
             Despawn(enemy);
+            if (wasBoss) BossDirector.OnDeath(deathAt);
 
             if (wasBoss)
             {
@@ -287,6 +290,10 @@ namespace CuteSurvivors
                 }
 
                 case EnemyBehavior.Boss:
+                    // 出场演出、招式和二阶段都交给 Boss 导演
+                    return BossDirector.Steer(e, pos, chase, distance, dt, now);
+
+                case (EnemyBehavior)(-1): // 旧的 Boss 逻辑（只会冲锋），留着对照
                 {
                     if (now < e.dashUntil) return e.dashDirection * e.MoveSpeed * data.dashSpeedMultiplier;
                     e.SetDashing(false);

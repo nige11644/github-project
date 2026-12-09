@@ -157,7 +157,8 @@ namespace CuteSurvivors
             var skeletonMage = MakeEnemy("skeleton_mage", "骷髅法师", EnemyBehavior.Ranged, 12f, 1.8f, 6f, 5,
                 0.5f, PrimitiveType.Cylinder, new Vector3(0.8f, 0.6f, 0.8f), new Color(0.65f, 0.35f, 0.9f));
             var boss = MakeEnemy("skeleton_king", "骷髅王", EnemyBehavior.Boss, 3000f, 1.5f, 20f, 0,
-                1.3f, PrimitiveType.Sphere, new Vector3(2.6f, 2.6f, 2.6f), new Color(0.35f, 0.2f, 0.45f));
+                1.9f, PrimitiveType.Sphere, new Vector3(3.6f, 3.6f, 3.6f), new Color(0.35f, 0.2f, 0.45f));
+            // 体型放大（模型在 KayKit 设置里放到 3.4 倍），亡灵召唤叫出小兵
             // 第二批：同样是 KayKit 四种骷髅骨架，换上没用过的武器和盾牌，配新的行为
             var archer = MakeEnemy("skeleton_archer", "骷髅弩手", EnemyBehavior.Ranged, 10f, 2f, 5f, 3,
                 0.45f, PrimitiveType.Capsule, new Vector3(0.7f, 0.5f, 0.7f), new Color(0.8f, 0.7f, 0.4f));
@@ -229,6 +230,8 @@ namespace CuteSurvivors
                 MakeEvent(8.5f, WaveEventKind.Ring, archer, 16),
             };
             waves.eliteEnemy = warrior;
+            boss.summon = minion;
+            boss.summonCount = 5;
             waves.boss = boss;
             db.waves = waves;
 

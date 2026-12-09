@@ -134,7 +134,7 @@ namespace CuteSurvivors.EditorTools
                              "Adventurers/Accessories/smokebomb.fbx", "Adventurers/Accessories/smokebomb.fbx");
                 AddCharacter(library, "skeleton_necromancer", "Skeletons/Skeleton_Mage.fbx", skeleton, worldScale, 1.1f,
                              "Skeletons/Accessories/Skeleton_Staff.fbx", "Adventurers/Accessories/spellbook_open.fbx");
-                AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 2.3f,
+                AddCharacter(library, "skeleton_king", "Skeletons/Skeleton_Warrior.fbx", skeleton, worldScale, 3.4f,
                              "Skeletons/Accessories/Skeleton_Axe.fbx", "Skeletons/Accessories/Skeleton_Shield_Large_B.fbx");
 
                 EditorUtility.DisplayProgressBar("KayKit 设置", "整理地牢模型…", 0.85f);
