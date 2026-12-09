@@ -615,7 +615,7 @@ namespace CuteSurvivors.EditorTools
         }
 
         /// <summary>物体网格在它自己局部坐标里最长的那根轴。</summary>
-        static Vector3 LongestAxis(Transform root)
+        internal static Vector3 LongestAxis(Transform root)
         {
             bool any = false;
             var bounds = new Bounds();
