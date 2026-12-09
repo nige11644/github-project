@@ -99,8 +99,11 @@ namespace CuteSurvivors
             int coinCount = save != null ? save.Data.coins : 0;
             Rect wallet = new Rect(W - 230, 26, 200, 50);
             UiKit.Panel(wallet, UiKit.Plum, 18f);
-            UiKit.Circle(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), UiKit.Gold);
-            UiKit.Text(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), "金", glyph, Color.white, 2f);
+            if (!IconStudio.Draw(new Rect(wallet.x - 22, wallet.y - 16, 80, 80), "coin"))
+            {
+                UiKit.Circle(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), UiKit.Gold);
+                UiKit.Text(new Rect(wallet.x - 10, wallet.y - 5, 60, 60), "金", glyph, Color.white, 2f);
+            }
             UiKit.Text(new Rect(wallet.x + 50, wallet.y, wallet.width - 64, wallet.height), coinCount.ToString(), coins, UiKit.Gold, 2.5f);
 
             switch (panel)
@@ -322,8 +325,9 @@ namespace CuteSurvivors
             float W = UiKit.W;
             Rect box = new Rect(W / 2f - 280, 200, 560, 340);
             UiKit.Panel(box, UiKit.Plum, 28f);
-            UiKit.Cobweb(box, 2, 100f, 0.4f);
-            UiKit.Cobweb(box, 3, 80f, 0.35f);
+            UiKit.CornerDecor(box, 0, 80f);
+            UiKit.CornerDecor(box, 1, 80f);
+            UiKit.CornerDecor(box, 2, 70f);
             Rect ribbon = new Rect(box.center.x - 120, box.y - 32, 240, 64);
             UiKit.Panel(ribbon, UiKit.Pumpkin, 22f);
             UiKit.Text(ribbon, "设置", cardTitle, Color.white, 2.5f);

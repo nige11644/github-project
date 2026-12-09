@@ -6,7 +6,7 @@ namespace CuteSurvivors
 {
     /// <summary>
     /// 英雄的主动技（Q / 手柄 X）和大招（R / 手柄 Y）。每个英雄一套：
-    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：后跳齐射 / 箭雨。
+    /// 骑士：旋风斩 / 圣盾冲击；法师：冰霜新星 / 陨石雨；游侠：回旋连环 / 千刃回旋。
     /// 大招靠击杀充能。伤害随主角伤害加成和等级成长。
     /// </summary>
     public class HeroSkills : MonoBehaviour
@@ -47,7 +47,8 @@ namespace CuteSurvivors
         readonly Stack<Transform> idleBolts = new Stack<Transform>();
         Transform effects;
         float buffUntil, nextBuffSpark;
-        ArrowRain rain;
+        BladeStorm storm;
+        readonly Stack<Transform> idleBoomerangs = new Stack<Transform>();
 
         delegate void Action();
 
@@ -64,13 +65,16 @@ namespace CuteSurvivors
             public float speed, travelled, range, damage;
             public int pierceLeft;
             public string source;
+            public bool boomerang, returning;   // 回旋镖：飞到头后掉头飞回主角
             public readonly HashSet<Enemy> hit = new HashSet<Enemy>();
         }
 
-        class ArrowRain
+        /// <summary>千刃回旋：几把大回旋镖绕主角转。</summary>
+        class BladeStorm
         {
-            public Vector3 center;
-            public float radius, endsAt, nextTick, nextRing, damage;
+            public float startedAt, endsAt, angle, damage;
+            public Transform[] blades;
+            public float[] nextHit;
         }
 
         // ---------------- 技能说明（主菜单和界面用） ----------------
@@ -80,7 +84,7 @@ namespace CuteSurvivors
             switch (heroId)
             {
                 case "knight": return new SkillInfo { name = "旋风斩", description = "原地连转三圈，横扫身边的敌人", cooldown = 7f, color = new Color(1f, 0.85f, 0.45f) };
-                case "ranger": return new SkillInfo { name = "后跳齐射", description = "向后跃开，同时向前射出一排穿透箭", cooldown = 6f, color = new Color(0.55f, 1f, 0.5f) };
+                case "ranger": return new SkillInfo { name = "回旋连环", description = "向后跃开，同时扇形扔出 6 把回旋镖，飞出去再飞回来，来回都能砍中", cooldown = 6f, color = new Color(1f, 0.72f, 0.3f) };
                 default: return new SkillInfo { name = "冰霜新星", description = "冻结爆发，伤害并减速周围的敌人", cooldown = 8f, color = new Color(0.55f, 0.85f, 1f) };
             }
         }
@@ -90,7 +94,7 @@ namespace CuteSurvivors
             switch (heroId)
             {
                 case "knight": return new SkillInfo { name = "圣盾冲击", description = "跃起砸地震飞一大片，之后 6 秒伤害 +50%", color = new Color(1f, 0.8f, 0.3f) };
-                case "ranger": return new SkillInfo { name = "箭雨", description = "在敌人最多的地方降下 4 秒箭雨", color = new Color(0.6f, 1f, 0.45f) };
+                case "ranger": return new SkillInfo { name = "千刃回旋", description = "4 把巨型回旋镖绕身狂转 5 秒，越转越远，碰到就砍", color = new Color(1f, 0.6f, 0.2f) };
                 default: return new SkillInfo { name = "陨石雨", description = "3 秒内砸下十几颗陨石", color = new Color(1f, 0.5f, 0.2f) };
             }
         }
@@ -131,7 +135,7 @@ namespace CuteSurvivors
             buffUntil = 0f;
             stats.TempDamageBonus = 0f;
             pending.Clear();
-            rain = null;
+            EndStorm();
             foreach (var b in bolts) ReleaseBolt(b);
             bolts.Clear();
         }
@@ -148,7 +152,7 @@ namespace CuteSurvivors
 
             RunPending();
             UpdateBolts();
-            UpdateRain();
+            UpdateStorm();
             UpdateBuff();
         }
 
@@ -206,7 +210,7 @@ namespace CuteSurvivors
             switch (HeroId)
             {
                 case "knight": ShieldSlam(info.color); break;
-                case "ranger": StartArrowRain(info.color); break;
+                case "ranger": StartBladeStorm(info.color); break;
                 default: MeteorShower(info.color); break;
             }
         }
@@ -414,62 +418,74 @@ namespace CuteSurvivors
 
         // ---------------- 游侠 ----------------
 
+        /// <summary>回旋连环：后跳，扇形扔出一圈回旋镖，飞到头再飞回来。</summary>
         void Volley(Color color)
         {
             Vector3 forward = controller.FacingDirection;
             controller.Dash(-forward, 4f, 0.16f, playAnimation: false);
             health.GrantGrace(0.3f);
             visual?.PlaySkill(PlayerVisual.Backstep, 0.35f);
+            visual?.PlayAttack(PlayerVisual.Throw);
             Later(0.08f, () =>
             {
-                const int count = 7;
+                const int count = 6;
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = -30f + 60f * i / (count - 1);
-                    FireBolt(Center(), Quaternion.Euler(0f, angle, 0f) * forward, Power(24f), 30f, 17f, 3, color);
+                    float angle = -55f + 110f * i / (count - 1);
+                    FireBoomerang(Center(), Quaternion.Euler(0f, angle, 0f) * forward, Power(20f), 18f, 9f, color);
                 }
             });
         }
 
-        void StartArrowRain(Color color)
+        /// <summary>千刃回旋：4 把大回旋镖绕身转 5 秒，半径从 2 米涨到 6 米。</summary>
+        void StartBladeStorm(Color color)
         {
-            visual?.PlaySkill(PlayerVisual.ShootUp, 0.6f);
-            Vector3 center = transform.position + controller.FacingDirection * 6f;
-            if (EnemyManager.Instance != null)
+            EndStorm();
+            visual?.PlaySkill(PlayerVisual.Spin, 0.5f);
+            Vfx.Ring(Center(), color, 1f, 6.5f, 0.5f);
+            CameraFollow.Shake(0.15f, 0.12f);
+            const int count = 4;
+            storm = new BladeStorm
             {
-                Enemy nearest = EnemyManager.Instance.FindNearest(transform.position, 15f);
-                if (nearest != null) center = nearest.transform.position;
-            }
-            center.y = 0f;
-            rain = new ArrowRain { center = center, radius = 5.5f, endsAt = Time.time + 4f, damage = Power(16f) };
-            Vfx.MagicCircle(center, 5.5f, color, 4f);
-            rainColor = color;
+                startedAt = Time.time,
+                endsAt = Time.time + 5f,
+                damage = Power(22f),
+                blades = new Transform[count],
+                nextHit = new float[count],
+            };
+            for (int i = 0; i < count; i++) storm.blades[i] = GetBoomerangView(color, 2.4f);
         }
 
-        Color rainColor;
-
-        void UpdateRain()
+        void UpdateStorm()
         {
-            if (rain == null) return;
+            if (storm == null) return;
             float now = Time.time;
-            if (now >= rain.endsAt) { rain = null; return; }
+            if (now >= storm.endsAt) { EndStorm(); return; }
 
-            if (now >= rain.nextRing)
+            float age = now - storm.startedAt;
+            float radius = Mathf.Lerp(2f, 6f, Mathf.Clamp01(age / 1.5f)) + Mathf.Sin(age * 3f) * 0.4f;
+            storm.angle += 320f * Time.deltaTime;
+            Vector3 center = Center();
+            for (int i = 0; i < storm.blades.Length; i++)
             {
-                rain.nextRing = now + 0.5f;
-                Vfx.Ring(rain.center, rainColor, rain.radius, rain.radius + 0.3f, 0.5f);
-            }
-            if (now >= rain.nextTick)
-            {
-                rain.nextTick = now + 0.2f;
-                for (int i = 0; i < 6; i++)
+                float a = (storm.angle + i * 360f / storm.blades.Length) * Mathf.Deg2Rad;
+                Vector3 pos = center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius;
+                Transform blade = storm.blades[i];
+                blade.position = pos;
+                blade.Rotate(0f, 1100f * Time.deltaTime, 0f, Space.World);
+                if (now >= storm.nextHit[i])
                 {
-                    Vector2 o = Random.insideUnitCircle * rain.radius;
-                    Vector3 ground = rain.center + new Vector3(o.x, 0.05f, o.y);
-                    Vfx.Streak(ground + new Vector3(-0.8f, 7f, -0.5f), ground, rainColor, 0.12f);
+                    storm.nextHit[i] = now + 0.22f;
+                    DamageArea(pos, 1.5f, storm.damage, 3f, source: "千刃回旋");
                 }
-                DamageArea(rain.center, rain.radius, rain.damage, 1.5f, source: "箭雨");
             }
+        }
+
+        void EndStorm()
+        {
+            if (storm == null) return;
+            foreach (var blade in storm.blades) ReleaseBoomerangView(blade);
+            storm = null;
         }
 
         // ---------------- 飞行物 ----------------
@@ -493,6 +509,25 @@ namespace CuteSurvivors
             bolts.Add(bolt);
         }
 
+        void FireBoomerang(Vector3 from, Vector3 direction, float damage, float speed, float range, Color color)
+        {
+            direction.y = 0f;
+            var bolt = new Bolt
+            {
+                view = GetBoomerangView(color, 1.1f),
+                position = from,
+                direction = direction.normalized,
+                speed = speed,
+                range = range,
+                damage = damage,
+                pierceLeft = 999,
+                source = Skill(HeroId).name,
+                boomerang = true,
+            };
+            bolt.view.position = from;
+            bolts.Add(bolt);
+        }
+
         void UpdateBolts()
         {
             if (bolts.Count == 0) return;
@@ -501,11 +536,32 @@ namespace CuteSurvivors
             {
                 Bolt b = bolts[i];
                 float step = b.speed * dt;
-                b.position += b.direction * step;
-                b.travelled += step;
-                b.view.position = b.position;
-
-                bool done = b.travelled >= b.range;
+                bool done;
+                if (b.boomerang)
+                {
+                    // 去程直线飞，到头后掉头追着主角飞回来；回程可以再砍一次同一只敌人
+                    if (!b.returning && b.travelled >= b.range) { b.returning = true; b.hit.Clear(); }
+                    if (b.returning)
+                    {
+                        Vector3 home = Center() - b.position;
+                        home.y = 0f;
+                        b.direction = home.sqrMagnitude > 0.001f ? home.normalized : b.direction;
+                    }
+                    b.position += b.direction * step;
+                    b.travelled += step;
+                    b.view.position = b.position;
+                    b.view.Rotate(0f, 1300f * dt, 0f, Space.World);
+                    Vector3 toPlayer = Center() - b.position;
+                    toPlayer.y = 0f;
+                    done = (b.returning && toPlayer.magnitude < 1f) || b.travelled > b.range * 4f;
+                }
+                else
+                {
+                    b.position += b.direction * step;
+                    b.travelled += step;
+                    b.view.position = b.position;
+                    done = b.travelled >= b.range;
+                }
                 if (!done && EnemyManager.Instance != null)
                 {
                     hits.Clear();
@@ -566,8 +622,45 @@ namespace CuteSurvivors
         void ReleaseBolt(Bolt b)
         {
             if (b.view == null) return;
+            if (b.boomerang) { ReleaseBoomerangView(b.view); return; }
             b.view.gameObject.SetActive(false);
             idleBolts.Push(b.view);
+        }
+
+        /// <summary>回旋镖模型（和武器回旋镖同一个），带一道拖尾。</summary>
+        Transform GetBoomerangView(Color color, float size)
+        {
+            Transform t;
+            if (idleBoomerangs.Count > 0)
+            {
+                t = idleBoomerangs.Pop();
+            }
+            else
+            {
+                t = new GameObject("SkillBoomerang").transform;
+                t.SetParent(effects, false);
+                BoomerangModel.Create(t, BoomerangModel.Wood, "Model");
+                Vfx.AddTrail(t.gameObject, Color.white, 0.5f, 0.18f);
+            }
+            t.localScale = Vector3.one * size;
+            t.rotation = Quaternion.identity;
+            var trail = t.GetComponent<TrailRenderer>();
+            if (trail != null)
+            {
+                trail.Clear();
+                trail.startColor = color;
+                trail.endColor = new Color(color.r, color.g, color.b, 0f);
+                trail.widthMultiplier = size * 0.6f;
+            }
+            t.gameObject.SetActive(true);
+            return t;
+        }
+
+        void ReleaseBoomerangView(Transform t)
+        {
+            if (t == null) return;
+            t.gameObject.SetActive(false);
+            idleBoomerangs.Push(t);
         }
 
         // ---------------- 工具 ----------------

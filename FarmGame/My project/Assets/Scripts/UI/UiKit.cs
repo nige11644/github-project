@@ -277,8 +277,8 @@ namespace CuteSurvivors
             return ((h ^ (h >> 16)) & 0xFFFF) / 65535f;
         }
 
-        // ---------------- 万圣节小装饰：南瓜灯、蝙蝠、蜘蛛网 ----------------
-        static Texture2D pumpkinTex, batTex, webTex;
+        // ---------------- 南瓜灯后备贴图（KayKit 模型图标不可用时才用） ----------------
+        static Texture2D pumpkinTex;
 
         static Texture2D MakePumpkin()
         {
@@ -329,74 +329,9 @@ namespace CuteSurvivors
             return tex;
         }
 
-        static Texture2D MakeBat()
-        {
-            const int w = 64, h = 32;
-            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false)
-            {
-                wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave
-            };
-            var px = new Color[w * h];
-            var body = new Color(0.08f, 0.05f, 0.1f);
-            for (int row = 0; row < h; row++)
-            for (int x = 0; x < w; x++)
-            {
-                float y = h - 1 - row + 0.5f, fx = x + 0.5f;
-                float dx = Mathf.Abs(fx - 32f);
-                bool inside = false;
-                if ((dx * dx) / 25f + (y - 17f) * (y - 17f) / 64f < 1f) inside = true;              // 身体
-                if (dx < 5f && y > 5f && y < 11f && dx > 1.5f && dx < 1.5f + (y - 5f) * 0.6f) inside = true; // 耳朵
-                if (dx >= 4f && dx < 31f)
-                {
-                    float t = (dx - 4f) / 27f;
-                    float top = 14f - 9f * Mathf.Sin(t * Mathf.PI * 0.9f);
-                    float bottom = 20f - 3f * t - 4f * Mathf.Abs(Mathf.Sin(dx / 27f * Mathf.PI * 3f));
-                    if (y > top && y < bottom) inside = true;
-                }
-                px[row * w + x] = inside ? body : Color.clear;
-            }
-            tex.SetPixels(px);
-            tex.Apply();
-            return tex;
-        }
-
-        /// <summary>左上角的蜘蛛网（画别的角时翻转贴图坐标）。</summary>
-        static Texture2D MakeWeb()
-        {
-            const int size = 128;
-            var tex = NewTexture(size);
-            var px = new Color[size * size];
-            const int spokes = 6;
-            float[] rings = { 18f, 36f, 56f, 78f, 102f };
-            for (int row = 0; row < size; row++)
-            for (int x = 0; x < size; x++)
-            {
-                float y = size - 1 - row + 0.5f, fx = x + 0.5f; // 角在 (0,0)，y 向下
-                float r = Mathf.Sqrt(fx * fx + y * y);
-                float a = Mathf.Atan2(y, fx);                   // 0 ~ 90°
-                float step = Mathf.PI * 0.5f / (spokes - 1);
-                float k = a / step;
-                float nearest = Mathf.Round(k) * step;
-                float line = Mathf.Abs(a - nearest) * r;         // 到最近一根放射线的距离
-                float alpha = Mathf.Clamp01(1.2f - line);
-                // 一圈圈往下垂的横线
-                float frac = k - Mathf.Floor(k);
-                foreach (float ring in rings)
-                {
-                    float sag = ring * (1f + 0.12f * Mathf.Sin(frac * Mathf.PI));
-                    alpha = Mathf.Max(alpha, Mathf.Clamp01(1.2f - Mathf.Abs(r - sag)));
-                }
-                alpha *= Mathf.Clamp01(1.15f - r / 120f);
-                px[row * size + x] = new Color(1f, 1f, 1f, alpha * 0.75f);
-            }
-            tex.SetPixels(px);
-            tex.Apply();
-            return tex;
-        }
-
         static void EnsureTextures()
         {
-            if (pumpkinTex == null) { pumpkinTex = MakePumpkin(); batTex = MakeBat(); webTex = MakeWeb(); }
+            if (pumpkinTex == null) pumpkinTex = MakePumpkin();
             if (panelTex != null) return;
             panelTex = MakePanel(true);
             flatTex = MakePanel(false);
@@ -561,36 +496,36 @@ namespace CuteSurvivors
             GUI.DrawTexture(r, pumpkinTex);
         }
 
-        /// <summary>蜘蛛网，挂在面板的角上。corner：0 左上 1 右上 2 左下 3 右下。</summary>
-        public static void Cobweb(Rect panel, int corner, float size = 90f, float alpha = 0.55f)
+        /// <summary>
+        /// 面板角上的墓地装饰（KayKit 模型）：上面两个角立一支烛台，下面两个角放一个头骨。
+        /// corner：0 左上 1 右上 2 左下 3 右下。
+        /// </summary>
+        public static void CornerDecor(Rect panel, int corner, float size = 70f, float alpha = 1f)
         {
-            EnsureTextures();
-            if (!Repaint) return;
             bool right = corner == 1 || corner == 3, bottom = corner >= 2;
-            Rect r = new Rect(right ? panel.xMax - size : panel.x, bottom ? panel.yMax - size : panel.y, size, size);
-            var uv = new Rect(right ? 1f : 0f, bottom ? 1f : 0f, right ? -1f : 1f, bottom ? -1f : 1f);
-            Color old = GUI.color;
-            GUI.color = new Color(0.85f, 0.85f, 0.95f, alpha * old.a);
-            GUI.DrawTextureWithTexCoords(r, webTex, uv, true);
-            GUI.color = old;
-        }
-
-        /// <summary>一只扇着翅膀的蝙蝠，center 是中心，size 是翼展。</summary>
-        public static void Bat(Vector2 center, float size, float flap)
-        {
-            EnsureTextures();
-            if (!Repaint) return;
-            float h = size * 0.5f * (0.45f + 0.55f * Mathf.Abs(Mathf.Sin(flap)));
-            GUI.DrawTexture(new Rect(center.x - size / 2f, center.y - h / 2f, size, h), batTex, ScaleMode.StretchToFill, true);
+            float cx = right ? panel.xMax - size * 0.15f : panel.x + size * 0.15f;
+            if (!bottom)
+            {
+                // 烛台立在面板上沿，烛光一闪一闪
+                Rect r = new Rect(cx - size * 0.5f, panel.y - size * 0.82f, size, size);
+                float flicker = 0.6f + 0.4f * Mathf.PerlinNoise(Time.unscaledTime * 4f, corner * 3.1f);
+                Glow(new Rect(r.center.x - size * 0.6f, r.y - size * 0.25f, size * 1.2f, size * 1.1f),
+                     new Color(1f, 0.62f, 0.2f, 0.35f * flicker * alpha));
+                IconStudio.Draw(r, "candle");
+            }
+            else
+            {
+                Rect r = new Rect(cx - size * 0.5f, panel.yMax - size * 0.6f, size, size);
+                IconStudio.Draw(r, "skull");
+            }
         }
 
         /// <summary>
-        /// 墓地氛围背景层：底部飘动的紫绿雾、缓缓升起的鬼火、偶尔飞过的蝙蝠。
+        /// 墓地氛围背景层：底部飘动的紫绿雾，最下面一排墓碑、烛台、头骨（KayKit 模型）。
         /// 画在遮罩之上、面板之下。
         /// </summary>
         public static void Spooky(float strength = 1f)
         {
-            if (!Repaint) return;
             EnsureTextures();
             float t = Time.unscaledTime;
             float w = W, h = H;
@@ -604,28 +539,22 @@ namespace CuteSurvivors
                 Glow(new Rect(w * (i * 0.33f - 0.3f) + drift, h - fh * 0.55f, fw, fh), c);
             }
 
-            // 鬼火
-            for (int i = 0; i < 16; i++)
+            // 最下面一排墓地小物件，两边多、中间空出来不挡内容
+            string[] ids = { "gravestone", "candle", "skull", "gravestone", "skull_candle" };
+            float[] xs = { 0.02f, 0.09f, 0.15f, 0.85f, 0.93f };
+            float[] sizes = { 150f, 110f, 80f, 140f, 110f };
+            for (int i = 0; i < ids.Length; i++)
             {
-                float seed = i * 12.9898f;
-                float speed = 0.025f + 0.02f * Mathf.Repeat(seed * 0.37f, 1f);
-                float f = Mathf.Repeat(t * speed + Mathf.Repeat(seed * 0.71f, 1f), 1f);
-                float x = Mathf.Repeat(seed * 53.7f, 1f) * w + Mathf.Sin(t * 0.7f + i) * 30f;
-                float y = h * (1.05f - f * 1.1f);
-                float s = (10f + 14f * Mathf.Repeat(seed * 0.13f, 1f)) * Mathf.Sin(f * Mathf.PI);
-                Glow(new Rect(x - s, y - s, s * 2f, s * 2f), new Color(0.5f, 1f, 0.65f, 0.55f * strength));
-            }
-
-            // 蝙蝠：每只隔一段时间从一边飞到另一边
-            for (int i = 0; i < 3; i++)
-            {
-                float period = 11f + i * 3.3f;
-                float f = Mathf.Repeat(t + i * 4.1f, period) / 6f;
-                if (f > 1f) continue;
-                bool leftToRight = i % 2 == 0;
-                float x = Mathf.Lerp(-80f, w + 80f, leftToRight ? f : 1f - f);
-                float y = h * (0.12f + 0.09f * i) + Mathf.Sin(f * Mathf.PI * 3f + i) * 40f;
-                Bat(new Vector2(x, y), 46f + i * 10f, t * 14f + i);
+                float size = sizes[i] * Mathf.Lerp(0.8f, 1f, strength);
+                float x = w * xs[i];
+                Rect r = new Rect(x - size * 0.5f + size * 0.3f, h - size * 0.92f, size, size);
+                if (ids[i] == "candle" || ids[i] == "skull_candle")
+                {
+                    float flicker = 0.6f + 0.4f * Mathf.PerlinNoise(t * 4f, i * 2.3f);
+                    Glow(new Rect(r.center.x - size * 0.7f, r.y - size * 0.4f, size * 1.4f, size * 1.4f),
+                         new Color(1f, 0.6f, 0.2f, 0.4f * flicker * strength));
+                }
+                IconStudio.Draw(r, ids[i]);
             }
         }
 

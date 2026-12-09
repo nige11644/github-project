@@ -117,7 +117,6 @@ namespace CuteSurvivors
             Rect pill = new Rect(W / 2f - 92, 50, 184, 60);
             UiKit.Panel(pill, UiKit.Plum, 22f);
             UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.9f, 0.75f), 3f);
-            UiKit.Cobweb(pill, 0, 34f, 0.45f);
         }
 
         void DrawBossBar()
@@ -248,8 +247,12 @@ namespace CuteSurvivors
         {
             UiKit.Panel(r, UiKit.Plum, 14f);
             Rect ic = new Rect(r.x - 6, r.y - 4, 46, 46);
-            UiKit.Circle(ic, color);
-            UiKit.Text(ic, icon, glyph, UiKit.Ink, 0f);
+            // 击杀用头骨模型，其余用彩色圆 + 字
+            if (icon != "骷" || !IconStudio.Draw(new Rect(ic.x - 8, ic.y - 10, 62, 62), "skull"))
+            {
+                UiKit.Circle(ic, color);
+                UiKit.Text(ic, icon, glyph, UiKit.Ink, 0f);
+            }
             UiKit.Text(new Rect(r.x + 46, r.y, 70, r.height), name, small, new Color(1f, 1f, 1f, 0.7f), 0f);
             UiKit.Text(new Rect(r.x, r.y, r.width - 14, r.height), $"<b>{value}</b>",
                        normalRight, color, 2f);
@@ -404,7 +407,7 @@ namespace CuteSurvivors
             Rect ribbon = new Rect(W / 2f - 230, H * 0.12f, 460, 76);
             UiKit.BeginPop(ribbon.center, titlePop);
             UiKit.Panel(ribbon, UiKit.Plum, 26f);
-            UiKit.Cobweb(ribbon, 1, 56f, 0.5f);
+            UiKit.CornerDecor(ribbon, 1, 72f);
             UiKit.Text(new Rect(ribbon.x, ribbon.y - 2, ribbon.width, ribbon.height), "等级提升！", huge, UiKit.Pumpkin, 3f);
             UiKit.PumpkinIcon(new Rect(ribbon.x - 46, ribbon.y - 8, 84, 84), 0.8f);
             UiKit.PumpkinIcon(new Rect(ribbon.xMax - 38, ribbon.y - 8, 84, 84), 0.8f);
@@ -582,8 +585,9 @@ namespace CuteSurvivors
             UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.25f));
             UiKit.Panel(panel, UiKit.Plum, 28f);
             Rect ribbon = new Rect(panel.center.x - 130, panel.y - 32, 260, 66);
-            UiKit.Cobweb(panel, 2, 90f, 0.4f);
-            UiKit.Cobweb(panel, 3, 70f, 0.35f);
+            UiKit.CornerDecor(panel, 0, 80f);
+            UiKit.CornerDecor(panel, 1, 80f);
+            UiKit.CornerDecor(panel, 2, 70f);
             UiKit.Panel(ribbon, UiKit.Pumpkin, 22f);
             UiKit.Text(ribbon, "暂停", huge, Color.white, 3f);
 
@@ -627,8 +631,9 @@ namespace CuteSurvivors
             Rect panel = new Rect(W / 2f - pw / 2f, Mathf.Max(90f, H / 2f - ph / 2f), pw, ph);
             UiKit.BeginPop(panel.center, UiKit.EaseOutBack(t / 0.35f));
             UiKit.Panel(panel, UiKit.Plum, 28f);
-            UiKit.Cobweb(panel, 2, 100f, 0.4f);
-            UiKit.Cobweb(panel, 3, 80f, 0.35f);
+            UiKit.CornerDecor(panel, 0, 80f);
+            UiKit.CornerDecor(panel, 1, 80f);
+            UiKit.CornerDecor(panel, 3, 70f);
 
             Rect ribbon = new Rect(panel.center.x - 170, panel.y - 38, 340, 76);
             UiKit.Panel(ribbon, victory ? UiKit.Pumpkin : UiKit.Hp, 26f);
