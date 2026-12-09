@@ -836,9 +836,9 @@ namespace CuteSurvivors
             float worldHalf = GameBootstrap.ArenaHalf + 5f;
             float size = MapSize;
             Rect frame = new Rect(UiKit.W - size - 14f, MapTop, size, size);
-            UiKit.Panel(frame, UiKit.Plum, 22f);
+            // 极简：一块半透明圆角底，不再套两层深色框
+            UiKit.Panel(frame, UiKit.Soft, 40f, false);
             Rect map = new Rect(frame.x + 10, frame.y + 10, size - 20, size - 20);
-            UiKit.Flat(map, new Color(0.16f, 0.13f, 0.2f), 14f);
             // 场地中心的小圈和十字路
             UiKit.Flat(new Rect(map.center.x - 1, map.y + 6, 2, map.height - 12), new Color(1f, 1f, 1f, 0.07f), 1f);
             UiKit.Flat(new Rect(map.x + 6, map.center.y - 1, map.width - 12, 2), new Color(1f, 1f, 1f, 0.07f), 1f);

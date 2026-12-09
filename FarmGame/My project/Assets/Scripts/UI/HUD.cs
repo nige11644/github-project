@@ -127,26 +127,21 @@ namespace CuteSurvivors
             // ---- 计时：石板牌 ----
             int minutes = (int)(gm.ElapsedTime / 60f);
             int seconds = (int)(gm.ElapsedTime % 60f);
-            Rect pill = new Rect(W / 2f - 100, 12, 200, 62);
-            Color stone = Color.Lerp(UiKit.Stone, UiKit.Ink, 0.45f);
-            UiKit.Panel(pill, Color.Lerp(stone, new Color(0.35f, 0.08f, 0.1f), DayNight.NightAmount * 0.6f), 14f, true, 6f);
-            UiKit.Text(pill, $"{minutes:00}:{seconds:00}", timer, new Color(1f, 0.9f, 0.75f), 3f);
-
-            // 吊着的灯笼（夜里换南瓜灯）+ 白天 / 夜晚还剩多久
+            // 极简：淡淡的半透明底，计时和入夜倒计时上下两行
+            Rect pill = new Rect(W / 2f - 100, 12, 200, 92);
+            UiKit.Panel(pill, UiKit.Soft, 22f, false);
+            UiKit.Text(new Rect(pill.x, pill.y + 4, pill.width, 58), $"{minutes:00}:{seconds:00}", timer, Color.white, 2f);
             int left = Mathf.CeilToInt(DayNight.PhaseLeft);
-            float swing = Mathf.Sin(Time.unscaledTime * 1.6f) * 3f;
-            Rect lamp = new Rect(W / 2f - 96 + swing, pill.yMax - 6, 58, 58);
-            IconStudio.Draw(lamp, DayNight.IsNight ? "pumpkin_jack" : "lantern");
-            UiKit.Text(new Rect(W / 2f - 40, pill.yMax + 4, 150, 30),
+            UiKit.Text(new Rect(pill.x, pill.y + 56, pill.width, 30),
                        DayNight.IsNight ? $"天亮 {left / 60}:{left % 60:00}" : $"入夜 {left / 60}:{left % 60:00}",
                        smallCenter, DayNight.IsNight ? new Color(1f, 0.65f, 0.55f) : new Color(1f, 0.9f, 0.7f), 2f);
 
             // 经验条在左下角头像面板里、血条下面（DrawPlayerPanel）
 
             // 等级：右下角一块小墓碑，碑面写等级
-            Rect stoneRect = new Rect(W - 92, H - 96, 84, 84);
-            IconStudio.Draw(stoneRect, "gravestone");
-            UiKit.Text(new Rect(stoneRect.x, stoneRect.y + 40, stoneRect.width, 30), $"Lv {level}", normalCenter, UiKit.Gold, 3f);
+            Rect lvRect = new Rect(W - 104, H - 76, 90, 54);
+            UiKit.Panel(lvRect, UiKit.Soft, 22f, false);
+            UiKit.Text(lvRect, $"Lv {level}", normalCenter, Color.white, 2f);
         }
 
         void DrawBossBar()
@@ -170,10 +165,6 @@ namespace CuteSurvivors
             // 二阶段血条变红
             UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth),
                       BossDirector.InPhase2(boss) ? new Color(0.95f, 0.22f, 0.18f) : new Color(0.78f, 0.32f, 0.95f));
-            // 两端各压一个骷髅头（真模型）
-            if (!IconStudio.Draw(new Rect(bar.x - 46, bar.y - 22, 70, 70), "skull"))
-                UiKit.Circle(new Rect(bar.x - 26, bar.y - 9, 52, 52), new Color(0.85f, 0.82f, 0.78f));
-            IconStudio.Draw(new Rect(bar.xMax - 24, bar.y - 22, 70, 70), "skull");
             UiKit.Text(new Rect(bar.x, bar.y, bar.width, bar.height), boss.Data.displayName, normalCenter, Color.white, 2f);
         }
 
@@ -273,10 +264,9 @@ namespace CuteSurvivors
         /// <summary>石框：外圈风化石边（满级 / 天赋是金边），里面深色凹槽，底下一点物品颜色的微光。</summary>
         void StoneFrame(Rect r, Color glow, bool gold)
         {
-            Color rim = gold ? UiKit.Gold : Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f);
-            UiKit.Panel(new Rect(r.x - 3, r.y - 3, r.width + 6, r.height + 6), rim, 9f, true, 3f);
-            UiKit.Panel(r, Color.Lerp(UiKit.Stone, UiKit.Ink, 0.3f), 7f, false);
-            UiKit.Glow(new Rect(r.x - 4, r.y - 2, r.width + 8, r.height + 8), new Color(glow.r, glow.g, glow.b, 0.3f));
+            // 极简：半透明圆角底，满级 / 天赋只在底上加一层淡金
+            UiKit.Panel(r, gold ? new Color(1f, 0.74f, 0.28f, 0.28f) : UiKit.Soft, 12f, false);
+            UiKit.Glow(new Rect(r.x - 4, r.y - 2, r.width + 8, r.height + 8), new Color(glow.r, glow.g, glow.b, 0.18f));
         }
 
         /// <summary>方形图标格：深色底 + 彩色圆形图标 + 名字首字 + 右下角等级。满级金边。</summary>
@@ -292,8 +282,7 @@ namespace CuteSurvivors
                 UiKit.Text(circle, UiKit.Glyph(name), r.width > 50 ? glyphBig : glyph, Color.white, 2f);
             }
             Rect lv = new Rect(r.xMax - 22, r.yMax - 20, 26, 22);
-            UiKit.Panel(lv, maxed ? UiKit.Gold : UiKit.Ink, 8f, false);
-            UiKit.Text(lv, maxed ? "满" : level, tiny, maxed ? UiKit.Ink : Color.white, 0f);
+            UiKit.Text(lv, maxed ? "满" : level, tiny, maxed ? UiKit.Gold : Color.white, 1.5f);
             if (r.Contains(Event.current.mousePosition)) tooltip = tip;
         }
 
@@ -330,15 +319,9 @@ namespace CuteSurvivors
 
         void Counter(Rect r, Color color, string icon, string name, string value)
         {
-            UiKit.Panel(r, Color.Lerp(UiKit.Stone, UiKit.Ink, 0.45f), 10f, true, 4f);
-            Rect ic = new Rect(r.x - 6, r.y - 4, 46, 46);
-            // 击杀用头骨模型，其余用彩色圆 + 字
-            if (icon != "骷" || !IconStudio.Draw(new Rect(ic.x - 8, ic.y - 10, 62, 62), "skull"))
-            {
-                UiKit.Circle(ic, color);
-                UiKit.Text(ic, icon, glyph, UiKit.Ink, 0f);
-            }
-            UiKit.Text(new Rect(r.x + 46, r.y, 70, r.height), name, small, new Color(1f, 1f, 1f, 0.7f), 0f);
+            // 极简：淡底 + 左边名字、右边数字，不放图标
+            UiKit.Panel(r, UiKit.Soft, r.height * 0.5f, false);
+            UiKit.Text(new Rect(r.x + 16, r.y, 80, r.height), name, small, new Color(1f, 1f, 1f, 0.75f), 0f);
             UiKit.Text(new Rect(r.x, r.y, r.width - 14, r.height), $"<b>{value}</b>",
                        normalRight, color, 2f);
         }
@@ -363,7 +346,7 @@ namespace CuteSurvivors
 
             float y = H - 132f;
             Rect plate = new Rect(70, y + 22, 400, 92);
-            UiKit.Panel(plate, UiKit.Plum, 20f);
+            UiKit.Panel(plate, UiKit.Soft, 26f, false);
 
             // 血条
             bool low = ratio < 0.3f;
@@ -376,12 +359,10 @@ namespace CuteSurvivors
             var exp = gm.Player != null ? gm.Player.GetComponent<PlayerExperience>() : null;
             float progress = exp != null ? exp.Progress : 0f;
             Rect xp = new Rect(bar.x + 4, bar.yMax + 6, bar.width - 8, 12);
-            UiKit.Panel(new Rect(xp.x - 2, xp.y - 2, xp.width + 4, xp.height + 4), UiKit.Ink, 6f, false);
+            UiKit.Flat(xp, new Color(0.05f, 0.02f, 0.08f, 0.55f), xp.height * 0.5f);
             if (progress > 0.001f)
-            {
-                UiKit.Panel(new Rect(xp.x, xp.y, Mathf.Max(10f, xp.width * progress), xp.height), UiKit.Xp, 5f, false);
-                UiKit.Fill(new Rect(xp.x + 3, xp.y + 2, Mathf.Max(4f, xp.width * progress - 6), 3), new Color(0.9f, 1f, 0.92f, 0.7f));
-            }
+                UiKit.Flat(new Rect(xp.x, xp.y, Mathf.Max(xp.height, xp.width * progress), xp.height),
+                           new Color(UiKit.Xp.r * 0.85f, UiKit.Xp.g * 0.85f, UiKit.Xp.b * 0.85f), xp.height * 0.5f);
 
             // 暴击 / 幸运 小字
             if (stats != null)
@@ -394,9 +375,9 @@ namespace CuteSurvivors
             // 头像压在面板左边
             Rect portrait = new Rect(16, y, 116, 116);
             // 头像：深色圆底 + 英雄真模型的脑袋特写（脑袋可以稍微探出圆框）
-            UiKit.Circle(portrait, Color.Lerp(heroColor, UiKit.Plum, 0.55f));
+            UiKit.Circle(portrait, new Color(0.08f, 0.04f, 0.12f, 0.5f), false);
             UiKit.Glow(new Rect(portrait.x + 8, portrait.y + 8, portrait.width - 16, portrait.height - 16),
-                       new Color(heroColor.r, heroColor.g, heroColor.b, 0.6f));
+                       new Color(heroColor.r, heroColor.g, heroColor.b, 0.35f));
             if (!IconStudio.DrawPortrait(new Rect(portrait.x - 6, portrait.y - 14, portrait.width + 12, portrait.height + 12),
                                          character != null ? character.id : null))
                 UiKit.Text(portrait, UiKit.Glyph(heroName), huge, Color.white, 3f);
@@ -462,9 +443,8 @@ namespace CuteSurvivors
             }
 
             // 石框：外圈风化石，就绪时换成技能颜色描边
-            Color rim = ready ? Color.Lerp(color, Color.white, 0.2f) : Color.Lerp(UiKit.Stone, UiKit.Parchment, 0.12f);
-            UiKit.Panel(new Rect(r.x - 4, r.y - 4, r.width + 8, r.height + 8), rim, 12f, true, 4f);
-            UiKit.Panel(r, Color.Lerp(Color.Lerp(UiKit.Stone, UiKit.Ink, 0.35f), color, 0.18f), 10f, false);
+            // 极简：半透明圆角底；就绪时底色带一点技能颜色
+            UiKit.Panel(r, ready ? new Color(color.r * 0.35f, color.g * 0.3f, color.b * 0.4f, 0.55f) : UiKit.Soft, 18f, false);
             var dashTex = iconId == "dash" ? VfxLibrary.Load()?.dashIcon : null;
             if (dashTex != null)
             {
@@ -481,7 +461,7 @@ namespace CuteSurvivors
             if (!ready)
             {
                 GUI.BeginGroup(new Rect(r.x, r.y, r.width, r.height * Mathf.Clamp01(remaining)));
-                UiKit.Panel(new Rect(0, 0, r.width, r.height), new Color(0.04f, 0.02f, 0.06f, 0.72f), 10f, false);
+                UiKit.Panel(new Rect(0, 0, r.width, r.height), new Color(0.04f, 0.02f, 0.06f, 0.6f), 18f, false);
                 GUI.EndGroup();
                 string text = isCharge ? $"{Mathf.RoundToInt((1f - remaining) * 100f)}%" : seconds > 0.05f ? $"{seconds:0.0}" : "";
                 UiKit.Text(r, text, normalCenter, Color.white, 2.5f);

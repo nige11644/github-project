@@ -16,9 +16,11 @@ namespace CuteSurvivors
         // 配色：暗紫夜色 + 暖色糖果高光，和墓地主题、卡通模型一致
         // ------------------------------------------------------------------
         public static readonly Color Ink = new Color(0.07f, 0.05f, 0.08f);          // 描边/阴影（近黑）
-        public static readonly Color Plum = new Color(0.2f, 0.18f, 0.24f);          // 深色石板面板
-        public static readonly Color PlumLight = new Color(0.31f, 0.28f, 0.35f);
-        public static readonly Color Stone = new Color(0.38f, 0.35f, 0.42f);        // 普通按钮（墓碑石）
+        // 极简风：面板是半透明的深紫柔光底，没有黑描边、没有石纹，让画面本身当主角
+        public static readonly Color Plum = new Color(0.08f, 0.04f, 0.12f, 0.55f);  // 半透明深紫底
+        public static readonly Color PlumLight = new Color(0.16f, 0.11f, 0.22f, 0.7f);
+        public static readonly Color Stone = new Color(0.24f, 0.18f, 0.32f, 0.9f);  // 普通按钮
+        public static readonly Color Soft = new Color(0.08f, 0.04f, 0.12f, 0.42f);  // HUD 用的更淡的底
         public static readonly Color Parchment = new Color(0.88f, 0.81f, 0.66f);     // 发黄的旧羊皮纸/骨色
         public static readonly Color Brown = new Color(0.24f, 0.16f, 0.12f);         // 纸上的文字
         public static readonly Color Gold = new Color(1f, 0.74f, 0.28f);             // 烛光金
@@ -140,6 +142,9 @@ namespace CuteSurvivors
         /// 糖果面板：外圈粗描边（不受染色影响，始终是深色），里面上亮下暗，顶部一道高光。
         /// bevel=false 时是纯色填充（进度条的槽、平的底板用）。
         /// </summary>
+        /// <summary>极简风开关：true 时面板 / 圆形贴图不画黑描边和石纹，面板没有厚度和铆钉。</summary>
+        static readonly bool Minimal = true;
+
         static Texture2D MakePanel(bool bevel)
         {
             var tex = NewTexture(Tex);
@@ -151,7 +156,12 @@ namespace CuteSurvivors
                 float d = RoundRectDistance(x + 0.5f, y + 0.5f, Tex, radius);
                 float alpha = Mathf.Clamp01(0.5f - d);
                 Color c;
-                if (d > -outline)
+                if (Minimal)
+                {
+                    // 极简：纯色圆角块，边缘抗锯齿，没有黑描边和石纹
+                    c = Color.white;
+                }
+                else if (d > -outline)
                 {
                     c = Ink;
                 }
@@ -213,6 +223,10 @@ namespace CuteSurvivors
                     float inner = Mathf.Clamp01(d + outline + 0.5f);
                     c = Ink;
                     alpha *= inner;
+                }
+                else if (Minimal)
+                {
+                    c = Color.white;
                 }
                 else if (d > -outline)
                 {
@@ -389,6 +403,15 @@ namespace CuteSurvivors
         public static void Panel(Rect r, Color color, float corner = 16f, bool shadow = true, float depth = -1f)
         {
             EnsureTextures();
+            if (Minimal)
+            {
+                // 极简：一层很淡的柔和阴影 + 平的圆角底，没有厚度、没有铆钉
+                if (shadow)
+                    NineSlice(new Rect(r.x - 6, r.y - 2, r.width + 12, r.height + 10), shadowTex, corner + 8f,
+                              new Color(0, 0, 0, 0.18f * color.a));
+                NineSlice(r, panelTex, corner, color);
+                return;
+            }
             if (depth < 0f) depth = shadow ? Mathf.Clamp(Mathf.Min(r.width, r.height) * 0.07f, 4f, 10f) : 0f;
             if (shadow)
                 NineSlice(new Rect(r.x - 6, r.y + depth + 2, r.width + 12, r.height + 10), shadowTex, corner + 8f,
@@ -437,7 +460,7 @@ namespace CuteSurvivors
             EnsureTextures();
             if (!Repaint) return;
             Color old = GUI.color;
-            if (shadow)
+            if (shadow && !Minimal)
             {
                 // 落地阴影 + 深色厚度，让圆像一枚有厚度的硬币
                 float d = Mathf.Clamp(r.height * 0.07f, 2f, 8f);
@@ -504,6 +527,7 @@ namespace CuteSurvivors
         /// </summary>
         public static void CornerDecor(Rect panel, int corner, float size = 70f, float alpha = 1f)
         {
+            if (Minimal) return; // 极简风不再在面板角上放烛台 / 头骨
             bool right = corner == 1 || corner == 3, bottom = corner >= 2;
             float cx = right ? panel.xMax - size * 0.15f : panel.x + size * 0.15f;
             if (!bottom)
@@ -591,9 +615,9 @@ namespace CuteSurvivors
         public static void Bar(Rect r, float value, Color color, float ghost = -1f, Color? ghostColor = null)
         {
             float corner = r.height * 0.5f;
-            Panel(r, Ink, corner, false);
-            Rect inner = new Rect(r.x + 4, r.y + 4, r.width - 8, r.height - 8);
-            Flat(inner, new Color(0.07f, 0.05f, 0.09f), inner.height * 0.5f);
+            // 极简：半透明暗槽，没有黑色外框
+            Flat(r, new Color(0.05f, 0.02f, 0.08f, 0.55f), corner);
+            Rect inner = new Rect(r.x + 3, r.y + 3, r.width - 6, r.height - 6);
             float ic = inner.height * 0.5f;
             if (ghost > value)
             {
@@ -607,8 +631,8 @@ namespace CuteSurvivors
                 EnsureTextures();
                 NineSlice(fill, flatTex, ic, color * new Color(0.85f, 0.85f, 0.85f, 1f));
                 // 填充上半部分一道亮光
-                Flat(new Rect(fill.x + ic * 0.6f, fill.y + 2, Mathf.Max(0f, fill.width - ic * 1.2f), inner.height * 0.28f),
-                     new Color(1f, 1f, 1f, 0.35f), inner.height * 0.14f);
+                Flat(new Rect(fill.x + ic * 0.6f, fill.y + 2, Mathf.Max(0f, fill.width - ic * 1.2f), inner.height * 0.24f),
+                     new Color(1f, 1f, 1f, 0.22f), inner.height * 0.12f);
             }
         }
 
@@ -684,7 +708,7 @@ namespace CuteSurvivors
         /// <summary>小键帽：「Q」「1」这类按键提示。</summary>
         public static void KeyCap(Rect r, string key, GUIStyle style)
         {
-            Panel(r, new Color(0.96f, 0.93f, 0.98f), 8f, true, 4f);
+            Panel(r, new Color(0.96f, 0.93f, 0.98f, 0.92f), r.height * 0.5f, false);
             Text(r, key, style, Ink, 0f);
         }
 
