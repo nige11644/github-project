@@ -57,27 +57,47 @@ namespace CuteSurvivors
             }
         }
 
-        static Profile profile;
-        static Vector3 breathDir;
+        /// <summary>每个 Boss 各自的状态（多个 Boss 可以同时在场，各打各的）。</summary>
+        class Ctx
+        {
+            public Enemy e;
+            public Profile profile;
+            public State state;
+            public float stateUntil, nextAttackAt, nextStep, nextAura;
+            public bool phase2;
+            public int attackCount;
+            public Vector3 chargeDir, breathDir;
+            public readonly List<Vector3> rainPoints = new List<Vector3>();
+            public Color Warn => profile.warn;
+        }
 
-        static Enemy boss;
-        static State state;
-        static float stateUntil, nextAttackAt, nextStep, nextAura;
-        static bool phase2;
-        static int attackCount;
-        static Vector3 chargeDir;
-        static readonly List<Vector3> rainPoints = new List<Vector3>();
-        static Color Warn => profile.warn;
+        static readonly Dictionary<Enemy, Ctx> active = new Dictionary<Enemy, Ctx>();
+
+        // 下面的招式代码都写成「当前这只 Boss」的字段；Steer / OnSpawn 进来时先把 cur 指向对应的 Boss
+        static Ctx cur;
+        static Profile profile => cur.profile;
+        static Color Warn => cur.Warn;
+        static State state { get => cur.state; set => cur.state = value; }
+        static float stateUntil { get => cur.stateUntil; set => cur.stateUntil = value; }
+        static float nextAttackAt { get => cur.nextAttackAt; set => cur.nextAttackAt = value; }
+        static float nextStep { get => cur.nextStep; set => cur.nextStep = value; }
+        static float nextAura { get => cur.nextAura; set => cur.nextAura = value; }
+        static bool phase2 { get => cur.phase2; set => cur.phase2 = value; }
+        static int attackCount { get => cur.attackCount; set => cur.attackCount = value; }
+        static Vector3 chargeDir { get => cur.chargeDir; set => cur.chargeDir = value; }
+        static Vector3 breathDir { get => cur.breathDir; set => cur.breathDir = value; }
+        static List<Vector3> rainPoints => cur.rainPoints;
+
 
         const float SlamRadius = 5f;
         const float RainRadius = 1.8f;
 
         static BossDirector()
         {
-            GameManager.Restarted += () => boss = null;
+            GameManager.Restarted += () => active.Clear();
         }
 
-        public static bool InPhase2 => boss != null && phase2;
+        public static bool InPhase2(Enemy e) => e != null && active.TryGetValue(e, out var c) && c.phase2;
 
         // ------------------------------------------------------------------
         // 出场
@@ -85,14 +105,13 @@ namespace CuteSurvivors
 
         public static void OnSpawn(Enemy e)
         {
-            boss = e;
-            phase2 = false;
-            attackCount = 0;
+            cur = new Ctx { e = e };
+            active[e] = cur;
             float now = Time.time;
             state = State.Intro;
             stateUntil = now + 2.8f;          // 从地下钻出来 + 吼一声
             nextAttackAt = stateUntil + 1.5f;
-            profile = ProfileFor(e);
+            cur.profile = ProfileFor(e);
             e.SetTint(e.Data.tint != Color.white ? e.Data.tint : (Color?)null);
 
             Vector3 at = e.transform.position;
@@ -104,9 +123,9 @@ namespace CuteSurvivors
             PushAway(at, 14f, 16f);
         }
 
-        public static void OnDeath(Vector3 at)
+        public static void OnDeath(Enemy e, Vector3 at)
         {
-            boss = null;
+            active.Remove(e);
             Vfx.ImpactPrefab(at + Vector3.up * 0.5f, 4f, true);
             Vfx.ImpactPrefab(at + Vector3.up * 1.5f, 3f);
             Vfx.Flash(at + Vector3.up * 2f, new Color(1f, 0.5f, 0.3f), 20f, 10f, 0.5f);
@@ -122,12 +141,8 @@ namespace CuteSurvivors
 
         public static Vector3 Steer(Enemy e, Vector3 pos, Vector3 chase, float distance, float dt, float now)
         {
-            if (e != boss)
-            {
-                // 同时有两个 Boss（中期 Boss 还没打完最终 Boss 就到了）：后来的那个只追人，不抢导演
-                if (boss != null && boss.IsAlive && boss.listIndex >= 0) return chase * e.MoveSpeed;
-                OnSpawn(e); // 保险：没走 OnSpawn 的 Boss（比如换了场景）
-            }
+            // 每只 Boss 各自的状态；没走 OnSpawn 的（比如换了场景）补一次出场
+            if (!active.TryGetValue(e, out cur)) OnSpawn(e);
             Aura(e, pos, now);
 
             // 血量过半进二阶段：停下来狂吼

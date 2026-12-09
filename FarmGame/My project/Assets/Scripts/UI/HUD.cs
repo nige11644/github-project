@@ -146,14 +146,25 @@ namespace CuteSurvivors
 
         void DrawBossBar()
         {
-            var boss = EnemyManager.Instance != null ? EnemyManager.Instance.Boss : null;
-            if (boss == null || !boss.IsAlive) return;
+            var manager = EnemyManager.Instance;
+            if (manager == null) return;
+            // 同时在场的 Boss 血条往下依次排
+            int row = 0;
+            for (int i = 0; i < manager.Bosses.Count; i++)
+            {
+                var boss = manager.Bosses[i];
+                if (boss == null || !boss.IsAlive) continue;
+                DrawOneBossBar(boss, row++);
+            }
+        }
 
+        void DrawOneBossBar(Enemy boss, int row)
+        {
             float width = Mathf.Min(680f, W * 0.45f);
-            Rect bar = new Rect((W - width) / 2f, 160, width, 34);
+            Rect bar = new Rect((W - width) / 2f, 160 + row * 50, width, 34);
             // 二阶段血条变红
             UiKit.Bar(bar, Mathf.Clamp01(boss.Health / boss.MaxHealth),
-                      BossDirector.InPhase2 ? new Color(0.95f, 0.22f, 0.18f) : new Color(0.78f, 0.32f, 0.95f));
+                      BossDirector.InPhase2(boss) ? new Color(0.95f, 0.22f, 0.18f) : new Color(0.78f, 0.32f, 0.95f));
             // 两边的骷髅角标
             UiKit.Circle(new Rect(bar.x - 26, bar.y - 9, 52, 52), new Color(0.85f, 0.82f, 0.78f));
             UiKit.Text(new Rect(bar.x - 26, bar.y - 9, 52, 52), "王", normalCenter, UiKit.Ink, 0f);

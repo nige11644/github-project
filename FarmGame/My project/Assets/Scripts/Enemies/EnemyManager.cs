@@ -31,6 +31,9 @@ namespace CuteSurvivors
         /// <summary>场上的 Boss，没有则为 null。</summary>
         public Enemy Boss { get; private set; }
 
+        /// <summary>场上所有 Boss（到点一起出场，可能同时有好几个）。</summary>
+        public readonly List<Enemy> Bosses = new List<Enemy>();
+
         readonly List<Enemy> active = new List<Enemy>();
         readonly List<Enemy> neighbours = new List<Enemy>();
         readonly SpatialGrid grid = new SpatialGrid(2f);
@@ -61,7 +64,11 @@ namespace CuteSurvivors
             enemy.listIndex = active.Count;
             active.Add(enemy);
 
-            if (enemy.IsBoss) Boss = enemy;
+            if (enemy.IsBoss)
+            {
+                Boss = enemy;
+                if (!Bosses.Contains(enemy)) Bosses.Add(enemy);
+            }
             enemy.Emerge();
             if (enemy.IsBoss) BossDirector.OnSpawn(enemy);
             return enemy;
@@ -128,9 +135,13 @@ namespace CuteSurvivors
             bool wasCurrent = enemy == Boss;
             Vector3 deathAt = enemy.transform.position;
             Despawn(enemy);
-            if (wasBoss) BossDirector.OnDeath(deathAt);
+            if (wasBoss)
+            {
+                BossDirector.OnDeath(enemy, deathAt);
+                Bosses.Remove(enemy);
+            }
 
-            if (wasCurrent) Boss = null;
+            if (wasCurrent) Boss = Bosses.Count > 0 ? Bosses[Bosses.Count - 1] : null;
             if (wasBoss && !wasFinal) HUD.Toast("Boss 被击败！宝箱掉落了");
             if (wasFinal) BossDefeated?.Invoke(); // 只有最终 Boss 打败才通关
         }
@@ -419,6 +430,7 @@ namespace CuteSurvivors
             grid.Clear();
             Kills = 0;
             Boss = null;
+            Bosses.Clear();
         }
     }
 }

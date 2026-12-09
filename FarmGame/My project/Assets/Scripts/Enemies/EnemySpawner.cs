@@ -133,10 +133,10 @@ namespace CuteSurvivors
                 }
             }
 
-            // 4. 中期 Boss：到点出场；场上还有别的 Boss 就先等它被打败
+            // 4. 中期 Boss：到点就出场，不管场上是不是已经有 Boss
             var mids = Waves.midBosses;
             if (!bossSpawned && mids != null && nextMidBoss < mids.Length && mids[nextMidBoss] != null
-                && mids[nextMidBoss].enemy != null && minutes >= mids[nextMidBoss].minute && enemies.Boss == null)
+                && mids[nextMidBoss].enemy != null && minutes >= mids[nextMidBoss].minute)
             {
                 EnemyData mb = mids[nextMidBoss++].enemy;
                 Vector3 at = gm.Player.position + Vector3.forward * 11f;
