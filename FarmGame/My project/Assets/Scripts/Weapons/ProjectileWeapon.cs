@@ -36,9 +36,15 @@ namespace CuteSurvivors
                 Vfx.AddTrail(go, Data.color, 0.12f, 0.12f);
                 return go.AddComponent<Projectile>();
             }
-            go = Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, container, "MagicMissile", false);
-            Vfx.AddTrail(go, Data.color, 0.3f, 0.18f);
-            return go.AddComponent<Projectile>();
+            // 魔法飞弹：发光法球（柔光 + 星芒）+ 拖尾；贴图没生成时退回纯色小球
+            go = new GameObject("MagicMissile");
+            go.transform.SetParent(container, false);
+            if (!Vfx.GlowOrb(go.transform, Data.color, 0.42f))
+                Prims.Create(PrimitiveType.Sphere, Data.color, Vector3.one * 0.35f, go.transform, "Ball", false);
+            Vfx.AddTrail(go, Data.color, 0.35f, 0.22f);
+            var missile = go.AddComponent<Projectile>();
+            missile.hitColor = Data.color;
+            return missile;
         }
 
         protected override string AttackAnimation => Data != null && Data.id == "throwing_knives" ? PlayerVisual.Throw : PlayerVisual.Shoot;
